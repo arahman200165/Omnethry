@@ -5,6 +5,7 @@ export const icons = {
   inbox: 'M4 13l2.5-8h11l2.5 8v6H4z M4 13h5l1 2.5h4l1-2.5h5',
   library: 'M5 4h3v16H5z M10.5 4h3v16h-3z M16 5l2.9-.8 3.6 14.9-2.9.8z',
   more: 'M5 10.8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4 M12 10.8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4 M19 10.8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4',
+  add: 'M12 5v14 M5 12h14',
 } as const;
 
 export type IconName = keyof typeof icons;

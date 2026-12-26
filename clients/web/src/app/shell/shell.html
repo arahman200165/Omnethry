@@ -6,7 +6,8 @@
     <li>
       <a
         [routerLink]="item.path"
-        queryParamsHandling="preserve"
+        [queryParams]="{ item: null }"
+        queryParamsHandling="merge"
         routerLinkActive="active"
         ariaCurrentWhenActive="page"
         [attr.data-accent]="item.icon"
@@ -24,6 +25,16 @@
     <header>
       <h1>{{ page().titleKey | t }}</h1>
       <app-host-indicator />
+      <button
+        type="button"
+        class="button primary"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Alt+Shift+N"
+        (click)="capture.open.set(true)"
+      >
+        <app-icon name="add" />
+        <span>{{ 'capture.open' | t }}</span>
+      </button>
       <button type="button" class="button" (click)="session.lock()">{{ 'lock.now' | t }}</button>
       @if (showOpener()) {
       <button type="button" class="button" aria-haspopup="dialog" (click)="openDrawer()">
@@ -32,9 +43,14 @@
       }
     </header>
     <router-outlet />
+    @if (!drawerOpen()) {
+    <app-undo-bar />
+    }
   </main>
 
-  @if (showPane()) {
+  @if (capture.open()) {
+  <app-capture-dialog />
+  } @if (showPane()) {
   <aside aria-labelledby="inspector-title">
     <app-inspector />
   </aside>

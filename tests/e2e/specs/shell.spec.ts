@@ -4,7 +4,10 @@ import { expect, test, type Page } from '@playwright/test';
 const views = [
   '/today',
   '/inbox',
+  '/inbox/deferred',
   '/library',
+  '/library/archived',
+  '/library/trash',
   '/more',
   '/more/preferences',
   '/more/security',

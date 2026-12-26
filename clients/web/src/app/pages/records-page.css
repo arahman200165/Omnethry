@@ -1,0 +1,113 @@
+:host {
+  display: grid;
+  gap: var(--space-m);
+  max-inline-size: 48rem;
+}
+
+p {
+  margin: 0;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target);
+  padding-inline: var(--space-m);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.tabs a.active {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-raised);
+  font-weight: 600;
+}
+
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.check input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.records li {
+  display: flex;
+  gap: var(--space-s);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.records li.current {
+  background: var(--color-surface-raised);
+}
+
+.records .check {
+  justify-content: center;
+  min-inline-size: var(--touch-target);
+}
+
+.records a {
+  display: grid;
+  flex: 1;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+  padding: var(--space-s);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.records strong,
+.excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.excerpt,
+.meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-small);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.badge {
+  padding-inline: var(--space-s);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+}
+
+.previewed {
+  overflow: auto;
+  max-block-size: 12rem;
+
+  /* Each title reads in its own direction, so both sides leave room for a marker. */
+  padding-inline: var(--space-l);
+  list-style: disc;
+}
+
+:host > .button {
+  justify-self: start;
+}

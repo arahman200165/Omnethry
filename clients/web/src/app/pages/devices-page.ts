@@ -7,11 +7,12 @@ import { call, describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
 import { groupFingerprint } from '../core/fingerprint';
 import { checkFields, FormState, formValues } from '../core/form-state';
-import { TranslatePipe } from '../core/i18n';
+import { translate, TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
 import { Session } from '../core/session';
 import { Field } from '../shared/field';
 import { FormMessage } from '../shared/form-message';
+import { Modal } from '../shared/modal';
 import { QrCode } from '../shared/qr-code';
 
 type Device = components['schemas']['DeviceSummary'];
@@ -30,7 +31,7 @@ const problems: Partial<Record<string, MessageKey>> = {
 
 @Component({
   selector: 'app-devices-page',
-  imports: [Field, FormMessage, QrCode, TranslatePipe],
+  imports: [Field, FormMessage, Modal, QrCode, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (network(); as network) {
@@ -168,6 +169,14 @@ const problems: Partial<Record<string, MessageKey>> = {
                   <strong>{{ device.label }}</strong>
                   <span class="hint">{{ 'devices.lastContact' | t: { when: format(device.lastContactAt) } }}</span>
                   <span class="hint">{{ 'devices.pairedAt' | t: { when: format(device.pairedAt) } }}</span>
+                  @if (device.pendingCaptures !== null && device.pendingCaptures !== undefined) {
+                    <span class="hint">
+                      {{
+                        'devices.pending'
+                          | t: { count: device.pendingCaptures, when: format(device.pendingReportedAt!) }
+                      }}
+                    </span>
+                  }
                 </span>
                 <span class="actions">
                   <button
@@ -183,7 +192,7 @@ const problems: Partial<Record<string, MessageKey>> = {
                     class="button"
                     [attr.aria-label]="'devices.unpairOne' | t: { device: device.label }"
                     [disabled]="listing.busy()"
-                    (click)="unpair(device)"
+                    (click)="unpairing.set(device)"
                   >
                     {{ 'devices.unpair' | t }}
                   </button>
@@ -194,6 +203,23 @@ const problems: Partial<Record<string, MessageKey>> = {
         </ul>
         <app-form-message [message]="listing.message()" />
       </section>
+
+      @if (unpairing(); as device) {
+        <app-modal [heading]="unpairTitle(device)" (dismissed)="unpairing.set(null)">
+          <p>{{ 'devices.unpairWarning' | t }}</p>
+          @if (device.pendingCaptures) {
+            <p class="notice">{{ 'devices.unpairPending' | t: { count: device.pendingCaptures } }}</p>
+          }
+          <div class="actions">
+            <button type="button" class="button primary" (click)="unpair(device)">
+              {{ 'devices.unpair' | t }}
+            </button>
+            <button type="button" class="button" data-autofocus (click)="unpairing.set(null)">
+              {{ 'common.cancel' | t }}
+            </button>
+          </div>
+        </app-modal>
+      }
     } @else if (failure(); as failure) {
       <app-form-message [message]="failure" />
       <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
@@ -218,6 +244,8 @@ export class DevicesPage {
   protected readonly invitation = signal<Invitation | null>(null);
   protected readonly outcome = signal<Message | null>(null);
   protected readonly renaming = signal<string | null>(null);
+  /** The device the owner is being asked about. */
+  protected readonly unpairing = signal<Device | null>(null);
   protected readonly copied = signal(false);
   protected readonly local = computed(() => this.session.report()?.local !== false);
 
@@ -336,7 +364,12 @@ export class DevicesPage {
     );
   }
 
+  protected unpairTitle(device: Device): string {
+    return translate('devices.unpairTitle', { device: device.label });
+  }
+
   protected async unpair(device: Device): Promise<void> {
+    this.unpairing.set(null);
     await this.listing.run(async () => {
       await this.session.command('device.revoke', {}, { subjectId: device.id });
       await this.load();

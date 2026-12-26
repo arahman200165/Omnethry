@@ -55,6 +55,7 @@ type SecurityEvent = components['schemas']['SecurityEventView'];
           <input #unpair type="checkbox" />
           {{ 'security.unpair' | t }}
         </label>
+        <p class="hint">{{ 'devices.deletesUnsent' | t }}</p>
         <div class="actions">
           <button type="button" class="button" (click)="session.lock()">{{ 'lock.now' | t }}</button>
           <button type="button" class="button" [disabled]="actions.busy()" (click)="revokeAll(unpair.checked)">
@@ -102,6 +103,7 @@ type SecurityEvent = components['schemas']['SecurityEventView'];
             <input type="checkbox" name="unpairDevices" />
             {{ 'security.unpair' | t }}
           </label>
+          <p class="hint">{{ 'devices.deletesUnsent' | t }}</p>
           <app-form-message [message]="password.message()" />
           <button type="submit" class="button primary" [disabled]="password.busy()">
             {{ 'security.password' | t }}

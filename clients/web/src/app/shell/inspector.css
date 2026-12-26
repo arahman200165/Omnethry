@@ -1,5 +1,6 @@
 :host {
   display: block;
+  overflow: auto;
   block-size: 100%;
   padding: var(--space-l);
   border-inline-start: 1px solid var(--color-border);
@@ -20,4 +21,8 @@ h2 {
 
 p {
   color: var(--color-text-muted);
+}
+
+app-record-detail {
+  margin-block-start: var(--space-m);
 }

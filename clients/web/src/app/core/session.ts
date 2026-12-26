@@ -143,14 +143,20 @@ export class Session {
     if (this.current()?.status === 'active') await this.sendLock();
   }
 
+  private readonly left = signal(0);
+  /** Counts the times the owner chose to sign out here. A session that merely ends does not. */
+  readonly signOuts = this.left.asReadonly();
+
   async signOut(): Promise<void> {
     await this.command('session.revoke', {}, { subjectId: this.current()?.sessionId });
     this.reveal();
+    this.left.update((count) => count + 1);
     await this.refresh();
   }
 
   async signOutEverywhere(unpairDevices = false): Promise<void> {
     await this.command('session.revoke_all', { unpairDevices });
+    this.left.update((count) => count + 1);
     await this.refresh();
   }
 
@@ -170,7 +176,7 @@ export class Session {
     type: string,
     payload: object,
     options: { subjectId?: string | null; expectedRevision?: number; commandId?: string; occurredAt?: string } = {},
-  ): Promise<void> {
+  ): Promise<components['schemas']['CommandReceipt']> {
     const body = {
       type,
       version: 1,
@@ -181,7 +187,7 @@ export class Session {
       occurredAt: options.occurredAt ?? new Date().toISOString(),
       payload,
     };
-    await this.stepUp(() => call(this.client.POST('/api/v1/commands', { body })));
+    return this.stepUp(() => call(this.client.POST('/api/v1/commands', { body })));
   }
 
   /** Where the host wants the password again, asks for it and sends the same request once more. */

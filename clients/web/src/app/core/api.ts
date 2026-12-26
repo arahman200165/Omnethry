@@ -18,6 +18,10 @@ const messages: Partial<Record<string, MessageKey>> = {
   epoch_mismatch: 'error.hostChanged',
   'command.expired': 'error.commandExpired',
   'host.local_only': 'devices.hostOnly',
+  revision_conflict: 'error.changedElsewhere',
+  'record.trashed': 'error.changedElsewhere',
+  'record.not_convertible': 'error.changedElsewhere',
+  'inbox.closed': 'error.changedElsewhere',
   'network.off': 'pair.needsNetwork',
 };
 

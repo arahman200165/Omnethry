@@ -1,0 +1,110 @@
+<nav [attr.aria-label]="tabsLabel | t">
+  <ul class="tabs">
+    @for (tab of tabs; track tab.path) {
+    <li>
+      <a
+        [routerLink]="tab.path"
+        [queryParams]="{ item: null }"
+        queryParamsHandling="merge"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+        ariaCurrentWhenActive="page"
+      >
+        {{ tab.label | t }}
+      </a>
+    </li>
+    }
+  </ul>
+</nav>
+
+@if (list.items(); as items) { @if (list.failure(); as failure) {
+<div class="notice">
+  <app-form-message [message]="failure" />
+  <p>{{ 'list.stale' | t: { when: exact(list.readAt()!) } }}</p>
+  <button type="button" class="button" (click)="list.reload()">{{ 'common.retry' | t }}</button>
+</div>
+} @if (items.length === 0) {
+<p>{{ emptyKey | t }}</p>
+} @else { @if (inbox) {
+<div class="bulk">
+  <label class="check">
+    <input #all type="checkbox" [checked]="allChecked()" (change)="toggleAll(all.checked)" />
+    {{ 'list.selectAll' | t }}
+  </label>
+  @if (selected().length > 0) {
+  <span role="status">{{ 'list.selected' | t: { count: selected().length } }}</span>
+  <div class="actions">
+    <button type="button" class="button" (click)="showPreview('defer')">{{ 'triage.defer' | t }}</button>
+    <button type="button" class="button" (click)="showPreview('archive')">{{ 'triage.archive' | t }}</button>
+    <button type="button" class="button" (click)="toggleAll(false)">{{ 'list.clear' | t }}</button>
+  </div>
+  } @if (items.length > limit) {
+  <p class="hint">{{ 'list.limit' | t: { limit } }}</p>
+  }
+</div>
+}
+
+<ul class="records">
+  @for (item of items; track item.id) {
+  <li [class.current]="selection.id() === item.id">
+    @if (inbox) {
+    <label class="check">
+      <input
+        #box
+        type="checkbox"
+        [checked]="checked().has(item.id)"
+        [attr.aria-label]="'list.selectOne' | t: { title: item.title }"
+        (change)="toggle(item.id, box.checked); box.checked = checked().has(item.id)"
+      />
+    </label>
+    }
+    <a
+      [routerLink]="[]"
+      [queryParams]="{ item: item.id }"
+      queryParamsHandling="merge"
+      [attr.aria-current]="selection.id() === item.id ? 'true' : null"
+    >
+      <strong dir="auto">{{ item.title }}</strong>
+      @if (excerpt(item); as excerpt) {
+      <span class="excerpt" dir="auto">{{ excerpt }}</span>
+      }
+      <span class="meta">
+        @if (item.kind !== 'capture') {
+        <span class="badge">{{ kind(item.kind) | t }}</span>
+        } @if (item.source) {
+        <span>{{ source(item.source) | t }}</span>
+        }
+        <time [attr.datetime]="item.at" [title]="exact(item.at)">{{ when(item) }}</time>
+      </span>
+    </a>
+  </li>
+  }
+</ul>
+
+@if (list.cursor()) {
+<button type="button" class="button" [disabled]="list.busy()" (click)="list.more()">{{ 'list.loadMore' | t }}</button>
+} } } @else if (list.failure(); as failure) {
+<app-form-message [message]="failure" />
+<button type="button" class="button" (click)="list.reload()">{{ 'common.retry' | t }}</button>
+} @else {
+<p role="status">{{ 'common.loading' | t }}</p>
+} @if (preview(); as preview) {
+<app-modal [heading]="heading(preview)" (dismissed)="this.preview.set(null)">
+  <ul class="previewed">
+    @for (item of preview.items; track item.id) {
+    <li dir="auto">{{ item.title }}</li>
+    }
+  </ul>
+  @if (preview.action === 'defer') {
+  <app-defer-choice [busy]="applying()" (chosen)="apply(preview, $event)" />
+  }
+  <div class="actions">
+    @if (preview.action === 'archive') {
+    <button type="button" class="button primary" data-autofocus [disabled]="applying()" (click)="apply(preview)">
+      {{ 'bulk.apply' | t }}
+    </button>
+    }
+    <button type="button" class="button" (click)="this.preview.set(null)">{{ 'common.cancel' | t }}</button>
+  </div>
+</app-modal>
+}

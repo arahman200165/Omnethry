@@ -74,6 +74,9 @@ async function start(overrides: Record<string, Handler> = {}, path = '/today') {
   return { element, text, sent, settled };
 }
 
+const button = (element: HTMLElement, label: string) =>
+  [...element.querySelectorAll('button')].find((candidate) => candidate.textContent.trim() === label)!;
+
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -84,8 +87,8 @@ describe('App', () => {
     const { element, text, settled } = await start({}, '/inbox');
 
     await settled(() => expect(document.title).toBe('Inbox · Omnethry'));
-    expect(text('nav a')).toEqual(['Today', 'Inbox', 'Library', 'More']);
-    expect(element.querySelector('nav a[aria-current="page"]')?.textContent.trim()).toBe('Inbox');
+    expect(text('app-shell > nav a')).toEqual(['Today', 'Inbox', 'Library', 'More']);
+    expect(element.querySelector('app-shell > nav a[aria-current="page"]')?.textContent.trim()).toBe('Inbox');
     expect(text('h1')).toEqual(['Inbox']);
   });
 
@@ -130,7 +133,7 @@ describe('App', () => {
       '/api/v1/commands': () => Promise.reject(new TypeError('offline')),
     });
 
-    element.querySelector<HTMLButtonElement>('header button')!.click();
+    button(element, 'Lock').click();
 
     await settled(() => expect(text('h1')).toEqual(['Locked']));
     expect(element.querySelector('nav')).toBeNull();
@@ -146,7 +149,7 @@ describe('App', () => {
       },
     });
 
-    element.querySelector<HTMLButtonElement>('header button')!.click();
+    button(element, 'Lock').click();
 
     await settled(() => expect(lock).toBeDefined());
     expect(lock!.headers.get('X-Omnethry-Antiforgery')).toBe('token');

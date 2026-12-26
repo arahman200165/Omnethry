@@ -1,0 +1,286 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ApiError, describe, Message } from '../core/api';
+import { Changes } from '../core/changes';
+import { Dates } from '../core/dates';
+import { TranslatePipe } from '../core/i18n';
+import { Preferences } from '../core/preferences';
+import { kindKey, RecordDetail, Records, sourceKey, webAddress } from '../core/records';
+import { Selection } from '../core/selection';
+import { Triage } from '../core/triage';
+import { DeferChoice } from './defer-choice';
+import { FormMessage } from './form-message';
+
+/** One record: what it is, what was captured, and what can be done with it. */
+@Component({
+  selector: 'app-record-detail',
+  imports: [DeferChoice, FormMessage, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (record(); as record) {
+      @if (failure(); as failure) {
+        <app-form-message [message]="failure" />
+        <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
+      }
+      <p class="tags">
+        <span class="badge">{{ kind(record.kind) | t }}</span>
+        @if (record.trashedAt) {
+          <span class="badge">{{ 'record.trashedState' | t }}</span>
+        } @else if (record.archivedAt) {
+          <span class="badge">{{ 'record.archivedState' | t }}</span>
+        }
+        @if (record.inbox?.state === 'filed') {
+          <span class="badge">{{ 'record.filed' | t }}</span>
+        }
+        @if (record.inbox?.state === 'deferred') {
+          <span class="badge">{{ 'record.deferredUntil' | t: { date: dates.day(record.inbox!.until!) } }}</span>
+        }
+      </p>
+
+      @if (record.kind !== 'capture' && !record.trashedAt) {
+        <form class="form" novalidate (submit)="rename($event)">
+          <div class="field">
+            <label for="record-title">{{ 'record.title' | t }}</label>
+            <div class="control">
+              <input #title id="record-title" name="title" dir="auto" maxlength="500" [value]="record.title" />
+              <button type="submit" class="button" [disabled]="busy()">{{ 'record.rename' | t }}</button>
+            </div>
+          </div>
+        </form>
+      } @else {
+        <h3 dir="auto">{{ record.title }}</h3>
+      }
+
+      @if (record.capture; as capture) {
+        <p class="hint">
+          {{ 'record.captured' | t: { when: format(capture.capturedAt), source: (source(capture.source) | t) } }}
+          @if (capture.sourceApp) {
+            · {{ 'record.fromApp' | t: { app: capture.sourceApp } }}
+          }
+        </p>
+        <h4>{{ 'record.original' | t }}</h4>
+        <p class="original" dir="auto">{{ capture.text }}</p>
+        @if (address(); as address) {
+          <a class="button" [href]="address" target="_blank" rel="noopener noreferrer">{{ 'records.openLink' | t }}</a>
+        }
+      }
+
+      <div class="actions" role="group" [attr.aria-label]="'record.actions' | t">
+        @if (record.trashedAt) {
+          <button type="button" class="button primary" [disabled]="busy()" (click)="restore()">
+            {{ 'triage.restore' | t }}
+          </button>
+        } @else {
+          @if (inInbox()) {
+            <button type="button" class="button primary" [disabled]="busy()" (click)="file()">
+              {{ 'triage.file' | t }}
+            </button>
+            <button
+              type="button"
+              class="button"
+              [attr.aria-expanded]="deferring()"
+              (click)="deferring.set(!deferring())"
+            >
+              {{ 'triage.defer' | t }}
+            </button>
+          } @else if (record.inbox && !record.archivedAt) {
+            <button type="button" class="button" [disabled]="busy()" (click)="reopen()">
+              {{ 'triage.reopen' | t }}
+            </button>
+          }
+          @if (record.inbox?.state === 'deferred' && !record.archivedAt) {
+            <button type="button" class="button" [disabled]="busy()" (click)="defer(null)">
+              {{ 'triage.undefer' | t }}
+            </button>
+          }
+          @if (record.capture && record.kind === 'capture') {
+            <button type="button" class="button" [disabled]="busy()" (click)="convert('task')">
+              {{ 'triage.toTask' | t }}
+            </button>
+            <button type="button" class="button" [disabled]="busy()" (click)="convert('note')">
+              {{ 'triage.toNote' | t }}
+            </button>
+          } @else if (record.capture) {
+            <button type="button" class="button" [disabled]="busy()" (click)="convert('capture')">
+              {{ 'triage.toCapture' | t }}
+            </button>
+          }
+          @if (record.archivedAt) {
+            <button type="button" class="button" [disabled]="busy()" (click)="unarchive()">
+              {{ 'triage.unarchive' | t }}
+            </button>
+          } @else {
+            <button type="button" class="button" [disabled]="busy()" (click)="archive()">
+              {{ 'triage.archive' | t }}
+            </button>
+          }
+          <button type="button" class="button" [disabled]="busy()" (click)="trash()">{{ 'triage.trash' | t }}</button>
+        }
+      </div>
+      @if (deferring() && inInbox()) {
+        <app-defer-choice [busy]="busy()" (chosen)="defer($event)" />
+      }
+    } @else if (failure(); as failure) {
+      <app-form-message [message]="failure" />
+      <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
+    } @else {
+      <p role="status">{{ 'common.loading' | t }}</p>
+    }
+  `,
+  styles: `
+    :host {
+      display: grid;
+      gap: var(--space-m);
+      overflow-wrap: anywhere;
+    }
+
+    h3,
+    h4,
+    p {
+      margin: 0;
+    }
+
+    h4 {
+      font-size: var(--font-small);
+      color: var(--color-text-muted);
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    .original {
+      white-space: pre-wrap;
+      padding: var(--space-m);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+    }
+
+    a.button {
+      justify-self: start;
+      text-decoration: none;
+    }
+  `,
+})
+export class RecordDetailView {
+  readonly id = input.required<string>();
+
+  private readonly records = inject(Records);
+  private readonly triage = inject(Triage);
+  private readonly preferences = inject(Preferences);
+  protected readonly dates = inject(Dates);
+  private readonly selection = inject(Selection);
+
+  protected readonly record = signal<RecordDetail | undefined>(undefined);
+  protected readonly failure = signal<Message | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly deferring = signal(false);
+  protected readonly kind = kindKey;
+  protected readonly source = sourceKey;
+  protected readonly inInbox = computed(() => {
+    const record = this.record();
+    return !!record && !record.archivedAt && (record.inbox?.state === 'open' || record.inbox?.state === 'deferred');
+  });
+  protected readonly address = computed(() => {
+    const text = this.record()?.capture?.text;
+    return text ? webAddress(text) : null;
+  });
+  private latest = 0;
+
+  constructor() {
+    effect(() => {
+      this.id();
+      untracked(() => {
+        this.record.set(undefined);
+        this.deferring.set(false);
+        void this.load();
+      });
+    });
+    inject(Changes)
+      .all.pipe(takeUntilDestroyed())
+      .subscribe(({ topic, id }) => {
+        if (topic === 'resync' || (topic === 'record' && (!id || id === this.id()))) void this.load();
+      });
+  }
+
+  protected async load(): Promise<void> {
+    const attempt = ++this.latest;
+    try {
+      const record = await this.records.get(this.id());
+      if (attempt !== this.latest) return;
+      this.record.set(record);
+      this.failure.set(null);
+    } catch (error) {
+      if (attempt !== this.latest) return;
+      if (error instanceof ApiError && error.status === 404) {
+        this.record.set(undefined);
+        this.failure.set({ key: 'record.missing' });
+      } else {
+        this.failure.set(describe(error));
+      }
+    }
+  }
+
+  protected format(instant: string): string {
+    return this.preferences.format(instant);
+  }
+
+  protected file(): Promise<void> {
+    return this.act((target) => this.triage.file(target));
+  }
+
+  protected reopen(): Promise<void> {
+    return this.act((target) => this.triage.reopen(target));
+  }
+
+  protected defer(until: string | null): Promise<void> {
+    return this.act((target, record) => this.triage.defer(target, until, record.inbox?.until ?? null));
+  }
+
+  protected convert(to: string): Promise<void> {
+    // The title is often the next thing to change, so the record stays on screen.
+    this.selection.keep(this.id());
+    return this.act((target, record) => this.triage.convert(target, to, record.kind));
+  }
+
+  protected archive(): Promise<void> {
+    return this.act((target) => this.triage.archive(target));
+  }
+
+  protected unarchive(): Promise<void> {
+    return this.act((target) => this.triage.unarchive(target));
+  }
+
+  protected trash(): Promise<void> {
+    return this.act((target) => this.triage.trash(target));
+  }
+
+  protected restore(): Promise<void> {
+    return this.act((target) => this.triage.restore(target));
+  }
+
+  protected rename(event: Event): Promise<void> {
+    event.preventDefault();
+    const title = new FormData(event.target as HTMLFormElement).get('title') as string;
+    if (!title.trim()) return Promise.resolve();
+    return this.act((target) => this.triage.rename(target, title));
+  }
+
+  /** Acts on the revision the owner is looking at, then reads what it became. */
+  private async act(
+    action: (target: { id: string; revision: number }, record: RecordDetail) => Promise<boolean>,
+  ): Promise<void> {
+    const record = this.record();
+    if (!record || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await action({ id: record.id, revision: record.revision }, record);
+      this.deferring.set(false);
+      await this.load();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

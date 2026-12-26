@@ -26,7 +26,8 @@ export default defineConfig({
   projects: [
     { name: 'first-run', testMatch: 'first-run.setup.ts' },
     { name: 'shell', testMatch: 'shell.spec.ts', dependencies: ['first-run'], use: { storageState: signedIn } },
-    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['shell'] },
+    { name: 'capture', testMatch: 'capture.spec.ts', dependencies: ['shell'], use: { storageState: signedIn } },
+    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['capture'] },
   ],
   webServer: {
     command: 'node prepare-database.ts && dotnet run --project ../../src/Host',
