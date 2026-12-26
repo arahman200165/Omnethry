@@ -15,6 +15,18 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
 
     public DbSet<InboxEntry> InboxEntries => Set<InboxEntry>();
 
+    public DbSet<StoredNote> Notes => Set<StoredNote>();
+
+    public DbSet<StoredNoteRevision> NoteRevisions => Set<StoredNoteRevision>();
+
+    public DbSet<StoredRelation> Relations => Set<StoredRelation>();
+
+    public DbSet<StoredTag> Tags => Set<StoredTag>();
+
+    public DbSet<StoredTagMembership> TagMemberships => Set<StoredTagMembership>();
+
+    public DbSet<StoredLens> Lenses => Set<StoredLens>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -56,6 +68,7 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
             // Only open entries are listed, however much has been filed.
             entity.HasIndex(e => new { e.OwnerId, e.SurfacedAt, e.EntityId }).HasFilter("filed_at IS NULL");
         });
+        KnowledgeModel.Configure(modelBuilder);
     }
 }
 

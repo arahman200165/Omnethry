@@ -132,13 +132,15 @@ internal sealed class RecordRegistry(
         }
     }
 
-    private static string Title(string title)
+    internal static string Title(string title)
     {
         var trimmed = title.Trim();
         return trimmed.Length switch
         {
             0 => throw RequestRefusedException.Field("title", "title.required"),
             > StoredRecord.TitleLength => throw RequestRefusedException.Field("title", "title.too_long"),
+            _ when trimmed.Contains('\0', StringComparison.Ordinal) =>
+                throw RequestRefusedException.Field("title", "title.required"),
             _ => trimmed,
         };
     }

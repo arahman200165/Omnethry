@@ -89,6 +89,11 @@ internal sealed partial class UnhandledErrorHandler(
             problem.Extensions["comparisonToken"] = token;
         }
 
+        if (refusal.Path is { } path)
+        {
+            problem.Extensions["path"] = path;
+        }
+
         if (refusal.Errors is not null)
         {
             problem.Extensions["errors"] = refusal.Errors;

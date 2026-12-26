@@ -368,6 +368,26 @@
         }
       }
     },
+    "/api/v1/drafts/key": {
+      "post": {
+        "tags": [
+          "Security"
+        ],
+        "operationId": "getDraftKey",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftKeyReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sessions": {
       "get": {
         "tags": [
@@ -635,6 +655,13 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "lens",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -672,6 +699,13 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "lens",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -708,6 +742,13 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "lens",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -792,6 +833,154 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/{id}/revisions": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getNoteRevisions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteRevisionPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/{id}/revisions/{revisionId}": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getNoteRevision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteRevisionDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/lookup": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "lookupRecords",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tags": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getTags",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lenses": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getLenses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LensList"
                 }
               }
             }
@@ -1163,6 +1352,13 @@
             "items": {
               "$ref": "#/components/schemas/CommandItem"
             }
+          },
+          "contentVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -1269,6 +1465,17 @@
             "type": "string"
           },
           "signature": {
+            "type": "string"
+          }
+        }
+      },
+      "DraftKeyReply": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
             "type": "string"
           }
         }
@@ -1388,6 +1595,157 @@
           "failed"
         ]
       },
+      "Lens": {
+        "enum": [
+          "work",
+          "personal"
+        ]
+      },
+      "LensInfo": {
+        "required": [
+          "lens",
+          "tags"
+        ],
+        "type": "object",
+        "properties": {
+          "lens": {
+            "$ref": "#/components/schemas/Lens"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "LensList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LensInfo"
+            }
+          }
+        }
+      },
+      "LinkInfo": {
+        "required": [
+          "id",
+          "predicate",
+          "origin",
+          "state",
+          "lenses"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "predicate": {
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/RelationOrigin"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LinkState"
+          },
+          "lenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lens"
+            }
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LinkState": {
+        "enum": [
+          "active",
+          "trashed",
+          "hidden",
+          "missing"
+        ]
+      },
+      "LookupItem": {
+        "required": [
+          "id",
+          "title",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
+      "LookupRequest": {
+        "required": [
+          "query"
+        ],
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "exclude": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lens": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Lens"
+              }
+            ]
+          }
+        }
+      },
+      "LookupResult": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LookupItem"
+            }
+          }
+        }
+      },
       "NetworkReport": {
         "required": [
           "state",
@@ -1432,6 +1790,123 @@
             ]
           },
           "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "NoteInfo": {
+        "required": [
+          "body",
+          "version",
+          "editedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "editedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NoteRevisionDetail": {
+        "required": [
+          "id",
+          "version",
+          "at",
+          "title",
+          "body",
+          "pinned"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "NoteRevisionPage": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteRevisionSummary"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "NoteRevisionSummary": {
+        "required": [
+          "id",
+          "version",
+          "at",
+          "title",
+          "pinned"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "name": {
             "type": [
               "null",
               "string"
@@ -1565,7 +2040,9 @@
           "sensitivity",
           "revision",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "tags",
+          "links"
         ],
         "type": "object",
         "properties": {
@@ -1593,6 +2070,15 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "$ref": "#/components/schemas/RecordLinks"
           },
           "archivedAt": {
             "type": [
@@ -1627,6 +2113,37 @@
                 "$ref": "#/components/schemas/CaptureInfo"
               }
             ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NoteInfo"
+              }
+            ]
+          }
+        }
+      },
+      "RecordLinks": {
+        "required": [
+          "outgoing",
+          "incoming"
+        ],
+        "type": "object",
+        "properties": {
+          "outgoing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkInfo"
+            }
+          },
+          "incoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkInfo"
+            }
           }
         }
       },
@@ -1717,6 +2234,15 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -1817,6 +2343,12 @@
             "type": "string"
           }
         }
+      },
+      "RelationOrigin": {
+        "enum": [
+          "manual",
+          "text"
+        ]
       },
       "SecurityEventView": {
         "required": [
@@ -1975,6 +2507,41 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "TagInfo": {
+        "required": [
+          "id",
+          "path",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TagList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagInfo"
+            }
           }
         }
       },

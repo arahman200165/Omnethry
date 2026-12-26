@@ -41,6 +41,11 @@ internal static class OwnerEndpoints
             .WithName("getPreferences");
         preferences.MapGet("/options", () => PreferenceOptions.Current).WithName("getPreferenceOptions");
 
+        // Not a command: the answer is a secret, and nothing the owner did changes.
+        api.MapPost("/drafts/key",
+                (HttpContext http, DraftKeys keys, CancellationToken cancel) =>
+                    keys.GetAsync(http.Features.GetRequiredFeature<SessionState>().OwnerId, cancel))
+            .WithName("getDraftKey").WithTags("Security").RequireAuthorization(Policies.WebSession).RequireEpoch();
         api.MapGet("/sessions",
                 (HttpContext http, Sessions sessions, CancellationToken cancel) =>
                     sessions.ListAsync(http.Features.Get<SessionState>()?.SessionId ?? Guid.Empty, cancel))

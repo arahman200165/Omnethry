@@ -30,6 +30,8 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
 
     internal DbSet<RevokedDevice> RevokedDevices => Set<RevokedDevice>();
 
+    internal DbSet<DraftKey> DraftKeys => Set<DraftKey>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -88,6 +90,12 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
             entity.ToTable("revoked_device", SecretsSchema);
             entity.HasKey(d => d.DeviceId);
             entity.Property(d => d.DeviceId).ValueGeneratedNever();
+        });
+        modelBuilder.Entity<DraftKey>(entity =>
+        {
+            entity.ToTable("draft_key", SecretsSchema);
+            entity.HasKey(k => k.OwnerId);
+            entity.HasOne<Owner>().WithOne().HasForeignKey<DraftKey>(k => k.OwnerId);
         });
         modelBuilder.Entity<HostCode>(entity =>
         {

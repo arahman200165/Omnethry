@@ -9,13 +9,16 @@ internal enum BulkAction
     Archive,
     Unarchive,
     Defer,
+    Tag,
+    Untag,
 }
 
 /// <param name="Revision">The revision the owner saw when choosing it.</param>
 /// <param name="Until">For deferring: the day it should come back, or null to bring it back now.</param>
 internal sealed record BulkItem(Guid Id, long Revision, DateOnly? Until = null);
 
-internal sealed record BulkPayload(BulkAction Action, IReadOnlyList<BulkItem> Items);
+/// <param name="Tag">The tag to add or take off, for those two actions.</param>
+internal sealed record BulkPayload(BulkAction Action, IReadOnlyList<BulkItem> Items, string? Tag = null);
 
 /// <summary>
 /// One change to up to a hundred records, in one transaction. A record that changed since it was
@@ -25,6 +28,7 @@ internal sealed class BulkRecords(
     RecordsDbContext database,
     RecordRegistry records,
     Inbox inbox,
+    Tags tags,
     IClock clock) : ICommandHandler
 {
     public const string Name = "record.bulk";
@@ -58,6 +62,23 @@ internal sealed class BulkRecords(
         var entries = await database.InboxEntries.Where(e => ids.Contains(e.EntityId))
             .ToDictionaryAsync(e => e.EntityId, cancellationToken);
 
+        var tag = payload.Action switch
+        {
+            BulkAction.Tag or BulkAction.Untag => payload.Tag
+                ?? throw RequestRefusedException.Field("tag", "tag.invalid"),
+            _ => null,
+        };
+        var tagKey = tag is null ? null : TagPaths.Key(TagPaths.Clean(tag));
+        var tagged = tagKey is null
+            ? []
+            : (await (
+                    from membership in database.TagMemberships
+                    join named in database.Tags on membership.TagId equals named.Id
+                    where ids.Contains(membership.EntityId) && named.OwnerId == context.ActorId && named.Key == tagKey
+                    select membership.EntityId)
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
         var outcomes = new List<CommandItem>();
         foreach (var item in payload.Items)
         {
@@ -74,6 +95,8 @@ internal sealed class BulkRecords(
             {
                 BulkAction.Archive => record.ArchivedAt is not null,
                 BulkAction.Unarchive => record.ArchivedAt is null,
+                BulkAction.Tag => tagged.Contains(item.Id),
+                BulkAction.Untag => !tagged.Contains(item.Id),
                 _ => entry is { Open: true } && entry.DeferUntil == until,
             };
             if (satisfied)
@@ -101,6 +124,14 @@ internal sealed class BulkRecords(
                     record.ArchivedAt = clock.GetCurrentInstant();
                     revision = await records.AcceptAsync(
                         record, RecordEvents.Archived, ["lifecycle"], cancellationToken);
+                    break;
+                case BulkAction.Tag:
+                    await tags.AddAsync(item.Id, [tag!], context, cancellationToken);
+                    revision = await records.AcceptAsync(record, RecordEvents.Updated, ["tags"], cancellationToken);
+                    break;
+                case BulkAction.Untag:
+                    await tags.RemoveAsync(item.Id, [tag!], context, cancellationToken);
+                    revision = await records.AcceptAsync(record, RecordEvents.Updated, ["tags"], cancellationToken);
                     break;
                 default:
                     record.ArchivedAt = null;

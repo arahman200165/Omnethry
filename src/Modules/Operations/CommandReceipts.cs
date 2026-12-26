@@ -23,6 +23,8 @@ public sealed class StoredReceipt
 
     public long? Revision { get; init; }
 
+    public long? ContentVersion { get; init; }
+
     public required List<Guid> EventIds { get; init; }
 
     /// <summary>For a command that covers several records: what became of each, as JSON.</summary>

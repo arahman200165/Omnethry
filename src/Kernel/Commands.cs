@@ -78,7 +78,9 @@ public enum ItemOutcome
 
 /// <param name="Revision">The subject's revision after the change, where it has one.</param>
 /// <param name="Items">One per record, for a command that covers several.</param>
-public sealed record CommandResult(long? Revision = null, IReadOnlyList<CommandItem>? Items = null);
+/// <param name="ContentVersion">The version of the subject's text, where it is counted apart.</param>
+public sealed record CommandResult(
+    long? Revision = null, IReadOnlyList<CommandItem>? Items = null, long? ContentVersion = null);
 
 /// <summary>Implemented by the module that owns the rows a command changes.</summary>
 public interface ICommandHandler

@@ -45,8 +45,8 @@ internal static class DeviceEndpoints
 {
     public const long MaximumRequestBytes = 64 * 1024;
 
-    /// <summary>A command can carry a long capture, whose characters may each be escaped.</summary>
-    public const long MaximumCommandBytes = 384 * 1024;
+    /// <summary>A command can carry a long note, whose characters may each be escaped.</summary>
+    public const long MaximumCommandBytes = 768 * 1024;
 
     private const int ContractVersion = 1;
 

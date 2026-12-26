@@ -127,6 +127,43 @@ public sealed class DatabaseTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Upgrading_from_the_fifth_milestone_gives_converted_notes_their_text()
+    {
+        var database = await postgres.CreateDatabaseAsync(Cancel);
+        await using var host = HostFactory.Create(database.Runtime, database.Migrator);
+        foreach (var (type, last) in new[]
+        {
+            (typeof(OperationsDbContext), "ReceiptItems"),
+            (typeof(RecordsDbContext), "CapturesAndInbox"),
+            (typeof(IdentityStoreContext), "RevocationAndPendingCaptures"),
+        })
+        {
+            var module = host.Services.GetServices<ModuleDatabase>().Single(m => m.ContextType == type);
+            await using var context = module.Connect(database.Migrator);
+            await context.GetService<IMigrator>().MigrateAsync(last, Cancel);
+        }
+
+        var owner = Guid.CreateVersion7();
+        var note = Guid.CreateVersion7();
+        var capture = Guid.CreateVersion7();
+        await database.ExecuteAsMigratorAsync(
+            $"""
+            INSERT INTO records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at)
+            VALUES ('{note}', '{owner}', 'note', 'Synthetic', 'ordinary', 2, now(), now()),
+                   ('{capture}', '{owner}', 'capture', 'Synthetic', 'ordinary', 1, now(), now());
+            INSERT INTO records.capture (entity_id, text, source, captured_at, received_at)
+            VALUES ('{note}', 'Synthetic note text', 'web', now(), now()),
+                   ('{capture}', 'Synthetic capture text', 'web', now(), now())
+            """, Cancel);
+
+        await host.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var kept = await scope.ServiceProvider.GetRequiredService<RecordsDbContext>().Notes.SingleAsync(Cancel);
+        Assert.Equal((note, "Synthetic note text", 1L), (kept.EntityId, kept.Body, kept.Version));
+    }
+
+    [Fact]
     public async Task Ready_only_when_the_schema_matches_this_release()
     {
         var database = await postgres.CreateDatabaseAsync(Cancel);
@@ -151,7 +188,8 @@ public sealed class DatabaseTests(PostgresFixture postgres)
     [InlineData("CREATE TABLE operations.intruder (id int)")]
     [InlineData("CREATE TABLE identity_secrets.intruder (id int)")]
     [InlineData("UPDATE identity.security_event SET type = 'edited'")]
-    public async Task Runtime_role_cannot_change_the_schema_or_rewrite_the_security_log(string statement)
+    [InlineData("UPDATE records.note_revision SET body = 'edited'")]
+    public async Task Runtime_role_cannot_change_the_schema_or_rewrite_what_is_append_only(string statement)
     {
         var database = await postgres.CreateDatabaseAsync(Cancel);
         await using var host = HostFactory.Create(database.Runtime, database.Migrator);

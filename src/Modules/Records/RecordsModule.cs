@@ -18,7 +18,9 @@ public static class RecordsModule
         [
             ArchiveRecord.Name, UnarchiveRecord.Name, TrashRecord.Name, RestoreRecord.Name, SetRecordSensitivity.Name,
             CreateCapture.Name, FileInboxEntry.Name, ReopenInboxEntry.Name, DeferInboxEntry.Name, ConvertRecord.Name,
-            RenameRecord.Name, BulkRecords.Name,
+            RenameRecord.Name, BulkRecords.Name, CreateNote.Name, SaveNote.Name, SaveNoteVersion.Name,
+            RestoreNote.Name, AddRelation.Name, RemoveRelation.Name, TagRecord.Name, RenameTag.Name,
+            DeleteTag.Name, SetLens.Name,
         ],
         Events = RecordEvents.All,
     };
@@ -36,6 +38,7 @@ public static class RecordsModule
         services.AddScoped<ICommandHandler, SetRecordSensitivity>();
         services.AddScoped<Inbox>();
         services.AddScoped<RecordQueries>();
+        services.AddScoped<KnowledgeQueries>();
         services.AddScoped<ICommandHandler, CreateCapture>();
         services.AddScoped<ICommandHandler, FileInboxEntry>();
         services.AddScoped<ICommandHandler, ReopenInboxEntry>();
@@ -43,6 +46,18 @@ public static class RecordsModule
         services.AddScoped<ICommandHandler, ConvertRecord>();
         services.AddScoped<ICommandHandler, RenameRecord>();
         services.AddScoped<ICommandHandler, BulkRecords>();
+        services.AddScoped<Notes>();
+        services.AddScoped<Tags>();
+        services.AddScoped<ICommandHandler, CreateNote>();
+        services.AddScoped<ICommandHandler, SaveNote>();
+        services.AddScoped<ICommandHandler, SaveNoteVersion>();
+        services.AddScoped<ICommandHandler, RestoreNote>();
+        services.AddScoped<ICommandHandler, AddRelation>();
+        services.AddScoped<ICommandHandler, RemoveRelation>();
+        services.AddScoped<ICommandHandler, TagRecord>();
+        services.AddScoped<ICommandHandler, RenameTag>();
+        services.AddScoped<ICommandHandler, DeleteTag>();
+        services.AddScoped<ICommandHandler, SetLens>();
         return services;
     }
 }

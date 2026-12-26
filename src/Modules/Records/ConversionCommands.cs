@@ -14,6 +14,7 @@ internal sealed class ConvertRecord(
     RecordsDbContext database,
     RecordRegistry records,
     Inbox inbox,
+    Notes notes,
     IEnumerable<IRecordKindExtension> extensions,
     IClock clock) : ICommandHandler
 {
@@ -62,6 +63,15 @@ internal sealed class ConvertRecord(
                 await leaving.DetachAsync(subject, cancellationToken);
             }
 
+            if (record.Kind == RecordsModule.NoteKind && await notes.FindAsync(subject, cancellationToken) is { } note)
+            {
+                // The text and its history stay, unseen, for the next time it becomes a note.
+                notes.Keep(note, record.Title);
+                note.KeptTitle = record.Title;
+                note.EditorId = null;
+                await notes.SyncLinksAsync(subject, string.Empty, context, cancellationToken);
+            }
+
             record.Title = CreateCapture.Title(capture.SourceTitle, capture.Text);
             if (entry is { ClosedByConversion: true })
             {
@@ -74,6 +84,14 @@ internal sealed class ConvertRecord(
             if (extensions.SingleOrDefault(e => e.Kind == to) is { } joining)
             {
                 await joining.AttachAsync(subject, context, cancellationToken);
+            }
+
+            if (to == RecordsModule.NoteKind)
+            {
+                var note = await notes.FindAsync(subject, cancellationToken)
+                    ?? notes.Add(subject, capture.Text, null, context);
+                record.Title = note.KeptTitle ?? record.Title;
+                await notes.SyncLinksAsync(subject, note.Body, context, cancellationToken);
             }
 
             if (entry is { Open: true })
@@ -92,7 +110,7 @@ internal sealed class ConvertRecord(
 internal sealed record TitlePayload(string Title);
 
 /// <summary>A capture's title comes from its text, so only converted records are renamed.</summary>
-internal sealed class RenameRecord(RecordRegistry records) : ICommandHandler
+internal sealed class RenameRecord(RecordsDbContext database, RecordRegistry records, Notes notes) : ICommandHandler
 {
     public const string Name = "record.rename";
 
@@ -111,7 +129,23 @@ internal sealed class RenameRecord(RecordRegistry records) : ICommandHandler
             throw new RequestRefusedException("record.read_only", FailureKind.Conflict);
         }
 
-        return new CommandResult(await records.ReviseAsync(
-            subject, record.Kind, expected, new RecordChange(title, []), context, cancellationToken));
+        if (record.Kind != RecordsModule.NoteKind)
+        {
+            return new CommandResult(await records.ReviseAsync(
+                subject, record.Kind, expected, new RecordChange(title, []), context, cancellationToken));
+        }
+
+        RecordRegistry.RequireNotTrashed(record);
+        if (record.Revision != expected)
+        {
+            throw RequestRefusedException.RevisionConflict(record.Id, record.Revision);
+        }
+
+        // A note's title is part of its text, so renaming is a change of that.
+        var (_, note) = await notes.LockAsync(subject, context, cancellationToken);
+        await notes.ApplyAsync(
+            record, note, title, note.Body, note.Version, command.CommandId!.Value, context, cancellationToken);
+        await database.SaveChangesAsync(cancellationToken);
+        return new CommandResult(record.Revision, ContentVersion: note.Version);
     }
 }

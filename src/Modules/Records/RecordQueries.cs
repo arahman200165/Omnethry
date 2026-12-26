@@ -40,7 +40,7 @@ public sealed record CaptureInfo(
     string? SourceTitle = null,
     string? SourceApp = null);
 
-/// <param name="Preview">The start of the captured text.</param>
+/// <param name="Preview">The start of the captured text, or of a note's.</param>
 /// <param name="At">The time the list is sorted by.</param>
 public sealed record RecordSummary(
     Guid Id,
@@ -52,7 +52,8 @@ public sealed record RecordSummary(
     CaptureSource? Source = null,
     InboxInfo? Inbox = null,
     DateTimeOffset? ArchivedAt = null,
-    DateTimeOffset? TrashedAt = null);
+    DateTimeOffset? TrashedAt = null,
+    IReadOnlyList<string>? Tags = null);
 
 /// <param name="NextCursor">Asks for the items after these, or null when there are none.</param>
 public sealed record RecordPage(IReadOnlyList<RecordSummary> Items, string? NextCursor = null);
@@ -65,10 +66,13 @@ public sealed record RecordDetail(
     long Revision,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
+    IReadOnlyList<string> Tags,
+    RecordLinks Links,
     DateTimeOffset? ArchivedAt = null,
     DateTimeOffset? TrashedAt = null,
     InboxInfo? Inbox = null,
-    CaptureInfo? Capture = null);
+    CaptureInfo? Capture = null,
+    NoteInfo? Note = null);
 
 /// <summary>Reads records for their owner. A record that is not theirs does not exist.</summary>
 public sealed class RecordQueries
@@ -80,11 +84,13 @@ public sealed class RecordQueries
 
     private readonly RecordsDbContext database;
     private readonly IClock clock;
+    private readonly KnowledgeQueries knowledge;
 
-    public RecordQueries(RecordsDbContext database, IClock clock)
+    public RecordQueries(RecordsDbContext database, IClock clock, KnowledgeQueries knowledge)
     {
         this.database = database;
         this.clock = clock;
+        this.knowledge = knowledge;
     }
 
     public async Task<RecordDetail> GetAsync(Guid id, Guid ownerId, CancellationToken cancellationToken)
@@ -99,15 +105,24 @@ public sealed class RecordQueries
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
         var (r, c, e) = (found.record, found.capture, found.entry);
+
+        // A note's text stays while it is a capture again, but is not shown then.
+        var note = r.Kind == RecordsModule.NoteKind
+            ? await database.Notes.AsNoTracking().SingleOrDefaultAsync(n => n.EntityId == id, cancellationToken)
+            : null;
+        var tags = await knowledge.TagPathsAsync([id], cancellationToken);
+        var links = await knowledge.LinksAsync(id, ownerId, cancellationToken);
         return new RecordDetail(
             r.Id, r.Kind, r.Title, r.Sensitivity, r.Revision, r.CreatedAt.ToDateTimeOffset(),
-            r.UpdatedAt.ToDateTimeOffset(), r.ArchivedAt?.ToDateTimeOffset(), r.TrashedAt?.ToDateTimeOffset(),
+            r.UpdatedAt.ToDateTimeOffset(), [.. tags[id]], links, r.ArchivedAt?.ToDateTimeOffset(),
+            r.TrashedAt?.ToDateTimeOffset(),
             Info(e, clock.GetCurrentInstant()),
             c is null
                 ? null
                 : new CaptureInfo(
                     c.Text, c.Source, c.CapturedAt.ToDateTimeOffset(), c.ReceivedAt.ToDateTimeOffset(),
-                    c.SourceTitle, c.SourceApp));
+                    c.SourceTitle, c.SourceApp),
+            note is null ? null : new NoteInfo(note.Body, note.Version, note.EditedAt.ToDateTimeOffset()));
     }
 
     /// <summary>
@@ -164,12 +179,12 @@ public sealed class RecordQueries
         var ordered = view == InboxView.Open
             ? found.OrderByDescending(x => x.At).ThenByDescending(x => x.Record.Id.ToString())
             : found.OrderBy(x => x.At).ThenBy(x => x.Record.Id.ToString());
-        return Page([.. ordered], size, now);
+        return await PageAsync([.. ordered], size, now, cancellationToken);
     }
 
     /// <summary>Every record, whatever its kind, newest first.</summary>
     public async Task<RecordPage> ListAsync(
-        RecordView view, Guid ownerId, string? cursor, int? limit, CancellationToken cancellationToken)
+        RecordView view, Guid ownerId, string? cursor, int? limit, Lens? lens, CancellationToken cancellationToken)
     {
         var size = Size(limit);
         var after = Cursor(cursor);
@@ -180,6 +195,12 @@ public sealed class RecordQueries
             RecordView.Archived => rows.Where(r => r.ArchivedAt != null && r.TrashedAt == null),
             _ => rows.Where(r => r.TrashedAt != null),
         };
+
+        if (lens is { } shown)
+        {
+            var tags = await knowledge.LensTagsAsync(shown, ownerId, cancellationToken);
+            rows = rows.Where(r => database.TagMemberships.Any(m => m.EntityId == r.Id && tags.Contains(m.TagId)));
+        }
 
         if (after is var (at, id))
         {
@@ -227,19 +248,28 @@ public sealed class RecordQueries
                 },
                 x.Preview, x.Source))
             .OrderByDescending(x => x.At).ThenByDescending(x => x.Record.Id.ToString());
-        return Page([.. ordered], size, clock.GetCurrentInstant());
+        return await PageAsync([.. ordered], size, clock.GetCurrentInstant(), cancellationToken);
     }
 
     private sealed record Row(
         StoredRecord Record, InboxEntry? Entry, Instant At, string? Preview, CaptureSource? Source);
 
-    private static RecordPage Page(IReadOnlyList<Row> rows, int size, Instant now)
+    private async Task<RecordPage> PageAsync(
+        IReadOnlyList<Row> rows, int size, Instant now, CancellationToken cancellationToken)
     {
+        var ids = rows.Take(size).Select(x => x.Record.Id).ToList();
+        var tags = await knowledge.TagPathsAsync(ids, cancellationToken);
+        var notes = rows.Take(size).Where(x => x.Record.Kind == RecordsModule.NoteKind).Select(x => x.Record.Id)
+            .ToList();
+        var bodies = await database.Notes.Where(n => notes.Contains(n.EntityId))
+            .Select(n => new { n.EntityId, Start = n.Body.Substring(0, Math.Min(n.Body.Length, PreviewLength)) })
+            .ToDictionaryAsync(n => n.EntityId, n => n.Start, cancellationToken);
         var items = rows.Take(size)
             .Select(x => new RecordSummary(
                 x.Record.Id, x.Record.Kind, x.Record.Title, x.Record.Revision, x.At.ToDateTimeOffset(),
-                x.Preview, x.Source, Info(x.Entry, now), x.Record.ArchivedAt?.ToDateTimeOffset(),
-                x.Record.TrashedAt?.ToDateTimeOffset()))
+                bodies.TryGetValue(x.Record.Id, out var body) ? body : x.Preview, x.Source, Info(x.Entry, now),
+                x.Record.ArchivedAt?.ToDateTimeOffset(), x.Record.TrashedAt?.ToDateTimeOffset(),
+                [.. tags[x.Record.Id]]))
             .ToList();
         var next = rows.Count > size ? Encode(rows[size - 1].At, rows[size - 1].Record.Id) : null;
         return new RecordPage(items, next);

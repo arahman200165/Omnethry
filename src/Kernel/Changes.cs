@@ -12,6 +12,9 @@ public static class ChangeTopics
     public const string Record = "record";
     public const string Preferences = "preferences";
 
+    /// <summary>The tags or the lenses changed.</summary>
+    public const string Tags = "tags";
+
     /// <summary>A session began, ended, locked or unlocked. A locked client hears only this.</summary>
     public const string Session = "session";
 

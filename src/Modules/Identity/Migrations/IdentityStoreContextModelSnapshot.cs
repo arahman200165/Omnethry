@@ -133,6 +133,23 @@ namespace Omnethry.Modules.Identity.Migrations
                     b.ToTable("device", "identity_secrets");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Identity.DraftKey", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<byte[]>("Value")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("value");
+
+                    b.HasKey("OwnerId")
+                        .HasName("pk_draft_key");
+
+                    b.ToTable("draft_key", "identity_secrets");
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Identity.HostCode", b =>
                 {
                     b.Property<string>("Purpose")
@@ -414,6 +431,16 @@ namespace Omnethry.Modules.Identity.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_device_owner_owner_id");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Identity.DraftKey", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Identity.Owner", null)
+                        .WithOne()
+                        .HasForeignKey("Omnethry.Modules.Identity.DraftKey", "OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_draft_key_owner_owner_id");
                 });
 
             modelBuilder.Entity("Omnethry.Modules.Identity.OwnerPreferences", b =>

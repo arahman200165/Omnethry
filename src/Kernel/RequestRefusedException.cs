@@ -30,6 +30,9 @@ public sealed class RequestRefusedException(string code, FailureKind kind = Fail
 
     public Duration? RetryAfter { get; init; }
 
+    /// <summary>Record IDs that explain the refusal, such as the way round a forbidden cycle.</summary>
+    public IReadOnlyList<Guid>? Path { get; init; }
+
     /// <summary>
     /// Identifies the revision a stale change collided with. Reading it is authorized separately.
     /// </summary>

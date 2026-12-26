@@ -261,6 +261,10 @@ namespace Omnethry.Modules.Operations.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("command_id");
 
+                    b.Property<long?>("ContentVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("content_version");
+
                     b.Property<byte[]>("Digest")
                         .IsRequired()
                         .HasColumnType("bytea")
