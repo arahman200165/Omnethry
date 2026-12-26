@@ -64,7 +64,7 @@ Plan approval does not cover these:
 Stack: .NET 10 and ASP.NET Core, Angular, React Native with Expo and small Kotlin modules, PostgreSQL with EF Core and Npgsql. One modular monolith. The repository layout is in the PRD under "Code ownership and repository layout".
 
 - Only the owning module writes its tables. Other modules use its commands, queries and events.
-- Every mutation goes through the authorized command handlers, with command ID, epoch, expected revision and receipt.
+- Every mutation goes through the authorized command handlers, with command ID, epoch, expected revision and receipt. The exception is ceremonies that carry secrets (claim, sign-in, unlock, recovery, password and recovery codes) and session activity: see `docs/decisions/0007-command-pipeline.md`.
 - Never call the network or run model inference inside a database write transaction. External effects follow durable commit through the outbox.
 - `Kernel` knows nothing about domains. `Host` holds no domain rules.
 - The host is authoritative. Clients do not own scheduling, authorization or ledger calculations.
@@ -112,10 +112,17 @@ npm test
 npm run lint                                            # ESLint, Stylelint, Prettier; `npm run format` fixes layout
 npm run typecheck
 npm run e2e                                             # after `npm run build`, database up, port 5180 free; uses Edge locally
+                                                        # recreates the omnethry_e2e database on every run
+
+# Owner access, run on the host computer
+dotnet run --project src/Host -- setup-code             # claim a fresh host
+dotnet run --project src/Host -- reset-code             # forgotten password and no recovery codes; signs everyone out
 
 # New migration
 dotnet ef migrations add <Name> --project src/Modules/<Module> --output-dir Migrations
 ```
+
+While the host is running, add `--no-build` to the owner commands, because Windows locks the built files.
 
 Add `?dir=rtl` to a web address to check the right-to-left layout.
 

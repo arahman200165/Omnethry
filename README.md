@@ -2,7 +2,7 @@
 
 A self-hosted, single-owner personal operating system.
 
-**Status:** early development. Use dummy data only.
+**Status:** early development, with no backups yet. Use dummy data only. The host answers only the computer it runs on.
 
 - [Product requirements](Omnethry_PRD.md)
 - [Milestones](Omnethry_MILESTONES.md)

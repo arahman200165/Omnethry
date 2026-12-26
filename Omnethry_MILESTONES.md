@@ -77,7 +77,7 @@ PRD: Architecture, Information model, API and online continuity, Security and pr
 
 ### M03 — Records spine and command pipeline
 - Entity table with UUIDv7, revisions, lifecycle and sensitivity.
-- `POST /commands` with receipts, request digests, expected revisions, host epoch and problem-details errors.
+- Extend the command pipeline from M02 to entities, and add `GET /commands/{id}` for the receipt of a command.
 - Events, transactional outbox, leased durable worker, job status.
 - Module manifest and composition tests (cycles, duplicate kinds and commands, missing migrations).
 - Fake clock and fault-injection hooks.
@@ -140,7 +140,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 ### M11 — Trash, purge and protected areas
 - Active, archived, trashed and purged lifecycle, 30-day review prompt, dependency preview, recent authentication.
 - Purge across search, previews, caches, queues and derived data, including offline devices on reconnect.
-- Sensitivity classes and propagation, restricted areas with fresh verification, web idle lock.
+- Sensitivity classes and propagation, restricted areas with fresh verification.
 - **Done when:** canary content cannot be found anywhere after purge or from a locked client.
 
 ## Phase C — Public alpha
@@ -150,6 +150,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 ### M12 — Encrypted backup and restore
 - Pinned restic adapter, consistent snapshot dump, manifest, scheduled and manual runs, verification, retention.
 - Restore into an empty location, new epoch, session and device reset, outgoing work paused.
+- Leave the data of the `identity_secrets` schema out of dumps. After a restore the owner runs `reset-code`, then sets a new password and recovery codes.
 - Independent recovery secret and restore kit, confirmed by reopening a test snapshot.
 - **Done when:** a profile restores on a second machine with matching counts and hashes.
 
@@ -169,6 +170,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 
 ### M15 — Docker Compose, upgrades and System screen
 - Signed Compose bundle, pinned images, persistent volumes, health-based startup, loopback mapping.
+- Let the host accept mapped requests inside a container despite its loopback-only rule, and persist its Data Protection keys.
 - Upgrade flow with recovery point, migration lock, refusal of newer schema by older binary.
 - System screen: devices, access, connectivity, backup, storage, updates, diagnostics, export.
 - Structured local logs and redacted diagnostics bundle.
