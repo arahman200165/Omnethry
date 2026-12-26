@@ -2,17 +2,23 @@
 
 ## Current milestone
 
-**M03 Records spine and command pipeline:** in progress. The plan was approved on 2026-12-26.
-M02 is done (CI green on `0bcf6ed`).
+**M03 Records spine and command pipeline:** delivered; it counts as done once CI is green on `master`.
+**Next:** M04 Android pairing and device trust. Settle its **Decide** item and get the owner's approval before starting.
 
-Owner decisions for M03:
+## M03 delivered
 
-- Restore returns a trashed record to the archive if it was archived.
-- Each record kind sets its default sensitivity; the owner can change it per record.
-- History events name changed fields, never values. Settings changes stay out of history.
-- The job worker is our own, on PostgreSQL.
-- A lifecycle action already satisfied succeeds quietly, even from a stale revision.
-- Added to M03: live push, so open web tabs follow preference changes, lock and sign-out.
+- `records` module: the shared record table and archive, unarchive, trash, restore and sensitivity commands. Module manifests checked at startup.
+- Receipts keyed by epoch, owner, device and command; epoch recheck inside the transaction; comparison token; `GET /commands/{id}`; 90-day refusal of old commands.
+- Events, a combined outbox and job table, a leased worker and `GET /jobs/{id}`.
+- Live change stream; open web tabs follow preferences, lock and sign-out, and keep unsaved edits.
+- Fault points and a test-only record module. Decisions 0009 to 0011.
+- No new screens and no new dependencies. Android has no change beyond one shared string.
+
+Owner decisions are in decisions 0009 to 0011. No record kind exists until M05, so records are not yet searchable, exportable or purgeable (M07, M13, M11).
+
+## Not verified
+
+- M03: the change stream in Firefox and Safari, over a real HTTPS origin, and through a remote-access relay, which may buffer it.
 
 ## M02 delivered
 
@@ -23,7 +29,7 @@ Owner decisions for M03:
 - `POST /api/v1/commands` with epoch, expected revision, digest and receipts (brought forward from M03).
 - Decisions 0006 to 0008.
 
-## Not verified
+## Not verified (M02)
 
 - M02: screen readers, Firefox and Safari, and a real HTTPS origin.
 
@@ -43,7 +49,7 @@ Owner decisions for M03:
 
 ## Open items for later milestones
 
-- M03: `GET /api/v1/commands/{id}` is not built yet.
+- M14: check that remote access does not buffer `GET /api/v1/changes`.
 - M04: replace the debug-only host address in `clients/android/src/host-url.ts` with the paired host.
 - M12: leave `identity_secrets` data out of backups (decision 0006).
 - M15: container override for the loopback rule and persisted Data Protection keys (decision 0008).

@@ -9,3 +9,9 @@
 - Claim, sign-in, unlock, password change, recovery and new recovery codes are dedicated endpoints: their secrets must not be digested, stored or replayed. `/auth/activity` is session bookkeeping outside the envelope. All that need a session also require the `If-Omnethry-Epoch` header.
 
 **Consequences.** Timestamps in a receipt are cut to microseconds so that a repeat returns exactly the first answer.
+
+**Added in M03.**
+- A receipt is keyed by epoch, owner, device and command ID. Every browser session is one fixed device until pairing, so signing in again cannot apply a command twice.
+- The epoch is checked again inside the transaction and held until commit. Session lock and revocation are only checked before it; M04 adds that recheck.
+- A command must state `occurredAt`. One older than the 90-day receipt horizon with no receipt is refused as `command.expired`, because applying it could repeat it. A retry therefore repeats the first attempt's `occurredAt`.
+- A stale change gets `revision_conflict` with a `comparisonToken` that identifies the current revision.

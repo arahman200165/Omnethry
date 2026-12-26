@@ -81,6 +81,7 @@ PRD: Architecture, Information model, API and online continuity, Security and pr
 - Events, transactional outbox, leased durable worker, job status.
 - Module manifest and composition tests (cycles, duplicate kinds and commands, missing migrations).
 - Fake clock and fault-injection hooks.
+- Change notices pushed to open web tabs, so that they follow preference changes, lock and sign-out (added 2026-12-26).
 - **Done when:** replay, stale revision, altered replay and crash-before-acknowledge tests pass.
 
 ### M04 — Android pairing and device trust
@@ -88,6 +89,7 @@ PRD: Architecture, Information model, API and online continuity, Security and pr
 - One-use 5-minute invitation by QR or manual entry, device keys, rotating refresh grants.
 - Device list with labels, last contact and per-device revocation. `GET /capabilities`.
 - Android encrypted local store (SQLCipher, Keystore), app lock and hidden snapshots.
+- From M03: give receipts and events the paired device instead of the single browser device, recheck session and device revocation inside the command transaction, and follow the change stream on Android.
 - **Decide:** how a phone trusts a private server certificate.
 - **Done when:** a real phone pairs, and a revoked phone is refused.
 
@@ -100,6 +102,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Inbox entry separate from record type: file, convert to task or note stub, defer, archive, trash.
 - Android share intent, offline create-only queue, receipt check, retry and rescue, visible save states.
 - Bulk tag, archive or defer up to 100 items with preview and undo.
+- From M03: `GET /records/{id}`, record lists with cursor pagination, and live update of those views.
 - **Done when:** airplane-mode captures arrive exactly once after reconnect.
 
 ### M06 — Notes, links, tags and revisions
@@ -141,6 +144,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Active, archived, trashed and purged lifecycle, 30-day review prompt, dependency preview, recent authentication.
 - Purge across search, previews, caches, queues and derived data, including offline devices on reconnect.
 - Sensitivity classes and propagation, restricted areas with fresh verification.
+- From M03: purge covers events, jobs and receipts and leaves a tombstone that stops an identifier being reused. Opening or lowering a Restricted record needs recent authentication.
 - **Done when:** canary content cannot be found anywhere after purge or from a locked client.
 
 ## Phase C — Public alpha
@@ -173,6 +177,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 - Let the host accept mapped requests inside a container despite its loopback-only rule, and persist its Data Protection keys.
 - Upgrade flow with recovery point, migration lock, refusal of newer schema by older binary.
 - System screen: devices, access, connectivity, backup, storage, updates, diagnostics, export.
+- From M03: the System screen lists failed and unknown-outcome jobs, to retry or reconcile.
 - Structured local logs and redacted diagnostics bundle.
 - **Done when:** `docker compose up -d` leads to a claimable host, and a failed upgrade is recoverable.
 
