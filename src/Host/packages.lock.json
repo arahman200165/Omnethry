@@ -75,6 +75,12 @@
           "Omnethry.Infrastructure": "[1.0.0, )"
         }
       },
+      "omnethry.modules.records": {
+        "type": "Project",
+        "dependencies": {
+          "Omnethry.Infrastructure": "[1.0.0, )"
+        }
+      },
       "EFCore.NamingConventions": {
         "type": "CentralTransitive",
         "requested": "[10.0.1, )",

@@ -23,10 +23,12 @@ public sealed class Sessions
 
     private readonly IdentityStoreContext database;
     private readonly IClock clock;
+    private readonly IChangeNotices notices;
 
-    public Sessions(IdentityStoreContext database, IClock clock)
+    public Sessions(IdentityStoreContext database, IChangeNotices notices, IClock clock)
     {
         this.database = database;
+        this.notices = notices;
         this.clock = clock;
     }
 
@@ -90,33 +92,51 @@ public sealed class Sessions
         };
         database.Sessions.Add(session);
         await database.SaveChangesAsync(cancellationToken);
+        await AnnounceAsync(cancellationToken);
         return new IssuedSession(session.Id, token, session.ExpiresAt.ToDateTimeOffset());
     }
 
-    internal Task LockAsync(Guid sessionId, CancellationToken cancellationToken)
+    internal async Task LockAsync(Guid sessionId, CancellationToken cancellationToken)
     {
         Instant? now = clock.GetCurrentInstant();
-        return database.Sessions.Where(s => s.Id == sessionId && s.LockedAt == null)
+        await database.Sessions.Where(s => s.Id == sessionId && s.LockedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.LockedAt, now), cancellationToken);
+        await AnnounceAsync(cancellationToken);
     }
 
     /// <summary>After the password has been checked again.</summary>
-    internal Task UnlockAsync(Guid sessionId, CancellationToken cancellationToken)
+    internal async Task UnlockAsync(Guid sessionId, CancellationToken cancellationToken)
     {
         var now = clock.GetCurrentInstant();
-        return database.Sessions.Where(s => s.Id == sessionId).ExecuteUpdateAsync(
+        await database.Sessions.Where(s => s.Id == sessionId).ExecuteUpdateAsync(
             set => set
                 .SetProperty(s => s.LockedAt, (Instant?)null)
                 .SetProperty(s => s.LastActiveAt, now)
                 .SetProperty(s => s.AuthenticatedAt, now),
             cancellationToken);
+        await AnnounceAsync(cancellationToken);
     }
 
-    internal async Task<bool> RevokeAsync(Guid sessionId, CancellationToken cancellationToken) =>
-        await database.Sessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync(cancellationToken) > 0;
+    internal async Task<bool> RevokeAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var revoked = await database.Sessions.Where(s => s.Id == sessionId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
+        if (revoked)
+        {
+            await AnnounceAsync(cancellationToken);
+        }
 
-    internal Task RevokeAllAsync(Guid? except, CancellationToken cancellationToken) =>
-        database.Sessions.Where(s => s.Id != except).ExecuteDeleteAsync(cancellationToken);
+        return revoked;
+    }
+
+    internal async Task RevokeAllAsync(Guid? except, CancellationToken cancellationToken)
+    {
+        await database.Sessions.Where(s => s.Id != except).ExecuteDeleteAsync(cancellationToken);
+        await AnnounceAsync(cancellationToken);
+    }
+
+    private Task AnnounceAsync(CancellationToken cancellationToken) =>
+        notices.AnnounceAsync(new ChangeNotice(ChangeTopics.Session), cancellationToken);
 
     internal static bool IsExpired(Session session, Instant now) =>
         now >= session.ExpiresAt || now - session.LastActiveAt >= SlidingExpiry;

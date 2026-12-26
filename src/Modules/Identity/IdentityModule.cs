@@ -9,8 +9,20 @@ namespace Omnethry.Modules.Identity;
 
 public static class IdentityModule
 {
+    public static readonly ModuleManifest Manifest = new("identity")
+    {
+        DependsOn = [new("operations")],
+        Schema = IdentityStoreContext.Schema,
+        Commands =
+        [
+            UpdatePreferences.Name, CompleteSetup.Name, ConfirmRecoveryCodes.Name, LockSession.Name,
+            RevokeSession.Name, RevokeAllSessions.Name,
+        ],
+    };
+
     public static IServiceCollection AddIdentityModule(this IServiceCollection services)
     {
+        services.AddSingleton(Manifest);
         services.AddModuleDbContext<IdentityStoreContext>(IdentityStoreContext.Schema);
 
         // OWASP's figure for PBKDF2 with SHA-512. Older hashes are upgraded at the next sign-in.

@@ -151,7 +151,11 @@ public sealed class OwnerService
     public async Task UnlockAsync(SessionState session, string password, CancellationToken cancellationToken)
     {
         await RequirePasswordAsync(session.OwnerId, password, cancellationToken);
-        await sessions.UnlockAsync(session.SessionId, cancellationToken);
+        await unitOfWork.ExecuteAsync(async cancel =>
+        {
+            await sessions.UnlockAsync(session.SessionId, cancel);
+            return true;
+        }, cancellationToken);
     }
 
     /// <summary>Takes a recovery code, or a reset code issued at the host.</summary>

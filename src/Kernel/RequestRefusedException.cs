@@ -30,6 +30,19 @@ public sealed class RequestRefusedException(string code, FailureKind kind = Fail
 
     public Duration? RetryAfter { get; init; }
 
+    /// <summary>
+    /// Identifies the revision a stale change collided with. Reading it is authorized separately.
+    /// </summary>
+    public string? ComparisonToken { get; init; }
+
+    public static RequestRefusedException RevisionConflict(object subject, long currentRevision) =>
+        new("revision_conflict", FailureKind.Conflict)
+        {
+            ComparisonToken = Convert.ToBase64String(
+                    System.Text.Encoding.UTF8.GetBytes(FormattableString.Invariant($"{subject}:{currentRevision}")))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_'),
+        };
+
     public static RequestRefusedException Field(string field, params string[] codes) =>
         new("request.invalid_fields") { Errors = new Dictionary<string, string[]> { [field] = codes } };
 }

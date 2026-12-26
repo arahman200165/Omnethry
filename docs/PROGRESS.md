@@ -2,8 +2,17 @@
 
 ## Current milestone
 
-**M02 Owner claim, authentication and first run:** delivered; it counts as done once CI is green on `master`.
-**Next:** M03 Records spine and command pipeline. Plan it and get the owner's approval before starting.
+**M03 Records spine and command pipeline:** in progress. The plan was approved on 2026-12-26.
+M02 is done (CI green on `0bcf6ed`).
+
+Owner decisions for M03:
+
+- Restore returns a trashed record to the archive if it was archived.
+- Each record kind sets its default sensitivity; the owner can change it per record.
+- History events name changed fields, never values. Settings changes stay out of history.
+- The job worker is our own, on PostgreSQL.
+- A lifecycle action already satisfied succeeds quietly, even from a stale revision.
+- Added to M03: live push, so open web tabs follow preference changes, lock and sign-out.
 
 ## M02 delivered
 

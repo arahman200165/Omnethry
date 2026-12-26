@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -66,12 +67,13 @@ internal sealed class TestHost : IAsyncDisposable
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    public static async Task<TestHost> StartAsync(PostgresFixture postgres)
+    public static async Task<TestHost> StartAsync(
+        PostgresFixture postgres, Action<IWebHostBuilder>? configure = null)
     {
         var database = await postgres.CreateDatabaseAsync(Cancel);
         var clock = new FakeClock();
         var logs = new CapturingLogs();
-        var factory = HostFactory.Create(database.Runtime, database.Migrator, clock: clock, logs: logs);
+        var factory = HostFactory.Create(database.Runtime, database.Migrator, clock: clock, logs: logs, configure: configure);
         await factory.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
         return new TestHost(factory, database, clock, logs);
     }
@@ -119,6 +121,9 @@ internal sealed class Browser(HttpClient client)
 {
     public const string Origin = "http://localhost";
 
+    /// <summary>A retry must repeat it, so commands share one unless a test says otherwise.</summary>
+    public static readonly DateTimeOffset OccurredAt = DateTimeOffset.UtcNow;
+
     public HttpClient Client => client;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -157,7 +162,7 @@ internal sealed class Browser(HttpClient client)
 
     public async Task<HttpResponseMessage> CommandAsync(
         string type, object? payload = null, Guid? subjectId = null, long? expectedRevision = null,
-        Guid? commandId = null, Guid? epoch = null) =>
+        Guid? commandId = null, Guid? epoch = null, DateTimeOffset? occurredAt = null) =>
         await PostAsync("/api/v1/commands", new
         {
             commandId = commandId ?? Guid.NewGuid(),
@@ -166,6 +171,7 @@ internal sealed class Browser(HttpClient client)
             version = 1,
             subjectId,
             expectedRevision,
+            occurredAt = occurredAt ?? OccurredAt,
             payload = payload ?? new { },
         });
 

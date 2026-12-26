@@ -196,6 +196,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/commands/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCommandReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions": {
         parameters: {
             query?: never;
@@ -220,6 +252,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getSecurityEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getChanges"];
         put?: never;
         post?: never;
         delete?: never;
@@ -267,6 +315,13 @@ export interface components {
         AntiforgeryToken: {
             token: string;
         };
+        ChangeNotice: {
+            topic: string;
+            /** Format: uuid */
+            id?: null | string;
+            /** Format: int64 */
+            revision?: null | number;
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
@@ -309,6 +364,23 @@ export interface components {
         };
         /** @enum {unknown} */
         HealthStatus: "ok" | "unavailable";
+        JobView: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            state: string;
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            nextTryAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            cancellable: boolean;
+            errorCode: null | string;
+            correlationId: string;
+        };
         PreferenceOptions: {
             languages: string[];
             timeZones: string[];
@@ -376,6 +448,12 @@ export interface components {
         SignInRequest: {
             userName: string;
             password: string;
+        };
+        SseItemOfChangeNotice: {
+            data?: components["schemas"]["ChangeNotice"];
+            eventType?: null | string;
+            eventId?: null | string;
+            reconnectionInterval?: null | string;
         };
         /** @enum {unknown} */
         ThemeChoice: "system" | "dark" | "light";
@@ -658,6 +736,50 @@ export interface operations {
             };
         };
     };
+    getCommandReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandReceipt"];
+                };
+            };
+        };
+    };
+    getJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+        };
+    };
     getSessions: {
         parameters: {
             query?: never;
@@ -694,6 +816,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityEventView"][];
+                };
+            };
+        };
+    };
+    getChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseItemOfChangeNotice"];
                 };
             };
         };

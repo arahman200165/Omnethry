@@ -11,6 +11,7 @@ using Omnethry.Host.Security;
 using Omnethry.Infrastructure.Database;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
+using Omnethry.Modules.Records;
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
@@ -33,6 +34,7 @@ builder.Services.AddSingleton<IClock>(SystemClock.Instance);
 builder.Services.AddSingleton<DatabaseMigrator>();
 builder.Services.AddSingleton<DatabaseReadiness>();
 builder.Services.AddOperationsModule();
+builder.Services.AddRecordsModule();
 builder.Services.AddIdentityModule();
 builder.Services.AddApiErrors();
 builder.Services.AddWebSecurity();
@@ -41,6 +43,10 @@ builder.Services.AddDataProtection().SetApplicationName("Omnethry");
 if (!describingApi)
 {
     builder.Services.AddHostedService<RetentionService>();
+    if (configuration.GetValue("Jobs:Enabled", true))
+    {
+        builder.Services.AddHostedService<JobWorker>();
+    }
 }
 
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -61,6 +67,9 @@ builder.Services.AddOpenApi("v1", options => options.AddDocumentTransformer((doc
 }));
 
 var app = builder.Build();
+
+// Before the database is touched: modules that contradict each other must not migrate it.
+Composition.Verify(app.Services);
 
 if (args is ["migrate"])
 {
@@ -104,6 +113,7 @@ app.MapHealth();
 var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapOwner();
+api.MapChanges();
 app.MapWebClientFallback();
 
 await app.RunAsync();

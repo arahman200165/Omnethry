@@ -7,24 +7,31 @@ namespace Omnethry.Modules.Operations;
 /// <summary>Proof that a command was applied. It holds a digest of the request, not its content.</summary>
 public sealed class StoredReceipt
 {
-    public required Guid CommandId { get; init; }
-
-    public required Guid ActorId { get; init; }
-
     public required Guid Epoch { get; init; }
+
+    public required Guid OwnerId { get; init; }
+
+    public required Guid DeviceId { get; init; }
+
+    public required Guid CommandId { get; init; }
 
     public required string Type { get; init; }
 
     public required byte[] Digest { get; init; }
 
+    public Guid? SubjectId { get; init; }
+
     public long? Revision { get; init; }
+
+    public required List<Guid> EventIds { get; init; }
 
     public required Instant RecordedAt { get; init; }
 }
 
 internal sealed class ReceiptRetention(OperationsDbContext database, IClock clock) : IRetentionTask
 {
-    private static readonly Duration Horizon = Duration.FromDays(90);
+    /// <summary>How long a retry is recognised. An older command is refused.</summary>
+    public static readonly Duration Horizon = Duration.FromDays(90);
 
     public async Task PruneAsync(CancellationToken cancellationToken)
     {

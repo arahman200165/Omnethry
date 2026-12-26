@@ -240,7 +240,8 @@
           "Microsoft.AspNetCore.OpenApi": "[10.0.16, )",
           "Omnethry.Infrastructure": "[1.0.0, )",
           "Omnethry.Modules.Identity": "[1.0.0, )",
-          "Omnethry.Modules.Operations": "[1.0.0, )"
+          "Omnethry.Modules.Operations": "[1.0.0, )",
+          "Omnethry.Modules.Records": "[1.0.0, )"
         }
       },
       "omnethry.infrastructure": {
@@ -267,6 +268,12 @@
         }
       },
       "omnethry.modules.operations": {
+        "type": "Project",
+        "dependencies": {
+          "Omnethry.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "omnethry.modules.records": {
         "type": "Project",
         "dependencies": {
           "Omnethry.Infrastructure": "[1.0.0, )"

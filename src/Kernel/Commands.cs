@@ -38,7 +38,20 @@ public sealed record CommandEnvelope(
 }
 
 /// <summary>Who is asking. It comes from the credential, never from the request body.</summary>
-public sealed record CommandContext(Guid ActorId, Guid SessionId, bool SessionLocked);
+/// <param name="ActorId">The owner the credential belongs to.</param>
+/// <param name="DeviceId">The device the credential is bound to.</param>
+/// <param name="CorrelationId">Ties a change to its events, jobs and error reports.</param>
+public sealed record CommandContext(
+    Guid ActorId, Guid SessionId, bool SessionLocked, Guid DeviceId, string CorrelationId);
+
+public static class Devices
+{
+    /// <summary>
+    /// Every browser session, until pairing gives devices identities. It must not change with the
+    /// session, or signing in again would let a command be applied twice.
+    /// </summary>
+    public static readonly Guid Browser = new("0193f000-0000-7000-8000-000000000001");
+}
 
 /// <param name="Revision">The subject's revision after the change, where it has one.</param>
 public sealed record CommandResult(long? Revision = null);

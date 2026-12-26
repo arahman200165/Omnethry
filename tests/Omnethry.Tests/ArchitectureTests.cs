@@ -4,6 +4,7 @@ using Omnethry.Infrastructure.Database;
 using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
+using Omnethry.Modules.Records;
 
 namespace Omnethry.Tests;
 
@@ -34,7 +35,12 @@ public sealed class ArchitectureTests
     {
         var operations = ReferencesOf(typeof(OperationsDbContext).Assembly);
         var identity = ReferencesOf(typeof(IdentityStoreContext).Assembly);
+        var records = ReferencesOf(typeof(RecordsDbContext).Assembly);
 
+        Assert.DoesNotContain(records, name => name.StartsWith("Omnethry.Modules", StringComparison.Ordinal)
+            || name == "Omnethry.Host");
+        Assert.DoesNotContain("Omnethry.Modules.Records", operations);
+        Assert.DoesNotContain("Omnethry.Modules.Records", identity);
         Assert.DoesNotContain("Omnethry.Host", operations);
         Assert.DoesNotContain("Omnethry.Host", identity);
         Assert.DoesNotContain("Omnethry.Modules.Identity", operations);
@@ -75,9 +81,18 @@ public sealed class ArchitectureTests
     {
         using var operations = OperationsContext();
         using var identity = IdentityContext();
+        using var records = RecordsContext();
 
+        Assert.False(records.Database.HasPendingModelChanges());
         Assert.False(operations.Database.HasPendingModelChanges());
         Assert.False(identity.Database.HasPendingModelChanges());
+    }
+
+    private static RecordsDbContext RecordsContext()
+    {
+        var options = new DbContextOptionsBuilder<RecordsDbContext>();
+        options.UseModuleDatabase("Host=unused", RecordsDbContext.Schema);
+        return new RecordsDbContext(options.Options);
     }
 
     private static IdentityStoreContext IdentityContext()

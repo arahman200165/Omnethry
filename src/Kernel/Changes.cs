@@ -1,0 +1,26 @@
+namespace Omnethry.Kernel;
+
+/// <summary>
+/// Tells open clients that something changed, so that they can read it again. It never carries
+/// content.
+/// </summary>
+/// <param name="Topic">One of <see cref="ChangeTopics"/>.</param>
+public sealed record ChangeNotice(string Topic, Guid? Id = null, long? Revision = null);
+
+public static class ChangeTopics
+{
+    public const string Record = "record";
+    public const string Preferences = "preferences";
+
+    /// <summary>A session began, ended, locked or unlocked. A locked client hears only this.</summary>
+    public const string Session = "session";
+
+    /// <summary>Keeps an idle connection open.</summary>
+    public const string Ping = "ping";
+}
+
+/// <summary>For changes that record no event. The notice is sent once the change commits.</summary>
+public interface IChangeNotices
+{
+    Task AnnounceAsync(ChangeNotice notice, CancellationToken cancellationToken);
+}

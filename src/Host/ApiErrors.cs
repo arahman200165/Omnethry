@@ -84,6 +84,11 @@ internal sealed partial class UnhandledErrorHandler(
             _ => StatusCodes.Status500InternalServerError,
         };
         problem.Extensions["code"] = refusal.Code;
+        if (refusal.ComparisonToken is { } token)
+        {
+            problem.Extensions["comparisonToken"] = token;
+        }
+
         if (refusal.Errors is not null)
         {
             problem.Extensions["errors"] = refusal.Errors;

@@ -16,6 +16,9 @@
   <Folder Name="/src/Modules/Operations/">
     <Project Path="src/Modules/Operations/Omnethry.Modules.Operations.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Records/">
+    <Project Path="src/Modules/Records/Omnethry.Modules.Records.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Omnethry.IntegrationTests/Omnethry.IntegrationTests.csproj" />
     <Project Path="tests/Omnethry.Tests/Omnethry.Tests.csproj" />

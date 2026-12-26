@@ -1,0 +1,145 @@
+using Microsoft.EntityFrameworkCore;
+using NodaTime;
+using Npgsql;
+using Omnethry.Kernel;
+
+namespace Omnethry.Modules.Records;
+
+internal static class RecordEvents
+{
+    public const string Created = "record.created";
+    public const string Updated = "record.updated";
+    public const string Archived = "record.archived";
+    public const string Unarchived = "record.unarchived";
+    public const string Trashed = "record.trashed";
+    public const string Restored = "record.restored";
+    public const string SensitivityChanged = "record.sensitivity_changed";
+
+    public static IReadOnlyList<string> All { get; } =
+        [Created, Updated, Archived, Unarchived, Trashed, Restored, SensitivityChanged];
+}
+
+internal sealed class RecordRegistry(
+    RecordsDbContext database,
+    IEventLog events,
+    IUnitOfWork unitOfWork,
+    IEnumerable<ModuleManifest> modules,
+    IClock clock) : IRecordRegistry
+{
+    public Task<long> CreateAsync(NewRecord record, CommandContext context, CancellationToken cancellationToken)
+    {
+        var kind = modules.SelectMany(m => m.RecordKinds).SingleOrDefault(k => k.Name == record.Kind)
+            ?? throw new InvalidOperationException($"No module declares the record kind '{record.Kind}'.");
+        RequireClientId(record.Id);
+        var title = Title(record.Title);
+
+        return unitOfWork.ExecuteAsync(async cancel =>
+        {
+            var now = clock.GetCurrentInstant();
+            database.Records.Add(new StoredRecord
+            {
+                Id = record.Id,
+                OwnerId = context.ActorId,
+                Kind = kind.Name,
+                Title = title,
+                Sensitivity = record.Sensitivity ?? kind.DefaultSensitivity,
+                Revision = 1,
+                CreatedAt = now,
+                UpdatedAt = now,
+                SourceId = record.SourceId,
+            });
+            try
+            {
+                await database.SaveChangesAsync(cancel);
+            }
+            catch (DbUpdateException exception)
+                when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // A record that exists is never silently replaced.
+                throw new RequestRefusedException("record.id_in_use", FailureKind.Conflict);
+            }
+
+            await events.AppendAsync(new DomainEvent(RecordEvents.Created, record.Id, 1, []), cancel);
+            return 1L;
+        }, cancellationToken);
+    }
+
+    public Task<long> ReviseAsync(
+        Guid id, string kind, long expectedRevision, RecordChange change, CommandContext context,
+        CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteAsync(async cancel =>
+        {
+            var record = await LockAsync(id, context, cancel);
+            if (record.Kind != kind)
+            {
+                throw NotFound();
+            }
+
+            RequireNotTrashed(record);
+            if (record.Revision != expectedRevision)
+            {
+                throw RequestRefusedException.RevisionConflict(record.Id, record.Revision);
+            }
+
+            var changed = new List<string>(change.ChangedFields);
+            if (change.Title is not null && Title(change.Title) is var title && title != record.Title)
+            {
+                record.Title = title;
+                changed.Insert(0, "title");
+            }
+
+            return changed.Count == 0
+                ? record.Revision
+                : await AcceptAsync(record, RecordEvents.Updated, changed, cancel);
+        }, cancellationToken);
+
+    /// <summary>Holds the record until the transaction ends.</summary>
+    internal async Task<StoredRecord> LockAsync(
+        Guid id, CommandContext context, CancellationToken cancellationToken) =>
+        (await database.Records
+            .FromSql($"SELECT * FROM records.entity WHERE id = {id} AND owner_id = {context.ActorId} FOR UPDATE")
+            .ToListAsync(cancellationToken)).SingleOrDefault()
+        ?? throw NotFound();
+
+    /// <summary>Gives the change its revision and its event.</summary>
+    internal async Task<long> AcceptAsync(
+        StoredRecord record, string eventKind, IReadOnlyList<string> changed, CancellationToken cancellationToken)
+    {
+        record.Revision++;
+        record.UpdatedAt = clock.GetCurrentInstant();
+        await database.SaveChangesAsync(cancellationToken);
+        await events.AppendAsync(
+            new DomainEvent(eventKind, record.Id, record.Revision, changed), cancellationToken);
+        return record.Revision;
+    }
+
+    internal static void RequireNotTrashed(StoredRecord record)
+    {
+        if (record.TrashedAt is not null)
+        {
+            throw new RequestRefusedException("record.trashed", FailureKind.Conflict);
+        }
+    }
+
+    private static RequestRefusedException NotFound() => new("resource.not_found", FailureKind.NotFound);
+
+    /// <summary>Clients choose identifiers, so that they can create records while offline.</summary>
+    private static void RequireClientId(Guid id)
+    {
+        if (id.Version is not (4 or 7) || (id.Variant & 0xC) != 0x8)
+        {
+            throw RequestRefusedException.Field("subjectId", "record.id_invalid");
+        }
+    }
+
+    private static string Title(string title)
+    {
+        var trimmed = title.Trim();
+        return trimmed.Length switch
+        {
+            0 => throw RequestRefusedException.Field("title", "title.required"),
+            > StoredRecord.TitleLength => throw RequestRefusedException.Field("title", "title.too_long"),
+            _ => trimmed,
+        };
+    }
+}

@@ -4,7 +4,7 @@ using Omnethry.Kernel;
 
 namespace Omnethry.Modules.Identity;
 
-internal sealed class PreferencesWriter(IdentityStoreContext database, IClock clock)
+internal sealed class PreferencesWriter(IdentityStoreContext database, IChangeNotices notices, IClock clock)
 {
     /// <summary>Refuses a change made against a revision that has since moved on.</summary>
     public async Task<long> SaveAsync(CommandEnvelope command, CancellationToken cancellationToken)
@@ -19,7 +19,7 @@ internal sealed class PreferencesWriter(IdentityStoreContext database, IClock cl
             .ToListAsync(cancellationToken)).Single();
         if (current.Revision != expected)
         {
-            throw new RequestRefusedException("revision_conflict", FailureKind.Conflict);
+            throw RequestRefusedException.RevisionConflict("preferences", current.Revision);
         }
 
         current.Language = values.Language;
@@ -31,13 +31,17 @@ internal sealed class PreferencesWriter(IdentityStoreContext database, IClock cl
         current.UpdatedAt = clock.GetCurrentInstant();
         current.Revision++;
         await database.SaveChangesAsync(cancellationToken);
+        await notices.AnnounceAsync(
+            new ChangeNotice(ChangeTopics.Preferences, Revision: current.Revision), cancellationToken);
         return current.Revision;
     }
 }
 
 internal sealed class UpdatePreferences(PreferencesWriter preferences) : ICommandHandler
 {
-    public string Type => "preferences.update";
+    public const string Name = "preferences.update";
+
+    public string Type => Name;
 
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken) =>
@@ -45,10 +49,13 @@ internal sealed class UpdatePreferences(PreferencesWriter preferences) : IComman
 }
 
 /// <summary>The last first-run step: saves the preferences and closes setup.</summary>
-internal sealed class CompleteSetup(IdentityStoreContext database, PreferencesWriter preferences, IClock clock)
+internal sealed class CompleteSetup(
+    IdentityStoreContext database, PreferencesWriter preferences, IChangeNotices notices, IClock clock)
     : ICommandHandler
 {
-    public string Type => "setup.complete";
+    public const string Name = "setup.complete";
+
+    public string Type => Name;
 
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
@@ -60,13 +67,17 @@ internal sealed class CompleteSetup(IdentityStoreContext database, PreferencesWr
         }
 
         owner.SetupCompletedAt ??= clock.GetCurrentInstant();
+        await notices.AnnounceAsync(new ChangeNotice(ChangeTopics.Session), cancellationToken);
         return new CommandResult(await preferences.SaveAsync(command, cancellationToken));
     }
 }
 
-internal sealed class ConfirmRecoveryCodes(IdentityStoreContext database, IClock clock) : ICommandHandler
+internal sealed class ConfirmRecoveryCodes(IdentityStoreContext database, IChangeNotices notices, IClock clock)
+    : ICommandHandler
 {
-    public string Type => "recovery_codes.confirm";
+    public const string Name = "recovery_codes.confirm";
+
+    public string Type => Name;
 
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
@@ -79,13 +90,16 @@ internal sealed class ConfirmRecoveryCodes(IdentityStoreContext database, IClock
         var owner = await database.Owners.SingleAsync(cancellationToken);
         owner.RecoveryCodesConfirmedAt = clock.GetCurrentInstant();
         await database.SaveChangesAsync(cancellationToken);
+        await notices.AnnounceAsync(new ChangeNotice(ChangeTopics.Session), cancellationToken);
         return new CommandResult();
     }
 }
 
 internal sealed class LockSession(Sessions sessions, SecurityLog log) : ICommandHandler
 {
-    public string Type => "session.lock";
+    public const string Name = "session.lock";
+
+    public string Type => Name;
 
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
@@ -104,7 +118,9 @@ internal sealed class LockSession(Sessions sessions, SecurityLog log) : ICommand
 
 internal sealed class RevokeSession(Sessions sessions, SecurityLog log) : ICommandHandler
 {
-    public string Type => "session.revoke";
+    public const string Name = "session.revoke";
+
+    public string Type => Name;
 
     /// <summary>Signing yourself out must work from the lock screen.</summary>
     public bool AllowedWhileLocked(CommandEnvelope command, CommandContext context) =>
@@ -131,7 +147,9 @@ internal sealed class RevokeSession(Sessions sessions, SecurityLog log) : IComma
 /// <summary>Sign out everywhere, this session included.</summary>
 internal sealed class RevokeAllSessions(Sessions sessions, SecurityLog log) : ICommandHandler
 {
-    public string Type => "session.revoke_all";
+    public const string Name = "session.revoke_all";
+
+    public string Type => Name;
 
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)

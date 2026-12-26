@@ -15,7 +15,20 @@ internal sealed class UnitOfWork(
     IServiceProvider services,
     IEnumerable<ModuleDatabase> modules) : IUnitOfWork
 {
+    private readonly List<Action> committed = [];
     private bool active;
+
+    public void AfterCommit(Action action)
+    {
+        if (active)
+        {
+            committed.Add(action);
+        }
+        else
+        {
+            action();
+        }
+    }
 
     public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
@@ -42,6 +55,7 @@ internal sealed class UnitOfWork(
         {
             var result = await work(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            committed.ForEach(action => action());
             return result;
         }
         catch
@@ -53,6 +67,7 @@ internal sealed class UnitOfWork(
         finally
         {
             active = false;
+            committed.Clear();
             foreach (var context in contexts)
             {
                 await context.Database.UseTransactionAsync(null, CancellationToken.None);

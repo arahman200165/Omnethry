@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Omnethry.Infrastructure.Database;
+using Omnethry.Kernel;
 using Omnethry.Modules.Operations;
 
 namespace Omnethry.IntegrationTests;
@@ -53,6 +54,35 @@ public sealed class DatabaseTests(PostgresFixture postgres)
         var installation = await InstallationAsync(host.Services);
         Assert.Equal(id, installation.Id);
         Assert.NotEqual(Guid.Empty, installation.Epoch);
+    }
+
+    [Fact]
+    public async Task Upgrading_from_the_previous_milestone_keeps_receipts_with_their_owner()
+    {
+        var database = await postgres.CreateDatabaseAsync(Cancel);
+        await using var host = HostFactory.Create(database.Runtime, database.Migrator);
+        var module = host.Services.GetServices<ModuleDatabase>()
+            .Single(m => m.ContextType == typeof(OperationsDbContext));
+        await using (var context = module.Connect(database.Migrator))
+        {
+            await context.GetService<IMigrator>().MigrateAsync("EpochAndCommandReceipts", Cancel);
+        }
+
+        var owner = Guid.CreateVersion7();
+        var command = Guid.NewGuid();
+        await database.ExecuteAsMigratorAsync(
+            $"""
+            INSERT INTO operations.command_receipt (command_id, actor_id, epoch, type, digest, revision, recorded_at)
+            VALUES ('{command}', '{owner}', gen_random_uuid(), 'preferences.update', '\x01', 2, now())
+            """, Cancel);
+
+        await host.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var receipt = await scope.ServiceProvider.GetRequiredService<OperationsDbContext>()
+            .Receipts.SingleAsync(Cancel);
+        Assert.Equal((command, owner, Devices.Browser), (receipt.CommandId, receipt.OwnerId, receipt.DeviceId));
+        Assert.Empty(receipt.EventIds);
     }
 
     [Fact]

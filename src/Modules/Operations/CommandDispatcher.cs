@@ -23,7 +23,9 @@ public sealed class CommandDispatcher(
     IEnumerable<ICommandHandler> handlers,
     OperationsDbContext database,
     HostEpoch epoch,
+    ChangeScope scope,
     IUnitOfWork unitOfWork,
+    IFaultPoints faults,
     IClock clock)
 {
     private readonly Dictionary<(string, int), ICommandHandler> handlers =
@@ -40,6 +42,11 @@ public sealed class CommandDispatcher(
         // Before the receipt lookup, so that a stale client learns nothing about the new history.
         await epoch.RequireAsync(command.Epoch, cancellationToken);
 
+        if (command.OccurredAt is not { } occurredAt)
+        {
+            throw RequestRefusedException.Field("occurredAt", "occurred_at.required");
+        }
+
         if (!handlers.TryGetValue((command.Type, command.Version), out var handler))
         {
             throw new RequestRefusedException("command.unsupported");
@@ -51,47 +58,74 @@ public sealed class CommandDispatcher(
         }
 
         var digest = Digest(command);
-        return await unitOfWork.ExecuteAsync(async cancel =>
+        var reply = await unitOfWork.ExecuteAsync(async cancel =>
         {
             // Two submissions of one ID queue here, and the second then finds the first's receipt.
             await database.Database.ExecuteSqlAsync(
                 $"SELECT pg_advisory_xact_lock(hashtextextended({commandId.ToString()}, 0))", cancel);
 
-            var receipt = await database.Receipts.AsNoTracking()
-                .SingleOrDefaultAsync(r => r.CommandId == commandId, cancel);
+            // Again, holding the epoch still until this change has committed.
+            await epoch.RequireAndHoldAsync(command.Epoch, cancel);
+
+            var receipt = await FindStoredAsync(command.Epoch!.Value, context, commandId, cancel);
             if (receipt is not null)
             {
-                return receipt.ActorId == context.ActorId && receipt.Digest.SequenceEqual(digest)
+                return receipt.Digest.SequenceEqual(digest)
                     ? Reply(receipt)
                     : throw new RequestRefusedException("command_id_reused", FailureKind.Conflict);
             }
 
+            // Its receipt may already be gone, so applying it could repeat it.
+            var now = clock.GetCurrentInstant();
+            if (occurredAt < (now - ReceiptRetention.Horizon).ToDateTimeOffset())
+            {
+                throw new RequestRefusedException("command.expired", FailureKind.Conflict);
+            }
+
+            scope.Begin(new Cause(
+                commandId, context.ActorId, context.CorrelationId,
+                StoredTime.From(Instant.FromDateTimeOffset(occurredAt)), Cause.Command));
             var result = await handler.ExecuteAsync(command, context, cancel);
             receipt = new StoredReceipt
             {
-                CommandId = commandId,
-                ActorId = context.ActorId,
                 Epoch = command.Epoch!.Value,
+                OwnerId = context.ActorId,
+                DeviceId = context.DeviceId,
+                CommandId = commandId,
                 Type = handler.Type,
                 Digest = digest,
+                SubjectId = command.SubjectId,
                 Revision = result.Revision,
-                RecordedAt = ToStoredPrecision(clock.GetCurrentInstant()),
+                EventIds = [.. scope.EventIds],
+                RecordedAt = StoredTime.From(now),
             };
             database.Receipts.Add(receipt);
             await database.SaveChangesAsync(cancel);
+            await faults.ReachAsync(FaultPoints.CommandBeforeCommit, cancel);
             return Reply(receipt);
         }, cancellationToken);
+
+        await faults.ReachAsync(FaultPoints.CommandAfterCommit, cancellationToken);
+        return reply;
     }
 
-    /// <summary>
-    /// PostgreSQL keeps microseconds. A receipt must read back exactly as it was first returned.
-    /// </summary>
-    private static Instant ToStoredPrecision(Instant instant) =>
-        Instant.FromUnixTimeTicks(instant.ToUnixTimeTicks() / 10 * 10);
+    /// <summary>For a client that sent a command and never heard the answer.</summary>
+    public async Task<CommandReceipt> FindAsync(
+        Guid commandId, Guid currentEpoch, CommandContext context, CancellationToken cancellationToken) =>
+        await FindStoredAsync(currentEpoch, context, commandId, cancellationToken) is { } receipt
+            ? Reply(receipt)
+            : throw new RequestRefusedException("receipt.unavailable", FailureKind.NotFound);
 
-    // Events arrive with the outbox in M03.
+    private Task<StoredReceipt?> FindStoredAsync(
+        Guid currentEpoch, CommandContext context, Guid commandId, CancellationToken cancellationToken) =>
+        database.Receipts.AsNoTracking().SingleOrDefaultAsync(
+            r => r.Epoch == currentEpoch && r.OwnerId == context.ActorId && r.DeviceId == context.DeviceId
+                && r.CommandId == commandId,
+            cancellationToken);
+
     private static CommandReceipt Reply(StoredReceipt receipt) => new(
-        receipt.CommandId, receipt.Epoch, "applied", receipt.Revision, [], receipt.RecordedAt.ToDateTimeOffset());
+        receipt.CommandId, receipt.Epoch, "applied", receipt.Revision, receipt.EventIds,
+        receipt.RecordedAt.ToDateTimeOffset());
 
     /// <summary>Property order and whitespace do not change what a request means.</summary>
     internal static byte[] Digest(CommandEnvelope command)

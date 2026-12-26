@@ -12,6 +12,10 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
 
     public DbSet<StoredReceipt> Receipts => Set<StoredReceipt>();
 
+    public DbSet<StoredEvent> Events => Set<StoredEvent>();
+
+    public DbSet<StoredJob> Jobs => Set<StoredJob>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -25,9 +29,30 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         modelBuilder.Entity<StoredReceipt>(entity =>
         {
             entity.ToTable("command_receipt");
-            entity.HasKey(r => r.CommandId);
-            entity.Property(r => r.CommandId).ValueGeneratedNever();
+            entity.HasKey(r => new { r.Epoch, r.OwnerId, r.DeviceId, r.CommandId });
             entity.HasIndex(r => r.RecordedAt);
+        });
+        modelBuilder.Entity<StoredEvent>(entity =>
+        {
+            entity.ToTable("event");
+            entity.HasKey(e => e.EventId);
+            entity.Property(e => e.EventId).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasMaxLength(100);
+            entity.HasIndex(e => new { e.SubjectId, e.Revision });
+            entity.HasIndex(e => e.RecordedAt);
+        });
+        modelBuilder.Entity<StoredJob>(entity =>
+        {
+            entity.ToTable("job");
+            entity.HasKey(j => j.Id);
+            entity.Property(j => j.Id).ValueGeneratedNever();
+            entity.Property(j => j.Kind).HasMaxLength(100);
+            entity.Property(j => j.State).HasMaxLength(20);
+            entity.Property(j => j.Payload).HasColumnType("jsonb");
+            entity.HasIndex(j => j.EffectKey).IsUnique();
+
+            // Only unfinished work is searched for, however much history there is.
+            entity.HasIndex(j => j.NextTryAt).HasFilter("state IN ('pending', 'running')");
         });
     }
 }

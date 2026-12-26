@@ -116,6 +116,9 @@ public sealed class CommandTests(PostgresFixture postgres)
         await (await browser.PostAsync("/api/v1/commands",
                 new { type = "preferences.update", version = 1, commandId = Guid.NewGuid() }))
             .AssertAsync((HttpStatusCode)428, "epoch_required");
+        await (await browser.PostAsync("/api/v1/commands",
+                new { type = "preferences.update", version = 1, commandId = Guid.NewGuid(), epoch = await browser.EpochAsync() }))
+            .AssertAsync(HttpStatusCode.UnprocessableEntity, "request.invalid_fields");
         await (await browser.PostAsync("/api/v1/auth/activity", new { }))
             .AssertAsync((HttpStatusCode)428, "epoch_required");
         await (await browser.PostAsync("/api/v1/auth/activity", new { }, epoch))

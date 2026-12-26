@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
 using Omnethry.Host.Security;
 using Omnethry.Kernel;
@@ -28,6 +29,10 @@ internal static class OwnerEndpoints
     {
         api.MapPost("/commands", Command).WithName("runCommand").WithTags("Commands")
             .RequireAuthorization(Policies.AnySession);
+        api.MapGet("/commands/{id:guid}", Receipt).WithName("getCommandReceipt").WithTags("Commands")
+            .RequireAuthorization().RequireEpoch();
+        api.MapGet("/jobs/{id:guid}", (Guid id, JobQuery jobs, CancellationToken cancel) => jobs.GetAsync(id, cancel))
+            .WithName("getJob").WithTags("Jobs").RequireAuthorization();
 
         var preferences = api.MapGroup("/preferences").WithTags("Preferences").RequireAuthorization();
         preferences.MapGet("", (PreferencesQuery query, CancellationToken cancel) => query.GetAsync(cancel))
@@ -48,8 +53,7 @@ internal static class OwnerEndpoints
         CancellationToken cancel)
     {
         var session = http.Features.GetRequiredFeature<SessionState>();
-        var receipt = await dispatcher.DispatchAsync(
-            command, new CommandContext(session.OwnerId, session.SessionId, session.Locked), cancel);
+        var receipt = await dispatcher.DispatchAsync(command, Context(http, session), cancel);
 
         // A command that ended this session leaves nothing for the cookie to point at.
         if (command.Type is "session.revoke_all" || (command.Type is "session.revoke" && command.SubjectId == session.SessionId))
@@ -59,4 +63,15 @@ internal static class OwnerEndpoints
 
         return receipt;
     }
+
+    /// <summary>For a client whose command may or may not have arrived.</summary>
+    private static async Task<CommandReceipt> Receipt(
+        Guid id, HttpContext http, CommandDispatcher dispatcher, HostEpoch epoch, CancellationToken cancel) =>
+        await dispatcher.FindAsync(
+            id, await epoch.CurrentAsync(cancel),
+            Context(http, http.Features.GetRequiredFeature<SessionState>()), cancel);
+
+    private static CommandContext Context(HttpContext http, SessionState session) => new(
+        session.OwnerId, session.SessionId, session.Locked, Devices.Browser,
+        Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier);
 }
