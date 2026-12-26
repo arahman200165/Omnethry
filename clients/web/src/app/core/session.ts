@@ -127,6 +127,12 @@ export class Session {
     return reply.codes;
   }
 
+  /** The key stored drafts are encrypted with. Only an unlocked session is given it. */
+  async draftKey(): Promise<string> {
+    const reply = await call(this.client.POST('/api/v1/drafts/key', { headers: this.epochHeader() }));
+    return reply.key;
+  }
+
   /** The owner used the page. Failure is not worth telling them: a lock is noticed on its own. */
   async reportActivity(): Promise<void> {
     try {

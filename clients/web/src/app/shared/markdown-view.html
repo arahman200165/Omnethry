@@ -1,0 +1,91 @@
+<ng-template #inline let-nodes>
+  @for (node of nodes; track $index) { @switch (node.type) { @case ('text') {<ng-container>{{ node.text }}</ng-container
+  >} @case ('code') {<code>{{ node.text }}</code>} @case ('break') {<br />} @case ('emphasis') {<em
+    ><ng-container *ngTemplateOutlet="inline; context: { $implicit: node.children }" /></em
+  >} @case ('strong') {<strong
+    ><ng-container *ngTemplateOutlet="inline; context: { $implicit: node.children }" /></strong
+  >} @case ('strike') {<s><ng-container *ngTemplateOutlet="inline; context: { $implicit: node.children }" /></s>} @case
+  ('link') {<a [href]="node.href" target="_blank" rel="noopener noreferrer"
+    ><ng-container *ngTemplateOutlet="inline; context: { $implicit: node.children }" /></a
+  >} @case ('image') { @if (node.href) {<a [href]="node.href" target="_blank" rel="noopener noreferrer"
+    >{{ 'note.image' | t: { description: node.alt || node.href } }}</a
+  >} @else {<span>{{ 'note.image' | t: { description: node.alt } }}</span>} } @case ('record') { @let link =
+  target(node.id); @if (link?.state === 'hidden') {<span class="placeholder">{{ 'links.hidden' | t }}</span>} @else if
+  (link?.state === 'missing') {<span class="placeholder">{{ 'links.missing' | t }}</span>} @else {
+  <a [routerLink]="path(link)" [queryParams]="query(node.id, link)" dir="auto">
+    @if (link?.state === 'trashed') { {{ 'links.trashed' | t: { title: node.follows ? link!.title! : node.label } }} }
+    @else {{{ node.follows && link?.title ? link!.title : node.label }}}
+  </a>
+  } } } }
+</ng-template>
+
+<ng-template #blockList let-blocks>
+  @for (block of blocks; track $index) { @switch (block.type) { @case ('paragraph') {
+  <p dir="auto"><ng-container *ngTemplateOutlet="inline; context: { $implicit: block.children }" /></p>
+  } @case ('heading') { @switch (block.level) { @case (1) {
+  <h3 dir="auto"><ng-container *ngTemplateOutlet="inline; context: { $implicit: block.children }" /></h3>
+  } @case (2) {
+  <h4 dir="auto"><ng-container *ngTemplateOutlet="inline; context: { $implicit: block.children }" /></h4>
+  } @case (3) {
+  <h5 dir="auto"><ng-container *ngTemplateOutlet="inline; context: { $implicit: block.children }" /></h5>
+  } @default {
+  <h6 dir="auto"><ng-container *ngTemplateOutlet="inline; context: { $implicit: block.children }" /></h6>
+  } } } @case ('code') {
+  <pre tabindex="0" dir="ltr"><code>{{ block.text }}</code></pre>
+  } @case ('rule') {
+  <hr />
+  } @case ('quote') {
+  <blockquote>
+    <ng-container *ngTemplateOutlet="blockList; context: { $implicit: block.children }" />
+  </blockquote>
+  } @case ('list') { @if (block.ordered) {
+  <ol [start]="block.start">
+    @for (item of block.items; track $index) {
+    <li><ng-container *ngTemplateOutlet="listItem; context: { $implicit: item }" /></li>
+    }
+  </ol>
+  } @else {
+  <ul>
+    @for (item of block.items; track $index) {
+    <li [class.task]="item.checked !== undefined">
+      <ng-container *ngTemplateOutlet="listItem; context: { $implicit: item }" />
+    </li>
+    }
+  </ul>
+  } } @case ('table') {
+  <div class="table" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          @for (cell of block.header; track $index) {
+          <th scope="col" dir="auto"><ng-container *ngTemplateOutlet="inline; context: { $implicit: cell }" /></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of block.rows; track $index) {
+        <tr>
+          @for (cell of row; track $index) {
+          <td dir="auto"><ng-container *ngTemplateOutlet="inline; context: { $implicit: cell }" /></td>
+          }
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  } } }
+</ng-template>
+
+<ng-template #listItem let-item>
+  @if (item.checked !== undefined) {
+  <input
+    type="checkbox"
+    disabled
+    [checked]="item.checked"
+    [attr.aria-label]="(item.checked ? 'note.task.done' : 'note.task.open') | t"
+  />
+  }
+  <div><ng-container *ngTemplateOutlet="blockList; context: { $implicit: item.children }" /></div>
+</ng-template>
+
+<ng-container *ngTemplateOutlet="blockList; context: { $implicit: blocks() }" />

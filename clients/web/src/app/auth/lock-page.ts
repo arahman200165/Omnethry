@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { checkFields, FormState, formValues } from '../core/form-state';
+import { DraftStore } from '../core/draft-store';
 import { TranslatePipe } from '../core/i18n';
 import { Session } from '../core/session';
 import { Field } from '../shared/field';
 import { FormMessage } from '../shared/form-message';
+import { SignOutWarning } from '../shared/sign-out-warning';
 
 /** Stands in place of the whole shell, so nothing behind it is on the page to reveal. */
 @Component({
   selector: 'app-lock-page',
-  imports: [Field, FormMessage, TranslatePipe],
+  imports: [Field, FormMessage, SignOutWarning, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="card">
@@ -29,11 +31,16 @@ import { FormMessage } from '../shared/form-message';
         {{ 'lock.signOut' | t }}
       </button>
     </main>
+    @if (warning()) {
+      <app-sign-out-warning (confirmed)="signOut(true)" (dismissed)="warning.set(false)" />
+    }
   `,
 })
 export class LockPage {
   private readonly session = inject(Session);
+  private readonly drafts = inject(DraftStore);
   protected readonly state = new FormState();
+  protected readonly warning = signal(false);
   protected readonly name = computed(() => this.session.report()?.userName ?? '');
 
   protected async unlock(event: Event): Promise<void> {
@@ -41,7 +48,9 @@ export class LockPage {
     await this.state.run(() => this.session.unlock(value('password')), checkFields(value, ['password']));
   }
 
-  protected async signOut(): Promise<void> {
+  protected async signOut(accepted = false): Promise<void> {
+    if (!accepted && (await this.drafts.hasUnsaved())) return this.warning.set(true);
+    this.warning.set(false);
     await this.state.run(() => this.session.signOut());
   }
 }

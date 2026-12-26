@@ -14,13 +14,22 @@ export class ApiError extends Error {
   readonly code: string;
   readonly fields: Record<string, string[]>;
   readonly retryAfterSeconds: number;
+  /** Record IDs that explain the refusal, such as the way round a forbidden cycle. */
+  readonly path: string[];
 
-  constructor(status: number, code: string, fields: Record<string, string[]> = {}, retryAfterSeconds = 0) {
+  constructor(
+    status: number,
+    code: string,
+    fields: Record<string, string[]> = {},
+    retryAfterSeconds = 0,
+    path: string[] = [],
+  ) {
     super(code);
     this.status = status;
     this.code = code;
     this.fields = fields;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.path = path;
   }
 }
 
@@ -28,6 +37,7 @@ interface Problem {
   code?: string;
   errors?: Record<string, string[]>;
   retryAfterSeconds?: number;
+  path?: string[];
 }
 
 interface Outcome<T> {
@@ -55,6 +65,7 @@ export async function call<T>(request: Promise<Outcome<T>>): Promise<T> {
     problem.code ?? 'server.error',
     problem.errors,
     problem.retryAfterSeconds ?? undefined,
+    problem.path,
   );
 }
 

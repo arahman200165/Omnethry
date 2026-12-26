@@ -12,13 +12,15 @@ import { Session } from '../core/session';
 import { Field } from '../shared/field';
 import { FormMessage } from '../shared/form-message';
 import { RecoveryCodes } from '../shared/recovery-codes';
+import { DraftStore } from '../core/draft-store';
+import { SignOutWarning } from '../shared/sign-out-warning';
 
 type SessionSummary = components['schemas']['SessionSummary'];
 type SecurityEvent = components['schemas']['SecurityEventView'];
 
 @Component({
   selector: 'app-security-page',
-  imports: [Field, FormMessage, RecoveryCodes, TranslatePipe],
+  imports: [Field, FormMessage, RecoveryCodes, SignOutWarning, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel stack" aria-labelledby="sessions-title">
@@ -70,6 +72,19 @@ type SecurityEvent = components['schemas']['SecurityEventView'];
         <p role="status">{{ 'common.loading' | t }}</p>
       }
     </section>
+
+    <section class="panel stack" aria-labelledby="drafts-title">
+      <h2 id="drafts-title">{{ 'drafts.title' | t }}</h2>
+      <label class="check">
+        <input #keep type="checkbox" [checked]="drafts.enabled()" (change)="drafts.enable(keep.checked)" />
+        {{ 'drafts.keep' | t }}
+      </label>
+      <p class="hint">{{ 'drafts.keep.hint' | t }}</p>
+    </section>
+
+    @if (signingOut(); as proceed) {
+      <app-sign-out-warning (confirmed)="signingOut.set(null); proceed()" (dismissed)="signingOut.set(null)" />
+    }
 
     @if (!local()) {
       <p class="panel">{{ 'security.hostOnly' | t }}</p>
@@ -153,6 +168,9 @@ export class SecurityPage {
   private readonly client = inject(API_CLIENT);
   private readonly preferences = inject(Preferences);
   protected readonly session = inject(Session);
+  protected readonly drafts = inject(DraftStore);
+  /** What to do once the owner accepts losing unsaved notes. */
+  protected readonly signingOut = signal<(() => void) | null>(null);
 
   protected readonly actions = new FormState();
   protected readonly password = new FormState();
@@ -197,18 +215,24 @@ export class SecurityPage {
   }
 
   protected async revoke(item: SessionSummary): Promise<void> {
+    if (item.current) {
+      await this.leaving(() => this.actions.run(() => this.session.signOut()));
+      return;
+    }
+
     await this.actions.run(async () => {
-      if (item.current) {
-        await this.session.signOut();
-        return;
-      }
       await this.session.command('session.revoke', {}, { subjectId: item.id });
       await this.load();
     });
   }
 
   protected async revokeAll(unpairDevices: boolean): Promise<void> {
-    await this.actions.run(() => this.session.signOutEverywhere(unpairDevices));
+    await this.leaving(() => this.actions.run(() => this.session.signOutEverywhere(unpairDevices)));
+  }
+
+  private async leaving(signOut: () => Promise<unknown>): Promise<void> {
+    if (await this.drafts.hasUnsaved()) this.signingOut.set(() => void signOut());
+    else await signOut();
   }
 
   protected async changePassword(event: Event): Promise<void> {

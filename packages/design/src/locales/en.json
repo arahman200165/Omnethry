@@ -97,9 +97,9 @@
   "error.changedElsewhere": "This changed elsewhere. It has been reloaded.",
   "devices.pending": "{count, plural, =0 {Nothing waiting to send} one {# capture waiting to be sent} other {# captures waiting to be sent}}, as of {when}",
   "devices.unpairTitle": "Unpair {device}?",
-  "devices.unpairWarning": "The phone deletes any captures it has not sent.",
+  "devices.unpairWarning": "The phone deletes any captures and note changes it has not sent.",
   "devices.unpairPending": "{count, plural, one {# capture was} other {# captures were}} waiting on it when it last reported.",
-  "devices.deletesUnsent": "Unpaired phones delete captures they have not sent.",
+  "devices.deletesUnsent": "Unpaired phones delete captures and note changes they have not sent.",
   "review.empty": "There is nothing to review yet.",
   "system.empty": "Devices, backup and storage will appear here.",
   "notFound.title": "Page not found",
@@ -225,6 +225,7 @@
   "error.userName": "Use letters, numbers and - . _ @ + only.",
   "error.unsupported": "Choose a value from the list.",
   "nav.devices": "Devices",
+  "nav.tags": "Tags and lenses",
   "common.cancel": "Cancel",
   "confirm.title": "Confirm it is you",
   "confirm.intro": "Enter your password to continue.",
@@ -538,5 +539,12 @@
   "error.linkSelf": "A record cannot link to itself.",
   "phone.bulk.previewTag": "Add “{tag}” to these? Selected: {count, number}",
   "phone.bulk.previewUntag": "Remove “{tag}” from these? Selected: {count, number}",
-  "phone.note.draftKept": "Unsaved text is kept, encrypted, on this phone."
+  "phone.note.draftKept": "Unsaved text is kept, encrypted, on this phone.",
+  "phone.links.hiddenByLens": "Links hidden by this lens: {count, number}.",
+  "phone.tags.count": "Records: {count, number}",
+  "phone.tags.deleteConfirm": "Delete “{tag}” and any tags under it? Records that carry it: {count, number}. The records stay.",
+  "phone.tags.mergeConfirm": "A tag with that name exists. Merge them? Records that move to it: {count, number}.",
+  "phone.bulk.chooseTag": "Tag. Selected: {count, number}",
+  "phone.pair.endedDrafts": "This phone is no longer paired. Notes with unsaved changes are kept here.",
+  "phone.unpair.drafts": "Notes with unsaved changes on this phone: {count, number}. They are kept or deleted with the rest."
 }

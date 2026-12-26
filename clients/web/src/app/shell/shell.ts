@@ -18,6 +18,8 @@ import { breakpoints, IconName, MessageKey } from '@omnethry/design';
 import { map } from 'rxjs';
 import { Capture } from '../core/capture';
 import { TranslatePipe } from '../core/i18n';
+import { Lenses } from '../core/lens';
+import { Lens } from '../core/records';
 import { PageTitle } from '../core/page-title';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
@@ -54,6 +56,7 @@ export class Shell {
   private drawer: DialogRef<unknown, Inspector> | undefined;
   protected readonly drawerOpen = signal(false);
   protected readonly capture = inject(Capture);
+  protected readonly lenses = inject(Lenses);
 
   protected readonly session = inject(Session);
   protected readonly page = inject(PageTitle).page;
@@ -115,6 +118,10 @@ export class Shell {
     this.drawer = undefined;
     this.drawerOpen.set(false);
     drawer?.close();
+  }
+
+  protected look(value: string): void {
+    this.lenses.select((value || null) as Lens | null);
   }
 
   protected shortcut(event: KeyboardEvent): void {

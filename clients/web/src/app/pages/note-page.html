@@ -1,0 +1,177 @@
+<a class="button" routerLink="/library">{{ 'note.back' | t }}</a>
+<app-form-message [message]="failure()" />
+
+@if (view(); as view) {
+<div class="layout">
+  <div class="editor">
+    <h2 class="visually-hidden" dir="auto">{{ view.text.title || ('note.untitled' | t) }}</h2>
+    <p class="state" role="status" [class.warning]="view.state !== 'saved' && view.state !== 'saving'">
+      {{ stateKey(view.state) | t }}
+    </p>
+
+    @if (view.state === 'paused' || view.state === 'blocked') {
+    <div class="notice">
+      <p>{{ reason(view) | t: { limit } }}</p>
+      <div class="actions">
+        @if (!trashed()) {
+        <button type="button" class="button primary" (click)="save()">{{ 'note.save' | t }}</button>
+        }
+        <button type="button" class="button" (click)="copy()">
+          {{ (copied() ? 'note.copied' : 'note.copyDraft') | t }}
+        </button>
+        <button type="button" class="button" aria-haspopup="dialog" (click)="discarding.set(true)">
+          {{ 'note.discard' | t }}
+        </button>
+      </div>
+    </div>
+    } @if (view.state === 'conflict') {
+    <section class="notice" aria-labelledby="collision-title">
+      <h2 id="collision-title">{{ 'collision.title' | t }}</h2>
+      <app-compare
+        [left]="view.theirs!.title + '\n\n' + view.theirs!.body"
+        [right]="whole()"
+        [leftLabel]="'collision.saved' | t"
+        [rightLabel]="'collision.mine' | t"
+      />
+      <p class="hint">{{ 'collision.savedStays' | t }}</p>
+      @if (merging()) {
+      <div class="field">
+        <label for="merged-title">{{ 'note.title' | t }}</label>
+        <div class="control">
+          <input #mergedTitle id="merged-title" dir="auto" maxlength="500" [value]="view.text.title" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="merged-body">{{ 'collision.mergeLabel' | t }}</label>
+        <textarea #mergedBody id="merged-body" dir="auto" rows="12" [value]="view.text.body"></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" class="button primary" (click)="saveMerged(mergedTitle, mergedBody)">
+          {{ 'collision.saveMerged' | t }}
+        </button>
+        <button type="button" class="button" (click)="merging.set(false)">{{ 'common.cancel' | t }}</button>
+      </div>
+      } @else {
+      <div class="actions">
+        <button type="button" class="button primary" (click)="resolve('mine')">{{ 'collision.keepMine' | t }}</button>
+        <button type="button" class="button" (click)="resolve('theirs')">{{ 'collision.takeSaved' | t }}</button>
+        <button type="button" class="button" (click)="merging.set(true)">{{ 'collision.merge' | t }}</button>
+        <button type="button" class="button" (click)="copy()">
+          {{ (copied() ? 'note.copied' : 'note.copyDraft') | t }}
+        </button>
+      </div>
+      }
+    </section>
+    } @else if (trashed()) {
+    <div class="notice">
+      <p>{{ 'note.blocked.trashed' | t }}</p>
+      <button type="button" class="button primary" (click)="restore()">{{ 'triage.restore' | t }}</button>
+    </div>
+    <p class="name" dir="auto">{{ view.text.title }}</p>
+    <app-markdown [body]="view.text.body" [links]="links()" />
+    } @else {
+    <div class="field">
+      <label for="note-title">{{ 'note.title' | t }}</label>
+      <div class="control">
+        <input #title id="note-title" dir="auto" maxlength="500" (input)="edit()" (keydown)="shortcut($event)" />
+      </div>
+    </div>
+
+    <div class="actions" role="group" [attr.aria-label]="'note.toolbar' | t">
+      <button type="button" class="button" [attr.aria-pressed]="!previewing()" (click)="write(false)">
+        {{ 'note.write' | t }}
+      </button>
+      <button type="button" class="button" [attr.aria-pressed]="previewing()" (click)="write(true)">
+        {{ 'note.preview' | t }}
+      </button>
+      @if (!previewing()) {
+      <button type="button" class="button" (click)="prefix('## ')">{{ 'note.format.heading' | t }}</button>
+      <button type="button" class="button" (click)="surround('**')">{{ 'note.format.bold' | t }}</button>
+      <button type="button" class="button" (click)="surround('*')">{{ 'note.format.italic' | t }}</button>
+      <button type="button" class="button" (click)="prefix('- ')">{{ 'note.format.list' | t }}</button>
+      <button type="button" class="button" (click)="prefix('- [ ] ')">{{ 'note.format.task' | t }}</button>
+      <button type="button" class="button" (click)="surround('\`')">{{ 'note.format.code' | t }}</button>
+      <button type="button" class="button" aria-haspopup="dialog" (click)="chooseLink()">
+        {{ 'note.format.link' | t }}
+      </button>
+      }
+    </div>
+
+    @if (previewing()) {
+    <div class="preview">
+      @if (view.text.body.trim()) {
+      <app-markdown [body]="view.text.body" [links]="links()" />
+      } @else {
+      <p class="hint">{{ 'note.empty' | t }}</p>
+      }
+    </div>
+    } @else {
+    <textarea
+      #body
+      id="note-body"
+      dir="auto"
+      rows="20"
+      [attr.aria-label]="'note.body' | t"
+      (input)="typed($event)"
+      (keydown)="shortcut($event)"
+    ></textarea>
+    <p class="hint">{{ 'note.hint' | t }}</p>
+    }
+
+    <form class="version" novalidate (submit)="saveVersion($event)">
+      <div class="field">
+        <label for="version-name">{{ 'note.versionName' | t }}</label>
+        <div class="control">
+          <input #versionName id="version-name" dir="auto" maxlength="100" />
+          <button type="submit" class="button">{{ 'note.saveVersion' | t }}</button>
+        </div>
+      </div>
+    </form>
+    }
+  </div>
+
+  @if (record(); as record) {
+  <aside aria-labelledby="note-details">
+    <h2 id="note-details" class="visually-hidden">{{ 'inspector.title' | t }}</h2>
+    <app-record-tags [recordId]="record.id" [tags]="record.tags" [readOnly]="trashed()" (changed)="retryRecord()" />
+    <app-record-links
+      [recordId]="record.id"
+      [outgoing]="record.links.outgoing"
+      [incoming]="record.links.incoming"
+      [readOnly]="trashed()"
+      (changed)="retryRecord()"
+    />
+    <app-note-history
+      [recordId]="record.id"
+      [sync]="editor()"
+      [revision]="record.revision"
+      [now]="whole()"
+      [restorable]="view.state === 'saved'"
+      [readOnly]="trashed()"
+    />
+  </aside>
+  }
+</div>
+} @else if (loading()) {
+<p role="status">{{ 'common.loading' | t }}</p>
+} @else {
+<button type="button" class="button" (click)="retry()">{{ 'common.retry' | t }}</button>
+} @if (picking()) {
+<app-record-picker
+  [exclude]="id()"
+  [creatable]="true"
+  (picked)="insert($event)"
+  (created)="create($event)"
+  (dismissed)="picking.set(null)"
+/>
+} @if (discarding()) {
+<app-modal [heading]="discardTitle" (dismissed)="discarding.set(false)">
+  <p>{{ 'note.discardConfirm' | t }}</p>
+  <div class="actions">
+    <button type="button" class="button primary" (click)="discard()">{{ 'note.discard' | t }}</button>
+    <button type="button" class="button" data-autofocus (click)="discarding.set(false)">
+      {{ 'common.cancel' | t }}
+    </button>
+  </div>
+</app-modal>
+}

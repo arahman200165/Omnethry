@@ -8,6 +8,13 @@ export type RecordSummary = components['schemas']['RecordSummary'];
 export type RecordDetail = components['schemas']['RecordDetail'];
 export type RecordPage = components['schemas']['RecordPage'];
 export type CaptureSource = components['schemas']['CaptureSource'];
+export type Lens = components['schemas']['Lens'];
+export type LinkInfo = components['schemas']['LinkInfo'];
+export type TagInfo = components['schemas']['TagInfo'];
+export type LensInfo = components['schemas']['LensInfo'];
+export type LookupItem = components['schemas']['LookupItem'];
+export type NoteRevisionSummary = components['schemas']['NoteRevisionSummary'];
+export type NoteRevisionDetail = components['schemas']['NoteRevisionDetail'];
 
 export type ListName = 'inbox' | 'deferred' | 'active' | 'archived' | 'trash';
 
@@ -30,8 +37,34 @@ const paths = {
 export class Records {
   private readonly client = inject(API_CLIENT);
 
-  page(list: ListName, cursor?: string, limit?: number): Promise<RecordPage> {
-    return call(this.client.GET(paths[list], { params: { query: { cursor, limit } } }));
+  page(list: ListName, cursor?: string, limit?: number, lens?: Lens | null): Promise<RecordPage> {
+    // Only the Library's lists take a lens; the Inbox always shows everything.
+    const query =
+      list === 'inbox' || list === 'deferred' ? { cursor, limit } : { cursor, limit, lens: lens ?? undefined };
+    return call(this.client.GET(paths[list], { params: { query } }));
+  }
+
+  lookup(query: string, exclude?: string, lens?: Lens | null): Promise<LookupItem[]> {
+    const body = { query, exclude: exclude ?? null, lens: lens ?? null };
+    return call(this.client.POST('/api/v1/records/lookup', { body })).then((found) => found.items);
+  }
+
+  revisions(id: string, cursor?: string): Promise<components['schemas']['NoteRevisionPage']> {
+    return call(this.client.GET('/api/v1/records/{id}/revisions', { params: { path: { id }, query: { cursor } } }));
+  }
+
+  revision(id: string, revisionId: string): Promise<NoteRevisionDetail> {
+    return call(
+      this.client.GET('/api/v1/records/{id}/revisions/{revisionId}', { params: { path: { id, revisionId } } }),
+    );
+  }
+
+  tags(): Promise<TagInfo[]> {
+    return call(this.client.GET('/api/v1/tags')).then((list) => list.items);
+  }
+
+  lenses(): Promise<LensInfo[]> {
+    return call(this.client.GET('/api/v1/lenses')).then((list) => list.items);
   }
 
   get(id: string): Promise<RecordDetail> {

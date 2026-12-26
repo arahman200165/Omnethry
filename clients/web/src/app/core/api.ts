@@ -22,6 +22,8 @@ const messages: Partial<Record<string, MessageKey>> = {
   'record.trashed': 'error.changedElsewhere',
   'record.not_convertible': 'error.changedElsewhere',
   'inbox.closed': 'error.changedElsewhere',
+  'record.not_note': 'note.blocked.notNote',
+  'tag.exists': 'error.tagExists',
   'network.off': 'pair.needsNetwork',
 };
 
@@ -41,6 +43,10 @@ const fieldMessages: Partial<Record<string, MessageKey>> = {
   'device.label_invalid': 'error.deviceName',
   'network.address_unavailable': 'network.problem.address',
   'network.port_invalid': 'error.port',
+  'tag.invalid': 'error.tagInvalid',
+  'tag.too_long': 'error.tagTooLong',
+  'tag.inside_itself': 'error.tagInside',
+  'relation.self': 'error.linkSelf',
 };
 
 export function describeFields(error: unknown): Record<string, MessageKey> {

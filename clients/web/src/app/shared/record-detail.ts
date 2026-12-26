@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { ApiError, describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
 import { Dates } from '../core/dates';
@@ -10,11 +11,14 @@ import { Selection } from '../core/selection';
 import { Triage } from '../core/triage';
 import { DeferChoice } from './defer-choice';
 import { FormMessage } from './form-message';
+import { MarkdownView } from './markdown-view';
+import { RecordLinksPanel } from './record-links';
+import { RecordTags } from './record-tags';
 
 /** One record: what it is, what was captured, and what can be done with it. */
 @Component({
   selector: 'app-record-detail',
-  imports: [DeferChoice, FormMessage, TranslatePipe],
+  imports: [DeferChoice, FormMessage, MarkdownView, RecordLinksPanel, RecordTags, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (record(); as record) {
@@ -42,13 +46,28 @@ import { FormMessage } from './form-message';
           <div class="field">
             <label for="record-title">{{ 'record.title' | t }}</label>
             <div class="control">
-              <input #title id="record-title" name="title" dir="auto" maxlength="500" [value]="record.title" />
+              <input
+                #title
+                id="record-title"
+                name="title"
+                dir="auto"
+                maxlength="500"
+                [value]="edit()?.value ?? record.title"
+                (input)="type(title.value)"
+              />
               <button type="submit" class="button" [disabled]="busy()">{{ 'record.rename' | t }}</button>
             </div>
           </div>
         </form>
       } @else {
         <h3 dir="auto">{{ record.title }}</h3>
+      }
+
+      @if (record.kind === 'note') {
+        <a class="button" [routerLink]="['/notes', record.id]">{{ 'note.open' | t }}</a>
+        @if (record.note?.body) {
+          <app-markdown class="preview" [body]="record.note!.body" [links]="record.links.outgoing" />
+        }
       }
 
       @if (record.capture; as capture) {
@@ -120,6 +139,15 @@ import { FormMessage } from './form-message';
       @if (deferring() && inInbox()) {
         <app-defer-choice [busy]="busy()" (chosen)="defer($event)" />
       }
+
+      <app-record-tags [recordId]="record.id" [tags]="record.tags" [readOnly]="!!record.trashedAt" (changed)="load()" />
+      <app-record-links
+        [recordId]="record.id"
+        [outgoing]="record.links.outgoing"
+        [incoming]="record.links.incoming"
+        [readOnly]="!!record.trashedAt"
+        (changed)="load()"
+      />
     } @else if (failure(); as failure) {
       <app-form-message [message]="failure" />
       <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
@@ -162,6 +190,14 @@ import { FormMessage } from './form-message';
       justify-self: start;
       text-decoration: none;
     }
+
+    .preview {
+      overflow: auto;
+      max-block-size: 20rem;
+      padding: var(--space-m);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-control);
+    }
   `,
 })
 export class RecordDetailView {
@@ -177,6 +213,8 @@ export class RecordDetailView {
   protected readonly failure = signal<Message | null>(null);
   protected readonly busy = signal(false);
   protected readonly deferring = signal(false);
+  /** A title being typed, and what it was typed over. A reload must not take it away. */
+  protected readonly edit = signal<{ base: string; value: string } | null>(null);
   protected readonly kind = kindKey;
   protected readonly source = sourceKey;
   protected readonly inInbox = computed(() => {
@@ -195,6 +233,7 @@ export class RecordDetailView {
       untracked(() => {
         this.record.set(undefined);
         this.deferring.set(false);
+        this.edit.set(null);
         void this.load();
       });
     });
@@ -261,11 +300,28 @@ export class RecordDetailView {
     return this.act((target) => this.triage.restore(target));
   }
 
+  protected type(value: string): void {
+    this.edit.update((edit) => ({ base: edit?.base ?? this.record()!.title, value }));
+  }
+
   protected rename(event: Event): Promise<void> {
     event.preventDefault();
     const title = new FormData(event.target as HTMLFormElement).get('title') as string;
     if (!title.trim()) return Promise.resolve();
-    return this.act((target) => this.triage.rename(target, title));
+    const edit = this.edit();
+    const current = this.record()?.title;
+    // Renamed elsewhere while this was typed: say so, and replace it only if asked again.
+    if (edit && current !== undefined && current !== edit.base && current !== title) {
+      this.edit.set({ base: current, value: title });
+      this.failure.set({ key: 'error.changedElsewhere' });
+      return Promise.resolve();
+    }
+
+    return this.act(async (target) => {
+      const done = await this.triage.rename(target, title);
+      if (done) this.edit.set(null);
+      return done;
+    });
   }
 
   /** Acts on the revision the owner is looking at, then reads what it became. */

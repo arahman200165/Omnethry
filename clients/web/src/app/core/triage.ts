@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { components } from '@omnethry/contracts';
-import { ApiError, describe, Message } from './api';
+import { ApiError, describe, describeFields, Message } from './api';
 import { Dates } from './dates';
 import { Session } from './session';
 import { Undo } from './undo';
@@ -70,10 +70,12 @@ export class Triage {
   }
 
   /** One command for many records. Undo covers those it changed. */
-  async bulk(action: 'archive' | 'defer', targets: BulkTarget[]): Promise<boolean> {
+  async bulk(action: 'archive' | 'defer' | 'tag' | 'untag', targets: BulkTarget[], tag?: string): Promise<boolean> {
+    const inverse = { archive: 'unarchive', defer: 'defer', tag: 'untag', untag: 'tag' } as const;
     try {
       const receipt = await this.session.command('record.bulk', {
         action,
+        tag,
         items: targets.map(({ id, revision, until }) => ({ id, revision, until })),
       });
       const items = receipt.items ?? [];
@@ -93,10 +95,7 @@ export class Triage {
           ? undefined
           : async () => {
               await this.attempt(() =>
-                this.session.command('record.bulk', {
-                  action: action === 'archive' ? 'unarchive' : 'defer',
-                  items: back,
-                }),
+                this.session.command('record.bulk', { action: inverse[action], tag, items: back }),
               );
             },
       );
@@ -148,6 +147,8 @@ export class Triage {
   }
 
   private failed(error: unknown): void {
+    const field = Object.values(describeFields(error))[0];
+    if (field) return this.undo.show({ key: field });
     if (error instanceof ApiError && error.code === 'auth.cancelled') return;
     this.undo.show(describe(error));
   }

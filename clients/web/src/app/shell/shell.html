@@ -25,6 +25,14 @@
     <header>
       <h1>{{ page().titleKey | t }}</h1>
       <app-host-indicator />
+      <div class="lens">
+        <label for="lens">{{ 'lens.label' | t }}</label>
+        <select id="lens" #lens (change)="look(lens.value)">
+          <option value="" [selected]="!lenses.selected()">{{ 'lens.all' | t }}</option>
+          <option value="work" [selected]="lenses.selected() === 'work'">{{ 'lens.work' | t }}</option>
+          <option value="personal" [selected]="lenses.selected() === 'personal'">{{ 'lens.personal' | t }}</option>
+        </select>
+      </div>
       <button
         type="button"
         class="button primary"

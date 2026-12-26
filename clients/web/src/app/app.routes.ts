@@ -23,6 +23,22 @@ export const routes: Routes = [
   records('library', 'nav.library', 'active'),
   records('library/archived', 'nav.library', 'archived'),
   records('library/trash', 'nav.library', 'trash'),
+  // The note editor and its Markdown reader load only when a note is opened.
+  {
+    path: 'notes/new',
+    loadComponent: () => import('./pages/note-page').then((module) => module.NotePage),
+    data: { titleKey: 'record.kind.note' } satisfies PageData,
+  },
+  {
+    path: 'notes/:id',
+    loadComponent: () => import('./pages/note-page').then((module) => module.NotePage),
+    data: { titleKey: 'record.kind.note' } satisfies PageData,
+  },
+  {
+    path: 'more/tags',
+    loadComponent: () => import('./pages/tags-page').then((module) => module.TagsPage),
+    data: { titleKey: 'nav.tags' } satisfies PageData,
+  },
   { path: 'more', component: MorePage, data: { titleKey: 'nav.more' } satisfies PageData },
   { path: 'more/preferences', component: PreferencesPage, data: { titleKey: 'nav.preferences' } satisfies PageData },
   { path: 'more/security', component: SecurityPage, data: { titleKey: 'nav.security' } satisfies PageData },

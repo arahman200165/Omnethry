@@ -1,14 +1,17 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { breakpoints, MessageKey } from '@omnethry/design';
+import { NoteDraft } from '@omnethry/contracts/note-sync';
 import { map } from 'rxjs';
 import { Dates } from '../core/dates';
 import { TranslatePipe, translate } from '../core/i18n';
+import { Lenses } from '../core/lens';
+import { NoteEditors } from '../core/note-editors';
 import { Preferences } from '../core/preferences';
 import { RecordList } from '../core/record-list';
-import { bulkLimit, kindKey, ListName, RecordSummary, sourceKey } from '../core/records';
+import { bulkLimit, kindKey, ListName, Records, RecordSummary, sourceKey, TagInfo } from '../core/records';
 import { Selection } from '../core/selection';
 import { BulkTarget, Triage } from '../core/triage';
 import { DeferChoice } from '../shared/defer-choice';
@@ -42,9 +45,17 @@ const emptyKeys: Record<ListName, MessageKey> = {
 
 /** What a bulk change is about to do, fixed at the moment the owner asked to see it. */
 interface Preview {
-  action: 'archive' | 'defer';
+  action: 'archive' | 'defer' | 'tag' | 'untag';
   items: RecordSummary[];
+  tag?: string;
 }
+
+const previewKeys = {
+  archive: 'bulk.previewArchive',
+  defer: 'bulk.previewDefer',
+  tag: 'bulk.previewTag',
+  untag: 'bulk.previewUntag',
+} as const;
 
 /** One list of records: the Inbox and what it deferred, or the Library and what left it. */
 @Component({
@@ -59,10 +70,20 @@ export class RecordsPage {
   private readonly triage = inject(Triage);
   protected readonly selection = inject(Selection);
   protected readonly dates = inject(Dates);
+  protected readonly lenses = inject(Lenses);
+  private readonly editors = inject(NoteEditors);
+  private readonly records = inject(Records);
+  private readonly router = inject(Router);
 
   protected readonly name = inject(ActivatedRoute).snapshot.data['list'] as ListName;
   protected readonly inbox = this.name === 'inbox' || this.name === 'deferred';
   protected readonly tabs = this.inbox ? inboxTabs : libraryTabs;
+  /** The trash is emptied by restoring, not by tagging. */
+  protected readonly selectable = this.name !== 'trash';
+  protected readonly drafts = signal<NoteDraft[]>([]);
+  /** Asking which tag to add or remove, before showing what would change. */
+  protected readonly choosing = signal<'tag' | 'untag' | null>(null);
+  protected readonly knownTags = signal<TagInfo[]>([]);
   protected readonly tabsLabel: MessageKey = this.inbox ? 'inbox.views' : 'library.views';
   protected readonly emptyKey = emptyKeys[this.name];
   protected readonly list = new RecordList();
@@ -91,7 +112,18 @@ export class RecordsPage {
   private previous: string[] = [];
 
   constructor() {
-    void this.list.show(this.name);
+    effect(() => {
+      // Only the Library looks through a lens.
+      const lens = this.inbox ? null : this.lenses.selected();
+      untracked(() => {
+        this.checked.set(new Set());
+        void this.list.show(this.name, lens);
+      });
+    });
+    effect(() => {
+      this.editors.changes();
+      if (this.name === 'active') untracked(() => void this.readDrafts());
+    });
     effect(() => {
       const items = this.list.items();
       if (items) untracked(() => this.followSelection(items.map((item) => item.id)));
@@ -111,13 +143,46 @@ export class RecordsPage {
     this.checked.set(new Set(on ? (this.list.items() ?? []).slice(0, bulkLimit).map((item) => item.id) : []));
   }
 
+  protected emptyText(): string {
+    const lens = this.inbox ? null : this.lenses.selected();
+    return lens ? translate('lens.empty', { lens: translate(`lens.${lens}`) }) : translate(this.emptyKey);
+  }
+
+  protected lensName(): string {
+    const lens = this.lenses.selected();
+    return lens ? translate(`lens.${lens}`) : '';
+  }
+
+  protected newNote(): void {
+    void this.router.navigateByUrl('/notes/new');
+  }
+
+  protected chooseTag(action: 'tag' | 'untag'): void {
+    this.choosing.set(action);
+    this.records.tags().then(
+      (tags) => this.knownTags.set(tags),
+      () => undefined,
+    );
+  }
+
+  protected tagHeading(): string {
+    return translate('bulk.chooseTag', { count: this.selected().length });
+  }
+
+  protected previewTag(event: Event, tag: string): void {
+    event.preventDefault();
+    const action = this.choosing();
+    if (!action || !tag.trim()) return;
+    this.choosing.set(null);
+    this.preview.set({ action, tag: tag.trim(), items: this.selected() });
+  }
+
   protected showPreview(action: 'archive' | 'defer'): void {
     this.preview.set({ action, items: this.selected() });
   }
 
   protected heading(preview: Preview): string {
-    const key = preview.action === 'archive' ? 'bulk.previewArchive' : 'bulk.previewDefer';
-    return translate(key, { count: preview.items.length });
+    return translate(previewKeys[preview.action], { count: preview.items.length, tag: preview.tag ?? '' });
   }
 
   protected async apply(preview: Preview, until?: string): Promise<void> {
@@ -125,7 +190,7 @@ export class RecordsPage {
     this.applying.set(true);
     // The revisions seen in the preview, so that later changes are left alone.
     const targets: BulkTarget[] = preview.items.map(({ id, revision }) => ({ id, revision, until }));
-    const done = await this.triage.bulk(preview.action, targets);
+    const done = await this.triage.bulk(preview.action, targets, preview.tag);
     this.applying.set(false);
     this.preview.set(null);
     if (done) this.checked.set(new Set());
@@ -147,6 +212,10 @@ export class RecordsPage {
   protected excerpt(item: RecordSummary): string {
     const text = item.preview?.replace(/\s+/g, ' ').trim() ?? '';
     return text === item.title ? '' : text;
+  }
+
+  private async readDrafts(): Promise<void> {
+    this.drafts.set(await this.editors.unsavedDrafts());
   }
 
   /**

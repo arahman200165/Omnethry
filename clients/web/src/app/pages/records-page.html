@@ -17,15 +17,35 @@
   </ul>
 </nav>
 
-@if (list.items(); as items) { @if (list.failure(); as failure) {
+@if (name === 'active') {
+<button type="button" class="button" (click)="newNote()">{{ 'note.new' | t }}</button>
+} @if (drafts().length > 0) {
+<section class="notice" aria-labelledby="drafts-title">
+  <h2 id="drafts-title">{{ 'note.drafts' | t }}</h2>
+  <ul>
+    @for (draft of drafts(); track draft.noteId) {
+    <li>
+      <a class="button" [routerLink]="['/notes', draft.noteId]" dir="auto">
+        {{ draft.title.trim() || ('note.untitled' | t) }}
+      </a>
+    </li>
+    }
+  </ul>
+</section>
+} @if (!inbox && lenses.selected()) {
+<p class="lens">
+  {{ 'lens.showing' | t: { lens: lensName() } }}
+  <button type="button" class="button" (click)="lenses.select(null)">{{ 'lens.clear' | t }}</button>
+</p>
+} @if (list.items(); as items) { @if (list.failure(); as failure) {
 <div class="notice">
   <app-form-message [message]="failure" />
   <p>{{ 'list.stale' | t: { when: exact(list.readAt()!) } }}</p>
   <button type="button" class="button" (click)="list.reload()">{{ 'common.retry' | t }}</button>
 </div>
 } @if (items.length === 0) {
-<p>{{ emptyKey | t }}</p>
-} @else { @if (inbox) {
+<p>{{ emptyText() }}</p>
+} @else { @if (selectable) {
 <div class="bulk">
   <label class="check">
     <input #all type="checkbox" [checked]="allChecked()" (change)="toggleAll(all.checked)" />
@@ -34,8 +54,14 @@
   @if (selected().length > 0) {
   <span role="status">{{ 'list.selected' | t: { count: selected().length } }}</span>
   <div class="actions">
+    @if (inbox) {
     <button type="button" class="button" (click)="showPreview('defer')">{{ 'triage.defer' | t }}</button>
     <button type="button" class="button" (click)="showPreview('archive')">{{ 'triage.archive' | t }}</button>
+    }
+    <button type="button" class="button" aria-haspopup="dialog" (click)="chooseTag('tag')">{{ 'bulk.tag' | t }}</button>
+    <button type="button" class="button" aria-haspopup="dialog" (click)="chooseTag('untag')">
+      {{ 'bulk.untag' | t }}
+    </button>
     <button type="button" class="button" (click)="toggleAll(false)">{{ 'list.clear' | t }}</button>
   </div>
   } @if (items.length > limit) {
@@ -47,7 +73,7 @@
 <ul class="records">
   @for (item of items; track item.id) {
   <li [class.current]="selection.id() === item.id">
-    @if (inbox) {
+    @if (selectable) {
     <label class="check">
       <input
         #box
@@ -88,6 +114,27 @@
 <button type="button" class="button" (click)="list.reload()">{{ 'common.retry' | t }}</button>
 } @else {
 <p role="status">{{ 'common.loading' | t }}</p>
+} @if (choosing()) {
+<app-modal [heading]="tagHeading()" (dismissed)="choosing.set(null)">
+  <form class="form" novalidate (submit)="previewTag($event, tagBox.value)">
+    <div class="field">
+      <label for="bulk-tag">{{ 'tags.name' | t }}</label>
+      <div class="control">
+        <input #tagBox id="bulk-tag" data-autofocus list="bulk-tags" dir="auto" maxlength="254" autocomplete="off" />
+      </div>
+      <datalist id="bulk-tags">
+        @for (tag of knownTags(); track tag.id) {
+        <option [value]="tag.path"></option>
+        }
+      </datalist>
+      <p class="hint">{{ 'tags.hint' | t }}</p>
+    </div>
+    <div class="actions">
+      <button type="submit" class="button primary">{{ 'bulk.next' | t }}</button>
+      <button type="button" class="button" (click)="choosing.set(null)">{{ 'common.cancel' | t }}</button>
+    </div>
+  </form>
+</app-modal>
 } @if (preview(); as preview) {
 <app-modal [heading]="heading(preview)" (dismissed)="this.preview.set(null)">
   <ul class="previewed">
@@ -99,7 +146,7 @@
   <app-defer-choice [busy]="applying()" (chosen)="apply(preview, $event)" />
   }
   <div class="actions">
-    @if (preview.action === 'archive') {
+    @if (preview.action !== 'defer') {
     <button type="button" class="button primary" data-autofocus [disabled]="applying()" (click)="apply(preview)">
       {{ 'bulk.apply' | t }}
     </button>

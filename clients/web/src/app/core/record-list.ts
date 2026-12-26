@@ -2,7 +2,7 @@ import { DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { describe, Message } from './api';
 import { Changes } from './changes';
-import { ListName, Records, RecordSummary } from './records';
+import { Lens, ListName, Records, RecordSummary } from './records';
 
 const pageSize = 50;
 const largestPage = 100;
@@ -23,6 +23,7 @@ export class RecordList {
   readonly readAt = signal<string | null>(null);
 
   private name: ListName = 'inbox';
+  private lens: Lens | null = null;
   private generation = 0;
   private reading = false;
   private again = false;
@@ -31,12 +32,13 @@ export class RecordList {
     inject(Changes)
       .all.pipe(takeUntilDestroyed(inject(DestroyRef)))
       .subscribe(({ topic }) => {
-        if (topic === 'record' || topic === 'resync') void this.reload();
+        if (topic === 'record' || topic === 'tags' || topic === 'resync') void this.reload();
       });
   }
 
-  async show(name: ListName): Promise<void> {
+  async show(name: ListName, lens: Lens | null = null): Promise<void> {
     this.name = name;
+    this.lens = lens;
     this.generation++;
     this.items.set(undefined);
     this.cursor.set(null);
@@ -70,7 +72,7 @@ export class RecordList {
     const generation = this.generation;
     this.busy.set(true);
     try {
-      const page = await this.records.page(this.name, cursor, pageSize);
+      const page = await this.records.page(this.name, cursor, pageSize, this.lens);
       if (generation !== this.generation) return;
       const known = new Set(this.items()?.map((item) => item.id));
       this.items.update((items) => [...(items ?? []), ...page.items.filter((item) => !known.has(item.id))]);
@@ -86,10 +88,11 @@ export class RecordList {
   private async read(generation: number): Promise<void> {
     const shown = Math.max(this.items()?.length ?? 0, pageSize);
     try {
-      let page = await this.records.page(this.name, undefined, Math.min(shown, largestPage));
+      let page = await this.records.page(this.name, undefined, Math.min(shown, largestPage), this.lens);
       const items = [...page.items];
       while (page.nextCursor && items.length < shown) {
-        page = await this.records.page(this.name, page.nextCursor, Math.min(shown - items.length, largestPage));
+        const next = Math.min(shown - items.length, largestPage);
+        page = await this.records.page(this.name, page.nextCursor, next, this.lens);
         items.push(...page.items);
       }
       if (generation !== this.generation) return;
