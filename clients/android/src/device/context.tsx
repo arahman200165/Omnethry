@@ -1,6 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { PasswordSheet } from '../password-sheet';
+import { drafts } from '../notes/drafts';
 import { queue } from '../queue/queue';
 import { schedule } from '../schedule';
 import { ending, lastEnding, type Ended } from './ending';
@@ -20,6 +21,8 @@ interface Device {
   ended: Ended | null;
   /** Captures kept on a phone that is not paired. */
   held: number;
+  /** Notes with unsaved text kept on a phone that is not paired. */
+  heldDrafts: number;
   /** When the computer last answered. */
   contact: string | null;
   link: HostLink | null;
@@ -46,6 +49,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
   const [host, setHost] = useState<HostLinkState>('checking');
   const [ended, setEnded] = useState<Ended | null>(null);
   const [held, setHeld] = useState(0);
+  const [heldDrafts, setHeldDrafts] = useState(0);
   const [contact, setContact] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const waiting = useRef<((confirmed: boolean) => void)[]>([]);
@@ -77,6 +81,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
           setPairing(null);
           setContact(null);
           setHeld(result.held);
+          setHeldDrafts(result.drafts);
           setEnded(result);
           setPhase('unpaired');
         },
@@ -116,6 +121,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     setPairing(saved);
     setEnded(null);
     setHeld(0);
+    setHeldDrafts(0);
     setPhase('paired');
     void schedule();
   }, []);
@@ -126,7 +132,8 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
       if (saved) return open(saved);
       const how = await lastEnding.read().catch(() => null);
       let held = 0;
-      // Captures may have been kept when an earlier pairing ended. Without a key there are none.
+      let notes = 0;
+      // Captures and drafts may have been kept when an earlier pairing ended. Without a key, none.
       if (await vault.storeKey().catch(() => null)) {
         try {
           await store.check();
@@ -135,29 +142,33 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
           setPhase('unreadable');
           return;
         }
-        const kept = await queue.count();
-        if (kept === 0) await store.destroy();
-        held = kept;
-        setHeld(kept);
+        held = await queue.count();
+        notes = await drafts.count();
+        if (held === 0 && notes === 0) await store.destroy();
+        setHeld(held);
+        setHeldDrafts(notes);
       }
-      if (how) setEnded({ how, held });
+      if (how) setEnded({ how, held, drafts: notes });
       setPhase('unpaired');
     })();
   }, [open]);
 
-  // Once the last kept capture is gone, so is the database that held it.
+  // Once the last thing kept is gone, so is the database that held it.
+  const keeping = held + heldDrafts > 0;
   useEffect(() => {
-    if (phase !== 'unpaired' || held === 0) return;
-    return queue.subscribe(() => {
-      void queue.count().then(async (kept) => {
-        if (kept === 0) {
+    if (phase !== 'unpaired' || !keeping) return;
+    const recount = () =>
+      void Promise.all([queue.count(), drafts.count()]).then(async ([captures, notes]) => {
+        if (captures === 0 && notes === 0) {
           await store.destroy();
           await vault.clear();
         }
-        setHeld(kept);
+        setHeld(captures);
+        setHeldDrafts(notes);
       });
-    });
-  }, [phase, held]);
+    const stops = [queue.subscribe(recount), drafts.subscribe(recount)];
+    return () => stops.forEach((stop) => stop());
+  }, [phase, keeping]);
 
   const check = useCallback(async () => {
     if (!link) return;
@@ -215,6 +226,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
       phase,
       ended,
       held,
+      heldDrafts,
       contact,
       link,
       pairing,
@@ -252,11 +264,12 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         if (saved) return open(saved);
         await vault.clear();
         setHeld(0);
+        setHeldDrafts(0);
         setPhase('unpaired');
       },
       subscribe,
     }),
-    [phase, ended, held, contact, link, pairing, host, check, open, subscribe],
+    [phase, ended, held, heldDrafts, contact, link, pairing, host, check, open, subscribe],
   );
 
   return (

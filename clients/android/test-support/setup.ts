@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { store } from '../src/device/store';
+import { noteSessions } from '../src/notes/sessions';
 import { host } from './fakes';
 
 // Each factory requires lazily, which is what Jest allows inside a mock.
@@ -16,6 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 beforeEach(async () => {
   // A new phone each time: no database, and nothing holding the last one open.
+  noteSessions.clear();
   await store.destroy();
   host.reset();
 });

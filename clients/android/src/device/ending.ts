@@ -1,8 +1,10 @@
 /**
  * What happens to this phone's data when a pairing ends, from the app or from the background task.
- * Only a deliberate revocation, or the owner saying so here, deletes captures that were not sent.
+ * Only a deliberate revocation, or the owner saying so here, deletes captures that were not sent and
+ * text of notes that was not saved.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { drafts } from '../notes/drafts';
 import { queue } from '../queue/queue';
 import { unschedule } from '../schedule';
 import { native } from './native';
@@ -19,6 +21,8 @@ export interface Ended {
   how: Ending;
   /** Captures kept on the phone. */
   held: number;
+  /** Notes with unsaved text kept on the phone. */
+  drafts: number;
 }
 
 interface Listener {
@@ -45,12 +49,14 @@ let running: Promise<void> | null = null;
 async function finish(how: Ending): Promise<void> {
   for (const listener of listeners) listener.starting();
   let held = 0;
+  let notes = 0;
   if (how === 'ended' || how === 'keep') {
     // If they cannot be counted, they are kept.
     held = await queue.hold().catch(() => -1);
+    notes = await drafts.count().catch(() => -1);
   }
 
-  if (held === 0) {
+  if (held === 0 && notes === 0) {
     await store.destroy();
     await vault.clear();
   } else {
@@ -62,7 +68,7 @@ async function finish(how: Ending): Promise<void> {
   else await lastEnding.forget();
   await native.deleteDeviceKey();
   await unschedule();
-  for (const listener of listeners) listener.ended({ how, held: Math.max(held, 0) });
+  for (const listener of listeners) listener.ended({ how, held: Math.max(held, 0), drafts: Math.max(notes, 0) });
 }
 
 function end(how: Ending): Promise<void> {

@@ -1,5 +1,5 @@
 import { fontSize, radius, spacing, touchTarget } from '@omnethry/design';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import {
   FlatList,
   Modal,
@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -97,7 +98,11 @@ export function Button({
   );
 }
 
-export function Field({ label, error, ...input }: { label: string; error?: string } & TextInputProps) {
+export function Field({
+  label,
+  error,
+  ...input
+}: { label: string; error?: string; ref?: Ref<TextInputInstance> } & TextInputProps) {
   const { colors } = useTheme();
   return (
     <View style={styles.field}>

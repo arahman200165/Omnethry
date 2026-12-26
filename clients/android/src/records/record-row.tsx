@@ -62,6 +62,9 @@ export function RecordRow({
           </Text>
         ) : null}
         <Text style={[own.meta, { color: colors.textMuted }]}>{meta}</Text>
+        {record.tags?.length ? (
+          <Text style={[own.meta, { color: colors.textMuted }]}>{record.tags.join(', ')}</Text>
+        ) : null}
       </View>
     </Pressable>
   );

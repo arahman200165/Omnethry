@@ -1,4 +1,4 @@
-import { spacing, type MessageKey } from '@omnethry/design';
+import { spacing } from '@omnethry/design';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
@@ -6,17 +6,22 @@ import { useFormat, useOwner } from '../format';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
 import { Body, Button, Panel, styles } from '../ui';
-import type { ListName } from './api';
+import type { LensName, ListName } from './api';
 import { day } from './dates';
 import { DeferChoice } from './defer-choice';
 import { RecordRow } from './record-row';
-import { useTriage, type Target } from './triage';
+import { TagField } from './tag-field';
+import { useTriage, type BulkAction, type Target } from './triage';
 import { useRecords } from './use-records';
 
 /** What one command may change at once. */
 const most = 100;
 
-type Asking = { action: 'archive' } | { action: 'defer'; until?: string };
+type Asking =
+  | { action: 'archive' }
+  | { action: 'defer'; until?: string }
+  /** `typed` while choosing, `tag` once chosen and previewed. */
+  | { action: 'tag' | 'untag'; typed: string; tag?: string };
 
 /**
  * A list from the computer. Where bulk changes are offered, a long press or the Select button starts
@@ -27,18 +32,21 @@ export function RecordList({
   empty,
   actions = [],
   header,
+  lens,
 }: {
   list: ListName;
-  empty: MessageKey;
-  actions?: ('archive' | 'defer')[];
+  /** What to say when there is nothing to show. */
+  empty: string;
+  actions?: BulkAction[];
   header?: ReactNode;
+  lens?: LensName | null;
 }) {
   const router = useRouter();
   const { colors } = useTheme();
   const format = useFormat();
   const owner = useOwner();
   const { bulk, busy } = useTriage();
-  const records = useRecords(list);
+  const records = useRecords(list, lens);
   // The revision each had when it was chosen: what changed since is left alone.
   const [chosen, setChosen] = useState<Map<string, number> | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -61,10 +69,25 @@ export function RecordList({
     setAsking(null);
   };
 
-  const apply = async (action: 'archive' | 'defer', until?: string) => {
-    if (await bulk(action, targets, until)) stop();
+  const apply = async (action: BulkAction, extra?: { until?: string; tag?: string }) => {
+    if (await bulk(action, targets, extra)) stop();
     records.reload();
   };
+
+  const preview = (chosenAction: Asking): string | null => {
+    const count = targets.length;
+    if (chosenAction.action === 'archive') return t('phone.bulk.previewArchive', { count });
+    if (chosenAction.action === 'defer') {
+      return chosenAction.until
+        ? t('phone.bulk.previewDefer', { count, date: day(chosenAction.until, owner?.region) })
+        : null;
+    }
+
+    if (!chosenAction.tag) return null;
+    const key = chosenAction.action === 'tag' ? 'phone.bulk.previewTag' : 'phone.bulk.previewUntag';
+    return t(key, { count, tag: chosenAction.tag });
+  };
+  const question = asking && preview(asking);
 
   const selection = chosen && (
     <Panel>
@@ -86,6 +109,17 @@ export function RecordList({
               onPress={() => setAsking({ action: 'defer' })}
             />
           )}
+          {(['tag', 'untag'] as const).map(
+            (action) =>
+              actions.includes(action) && (
+                <Button
+                  key={action}
+                  label={t(`bulk.${action}`)}
+                  disabled={busy || targets.length === 0}
+                  onPress={() => setAsking({ action, typed: '' })}
+                />
+              ),
+          )}
           <Button
             label={t('list.selectAll')}
             onPress={() => setChosen(new Map(items.slice(0, most).map((item) => [item.id, item.revision])))}
@@ -99,19 +133,35 @@ export function RecordList({
           <Button label={t('common.cancel')} onPress={() => setAsking(null)} />
         </>
       )}
-      {asking && (asking.action === 'archive' || asking.until) && (
+      {asking && (asking.action === 'tag' || asking.action === 'untag') && !asking.tag && (
         <>
-          <Body>
-            {asking.action === 'archive'
-              ? t('phone.bulk.previewArchive', { count: targets.length })
-              : t('phone.bulk.previewDefer', { count: targets.length, date: day(asking.until!, owner?.region) })}
-          </Body>
+          <Body>{t('phone.bulk.chooseTag', { count: targets.length })}</Body>
+          <TagField value={asking.typed} onChange={(typed) => setAsking({ ...asking, typed })} />
+          <View style={styles.actions}>
+            <Button
+              label={t('bulk.next')}
+              primary
+              disabled={!asking.typed.trim()}
+              onPress={() => setAsking({ ...asking, tag: asking.typed.trim() })}
+            />
+            <Button label={t('common.cancel')} onPress={() => setAsking(null)} />
+          </View>
+        </>
+      )}
+      {asking && question && (
+        <>
+          <Body>{question}</Body>
           <View style={styles.actions}>
             <Button
               label={t('bulk.apply')}
               primary
               disabled={busy || targets.length === 0}
-              onPress={() => void apply(asking.action, asking.action === 'defer' ? asking.until : undefined)}
+              onPress={() =>
+                void apply(asking.action, {
+                  until: asking.action === 'defer' ? asking.until : undefined,
+                  tag: asking.action === 'tag' || asking.action === 'untag' ? asking.tag : undefined,
+                })
+              }
             />
             <Button label={t('common.cancel')} onPress={() => setAsking(null)} />
           </View>
@@ -149,7 +199,7 @@ export function RecordList({
       }
       ListEmptyComponent={
         records.items ? (
-          <Body muted>{t(empty)}</Body>
+          <Body muted>{empty}</Body>
         ) : records.error ? undefined : (
           <Body muted>{t('common.loading')}</Body>
         )

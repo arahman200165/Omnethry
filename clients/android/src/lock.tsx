@@ -29,9 +29,9 @@ const hasScreenLock = async () =>
  * long enough away. What was on screen stays underneath, so nothing half typed is lost.
  */
 export function LockProvider({ children }: { children: ReactNode }) {
-  const { pairing, held } = useDevice();
-  // Captures kept from an earlier pairing are as much the owner's as anything paired.
-  const paired = pairing !== null || held > 0;
+  const { pairing, held, heldDrafts } = useDevice();
+  // What is kept from an earlier pairing is as much the owner's as anything paired.
+  const paired = pairing !== null || held + heldDrafts > 0;
   const [settings, setSettings] = useState<LockSettings>(defaultLock);
   const [available, setAvailable] = useState(false);
   const [locked, setLocked] = useState(false);

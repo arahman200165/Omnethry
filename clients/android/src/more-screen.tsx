@@ -7,6 +7,8 @@ import { useTheme } from './theme';
 
 const links: { href: Href; label: MessageKey }[] = [
   { href: '/queue', label: 'phone.queue.title' },
+  { href: '/more/tags', label: 'tags.manage' },
+  { href: '/more/lenses', label: 'lens.settings' },
   { href: '/more/connection', label: 'phone.connection' },
   { href: '/more/security', label: 'phone.security' },
   { href: '/more/preferences', label: 'nav.preferences' },

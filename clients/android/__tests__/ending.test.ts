@@ -67,7 +67,7 @@ describe('when a pairing ends', () => {
 
     nothingLeft();
     expect(listener.starting).toHaveBeenCalled();
-    expect(listener.ended).toHaveBeenCalledWith({ how, held: 0 });
+    expect(listener.ended).toHaveBeenCalledWith({ how, held: 0, drafts: 0 });
     await store.check();
     expect(await queue.count()).toBe(0);
     listener.stop();
@@ -84,7 +84,7 @@ describe('when a pairing ends', () => {
     expect(host.cache.size).toBe(0);
     expect(native.deleteDeviceKey).toHaveBeenCalled();
     expect(await queue.list()).toMatchObject([{ state: 'held' }, { state: 'held' }]);
-    expect(listener.ended).toHaveBeenCalledWith({ how, held: 2 });
+    expect(listener.ended).toHaveBeenCalledWith({ how, held: 2, drafts: 0 });
 
     // Nothing of the computer's is cached again until there is a new pairing.
     await store.write('preferences', {});

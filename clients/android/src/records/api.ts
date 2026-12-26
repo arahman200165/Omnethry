@@ -1,9 +1,12 @@
 import { call, type components } from '@omnethry/contracts';
+import type { SavedNote } from '@omnethry/contracts/note-sync';
 import type { HostLink } from '../device/link';
 
 export type RecordSummary = components['schemas']['RecordSummary'];
 export type RecordDetail = components['schemas']['RecordDetail'];
 export type RecordPage = components['schemas']['RecordPage'];
+export type LinkInfo = components['schemas']['LinkInfo'];
+export type LensName = 'work' | 'personal';
 
 export type ListName = 'inbox' | 'deferred' | 'active' | 'archived' | 'trashed';
 
@@ -17,8 +20,34 @@ const paths = {
 
 export const pageSize = 50;
 
-export const fetchPage = (link: HostLink, list: ListName, limit = pageSize, cursor?: string): Promise<RecordPage> =>
-  call(link.client.GET(paths[list], { params: { query: { limit, cursor } } }));
+/** A lens filters the Library's lists. The Inbox always shows everything. */
+export const fetchPage = (
+  link: HostLink,
+  list: ListName,
+  limit = pageSize,
+  cursor?: string,
+  lens?: LensName | null,
+): Promise<RecordPage> => {
+  const filtered = lens && list !== 'inbox' && list !== 'deferred' ? lens : undefined;
+  return call(link.client.GET(paths[list], { params: { query: { limit, cursor, lens: filtered } } }));
+};
 
 export const fetchRecord = (link: HostLink, id: string): Promise<RecordDetail> =>
   call(link.client.GET('/api/v1/records/{id}', { params: { path: { id } } }));
+
+/** The text of a record that is a note, as the editor compares against it. */
+export const savedNote = (record: RecordDetail): SavedNote | null =>
+  record.note ? { title: record.title, body: record.note.body, version: Number(record.note.version) } : null;
+
+export const lookupRecords = (link: HostLink, query: string, exclude?: string, lens?: LensName | null) =>
+  call(link.client.POST('/api/v1/records/lookup', { body: { query, exclude, lens: lens ?? undefined } }));
+
+export const fetchRevisions = (link: HostLink, id: string, cursor?: string) =>
+  call(link.client.GET('/api/v1/records/{id}/revisions', { params: { path: { id }, query: { cursor } } }));
+
+export const fetchRevision = (link: HostLink, id: string, revisionId: string) =>
+  call(link.client.GET('/api/v1/records/{id}/revisions/{revisionId}', { params: { path: { id, revisionId } } }));
+
+export const fetchTags = (link: HostLink) => call(link.client.GET('/api/v1/tags'));
+
+export const fetchLenses = (link: HostLink) => call(link.client.GET('/api/v1/lenses'));

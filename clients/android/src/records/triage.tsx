@@ -37,12 +37,16 @@ interface Triage {
   trash(target: Target): Promise<boolean>;
   restore(target: Target): Promise<boolean>;
   /** One command for many records. Undo covers those it changed. */
-  bulk(action: 'archive' | 'defer', targets: Target[], until?: string): Promise<boolean>;
+  bulk(action: BulkAction, targets: Target[], extra?: { until?: string; tag?: string }): Promise<boolean>;
 }
+
+export type BulkAction = 'archive' | 'defer' | 'tag' | 'untag';
+
+const inverses = { archive: 'unarchive', defer: 'defer', tag: 'untag', untag: 'tag' } as const;
 
 const TriageContext = createContext<Triage | null>(null);
 
-function explain(error: unknown): string {
+export function explain(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
   if (code === 'revision_conflict') return t('error.changedElsewhere');
   if (code === 'record.trashed') return t('phone.error.recordTrashed');
@@ -135,11 +139,12 @@ export function TriageProvider({ children }: { children: ReactNode }) {
       unarchive: (target) => run(target, 'record.unarchive', {}, 'done.unarchived', ['record.archive', {}]),
       trash: (target) => run(target, 'record.trash', {}, 'done.trashed', ['record.restore', {}]),
       restore: (target) => run(target, 'record.restore', {}, 'done.restored', ['record.trash', {}]),
-      bulk: (action, targets, until) =>
+      bulk: (action, targets, { until, tag } = {}) =>
         attempt(async () => {
           const receipt = await send('record.bulk', {
             action,
             items: targets.map(({ id, revision }) => ({ id, revision, until })),
+            tag,
           });
           const items = receipt.items ?? [];
           const changed = items.filter((item) => item.outcome === 'changed');
@@ -156,9 +161,7 @@ export function TriageProvider({ children }: { children: ReactNode }) {
             undo:
               changed.length === 0
                 ? undefined
-                : undoing(() =>
-                    send('record.bulk', { action: action === 'archive' ? 'unarchive' : 'defer', items: back }),
-                  ),
+                : undoing(() => send('record.bulk', { action: inverses[action], items: back, tag })),
           });
         }),
     };

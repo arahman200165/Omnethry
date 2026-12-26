@@ -45,8 +45,8 @@ export function InboxScreen() {
         // A selection belongs to the view it was made in.
         key={view}
         list={view}
-        empty={view === 'inbox' ? 'inbox.empty' : 'inbox.deferred.empty'}
-        actions={['archive', 'defer']}
+        empty={t(view === 'inbox' ? 'inbox.empty' : 'inbox.deferred.empty')}
+        actions={['archive', 'defer', 'tag', 'untag']}
         header={
           <>
             <Segments

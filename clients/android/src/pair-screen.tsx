@@ -6,6 +6,7 @@ import { normalizeCode, parseAddress, readInvitation, shortFingerprint, type Inv
 import { native } from './device/native';
 import { describe } from './errors';
 import { t } from './i18n';
+import { DraftsList } from './notes/drafts-list';
 import { QueueList } from './queue/queue-list';
 import { useTheme } from './theme';
 import { Body, Button, Code, Field, Panel, Screen, styles } from './ui';
@@ -16,7 +17,7 @@ type Step = { name: 'start' } | { name: 'manual' } | { name: 'confirm'; invitati
 
 export function PairScreen() {
   const { colors } = useTheme();
-  const { pair, ended, held } = useDevice();
+  const { pair, ended, held, heldDrafts } = useDevice();
   const [step, setStep] = useState<Step>({ name: 'start' });
   const [address, setAddress] = useState('');
   const [code, setCode] = useState('');
@@ -72,7 +73,15 @@ export function PairScreen() {
         )}
         {step.name === 'start' && ended?.how === 'ended' && (
           <Panel>
-            <Body>{t(ended.held > 0 ? 'phone.pair.endedHeld' : 'phone.pair.ended')}</Body>
+            <Body>
+              {t(
+                ended.held > 0
+                  ? 'phone.pair.endedHeld'
+                  : ended.drafts > 0
+                    ? 'phone.pair.endedDrafts'
+                    : 'phone.pair.ended',
+              )}
+            </Body>
           </Panel>
         )}
 
@@ -125,6 +134,7 @@ export function PairScreen() {
             <QueueList />
           </>
         )}
+        {step.name === 'start' && heldDrafts > 0 && <DraftsList />}
       </Screen>
     </SafeAreaView>
   );

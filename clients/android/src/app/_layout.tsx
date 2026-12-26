@@ -5,6 +5,7 @@ import { ShareReceiver } from '../capture/share';
 import { DeviceProvider, useDevice } from '../device/context';
 import { t } from '../i18n';
 import { LockProvider } from '../lock';
+import { LensProvider } from '../records/lens';
 import { TriageProvider } from '../records/triage';
 import { ThemeProvider, useTheme } from '../theme';
 import { Body, Button, Panel, Screen, styles } from '../ui';
@@ -62,8 +63,10 @@ export default function RootLayout() {
       <DeviceProvider>
         <LockProvider>
           <TriageProvider>
-            <Navigation />
-            <ShareReceiver />
+            <LensProvider>
+              <Navigation />
+              <ShareReceiver />
+            </LensProvider>
           </TriageProvider>
         </LockProvider>
       </DeviceProvider>

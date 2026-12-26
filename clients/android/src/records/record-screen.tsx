@@ -1,25 +1,68 @@
 import { ApiError } from '@omnethry/contracts';
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useDevice, useFollow } from '../device/context';
 import { describe } from '../errors';
 import { useFormat, useOwner } from '../format';
 import { t } from '../i18n';
+import { DraftCard } from '../notes/drafts-list';
+import { NoteEditor } from '../notes/note-editor';
+import { noteSessions, type Opened, type Session } from '../notes/sessions';
 import { useTheme } from '../theme';
 import { Body, Button, Field, Panel, Screen, styles } from '../ui';
-import { fetchRecord, type RecordDetail } from './api';
+import { fetchRecord, savedNote, type RecordDetail } from './api';
 import { day } from './dates';
 import { DeferChoice } from './defer-choice';
 import { LastContact } from './inbox-screen';
+import { LinksPanel } from './links-panel';
 import { kindLabel } from './record-row';
+import { TagsPanel } from './tags-panel';
 import { UndoBar, useTriage } from './triage';
+
+/** The note's editing session, or the draft that cannot have one, found when there is enough to go on. */
+function useNote(id: string, record: RecordDetail | null, failure: Failure | null, offline: boolean): Opened {
+  const { link } = useDevice();
+  const [opened, setOpened] = useState<{ id: string; value: Opened } | null>(null);
+  const [dropped, setDropped] = useState(0);
+  const missing = !!failure?.missing;
+  const failed = !!failure && !failure.missing;
+
+  useEffect(() => noteSessions.subscribe(() => setDropped((times) => times + 1)), []);
+  useEffect(() => noteSessions.show(id), [id]);
+
+  useEffect(() => {
+    if (!link) return;
+    let current = true;
+    // Undefined until the computer has answered, and null where it has no note.
+    const saved = record ? savedNote(record) : missing ? null : undefined;
+    const unreachable = !record && (offline || failed);
+    void noteSessions
+      .open(link, id, { saved, unreachable })
+      .then((value) => current && setOpened({ id, value }))
+      // Without the phone's own data there is no draft to show.
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [link, id, record, missing, failed, offline, dropped]);
+
+  return opened?.id === id ? opened.value : null;
+}
+
+interface Failure {
+  text: string;
+  /** The computer answered that there is nothing under this ID. */
+  missing: boolean;
+}
 
 export function RecordScreen({ id }: { id: string }) {
   const { link, host, retry } = useDevice();
+  const router = useRouter();
   const { colors } = useTheme();
   const [record, setRecord] = useState<RecordDetail | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Failure | null>(null);
   const request = useRef(0);
 
   const reload = useCallback(() => {
@@ -29,22 +72,35 @@ export function RecordScreen({ id }: { id: string }) {
       .then((found) => {
         if (mine !== request.current) return;
         setRecord(found);
-        setError('');
+        setError(null);
       })
       .catch((failure: unknown) => {
         if (mine !== request.current) return;
         if (failure instanceof ApiError && failure.status === 404) {
           setRecord(null);
-          setError(t('record.missing'));
+          setError({ text: t('record.missing'), missing: true });
         } else {
-          setError(describe(failure));
+          setError({ text: describe(failure), missing: false });
         }
       });
   }, [link, id]);
 
-  useFollow(['record'], reload);
+  useFollow(['record', 'tags'], reload);
 
   const offline = host !== 'ready' && host !== 'checking';
+  const opened = useNote(id, record, error, offline);
+  const session = opened && 'session' in opened ? opened.session : null;
+  const orphan = opened && 'orphan' in opened ? opened.orphan : null;
+  const editor = session && (!record || record.kind === 'note' || session.sync.dirty) && (
+    <NoteEditor
+      key={session.noteId}
+      session={session}
+      record={record}
+      offline={offline}
+      reload={reload}
+      onDiscardNew={() => router.back()}
+    />
+  );
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
@@ -57,26 +113,110 @@ export function RecordScreen({ id }: { id: string }) {
             <Button label={t('common.retry')} onPress={retry} />
           </Panel>
         )}
-        {error && !offline ? (
+        {/* A note being made is not there yet, which is no fault. */}
+        {error && !offline && !(error.missing && session) ? (
           <Panel>
-            <Body error>{error}</Body>
+            <Body error>{error.text}</Body>
             <Button label={t('common.retry')} onPress={reload} />
           </Panel>
         ) : null}
-        {!record && !error && !offline && <Body muted>{t('common.loading')}</Body>}
-        {/* Editors start again from what is now stored. */}
-        {record && <Detail key={record.revision} record={record} offline={offline} reload={reload} />}
+        {!record && !session && !error && !offline && <Body muted>{t('common.loading')}</Body>}
+        {orphan && (
+          <DraftCard
+            draft={orphan}
+            message={t(
+              orphan.installationId !== link?.pairing.installationId
+                ? 'phone.queue.otherComputer'
+                : record
+                  ? 'note.blocked.notNote'
+                  : 'note.blocked.other',
+            )}
+          />
+        )}
+        {/* The editor keeps its place as the record around it arrives, or the keyboard would be lost. */}
+        {record ? <Heading record={record} session={session} offline={offline} reload={reload} /> : null}
+        {editor}
+        {record ? <Details record={record} session={session} offline={offline} reload={reload} /> : null}
       </Screen>
     </View>
   );
 }
 
-function Detail({ record, offline, reload }: { record: RecordDetail; offline: boolean; reload: () => void }) {
+interface Shown {
+  record: RecordDetail;
+  session: Session | null;
+  offline: boolean;
+  reload: () => void;
+}
+
+/** Makes a change to the record, saving any text still on its way first. */
+function useAct({ record, session, reload }: Shown) {
+  const { link } = useDevice();
+
+  return async (change: (target: RecordDetail) => Promise<boolean>) => {
+    let target = record;
+    const sync = session?.sync;
+    // The change is then made to what saving leaves.
+    if (sync && (sync.state === 'pending' || sync.state === 'saving' || sync.version > (record.note?.version ?? 0))) {
+      await sync.flush();
+      target = await fetchRecord(link!, record.id).catch(() => record);
+    }
+
+    const done = await change(target);
+    // Also after a refusal, which usually means it changed elsewhere.
+    reload();
+    return done;
+  };
+}
+
+/** What the record is, and a task's title. */
+function Heading(shown: Shown) {
+  const { record, offline } = shown;
+  const triage = useTriage();
+  const owner = useOwner();
+  const act = useAct(shown);
+  // Null while untouched, so that a title changed elsewhere shows and typing is not lost.
+  const [typed, setTyped] = useState<string | null>(null);
+  const title = typed ?? record.title;
+  const { inbox, kind } = record;
+  const trashed = !!record.trashedAt;
+  const until = inbox?.state === 'deferred' ? (inbox.until ?? null) : null;
+
+  const state = [
+    t(kindLabel(kind)),
+    until ? t('record.deferredUntil', { date: day(until, owner?.region) }) : null,
+    inbox?.state === 'filed' ? t('record.filed') : null,
+    record.archivedAt ? t('record.archivedState') : null,
+    trashed ? t('record.trashedState') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <Panel title={record.title}>
+      <Body muted>{state}</Body>
+      {kind === 'task' && !trashed && (
+        <>
+          <Field label={t('record.title')} value={title} onChangeText={setTyped} maxLength={500} autoCorrect />
+          <Button
+            label={t('record.rename')}
+            disabled={triage.busy || offline || !title.trim() || title === record.title}
+            onPress={() =>
+              void act((target) => triage.rename(target, title, target.title)).then((done) => done && setTyped(null))
+            }
+          />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function Details(shown: Shown) {
+  const { record, offline, reload } = shown;
   const triage = useTriage();
   const { colors } = useTheme();
   const format = useFormat();
-  const owner = useOwner();
-  const [title, setTitle] = useState(record.title);
+  const act = useAct(shown);
   const [deferring, setDeferring] = useState(false);
   const [copied, setCopied] = useState(false);
   const { capture, inbox, kind } = record;
@@ -87,38 +227,8 @@ function Detail({ record, offline, reload }: { record: RecordDetail; offline: bo
   const disabled = triage.busy || offline;
   const until = inbox?.state === 'deferred' ? (inbox.until ?? null) : null;
 
-  const act = async (change: Promise<boolean>) => {
-    await change;
-    // Also after a refusal, which usually means it changed elsewhere.
-    reload();
-  };
-
-  const state = [
-    t(kindLabel(kind)),
-    until ? t('record.deferredUntil', { date: day(until, owner?.region) }) : null,
-    inbox?.state === 'filed' ? t('record.filed') : null,
-    archived ? t('record.archivedState') : null,
-    trashed ? t('record.trashedState') : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
     <>
-      <Panel title={record.title}>
-        <Body muted>{state}</Body>
-        {editable && !trashed && (
-          <>
-            <Field label={t('record.title')} value={title} onChangeText={setTitle} maxLength={500} autoCorrect />
-            <Button
-              label={t('record.rename')}
-              disabled={disabled || !title.trim() || title === record.title}
-              onPress={() => void act(triage.rename(record, title, record.title))}
-            />
-          </>
-        )}
-      </Panel>
-
       {capture && (
         <Panel title={t('record.original')}>
           <Body muted>
@@ -138,18 +248,13 @@ function Detail({ record, offline, reload }: { record: RecordDetail; offline: bo
 
       <Panel title={t('record.actions')}>
         {trashed ? (
-          <Button label={t('triage.restore')} disabled={disabled} onPress={() => void act(triage.restore(record))} />
+          <Button label={t('triage.restore')} disabled={disabled} onPress={() => void act(triage.restore)} />
         ) : (
           <>
             {inbox && (
               <View style={styles.actions}>
                 {inbox.state !== 'filed' && (
-                  <Button
-                    label={t('triage.file')}
-                    primary
-                    disabled={disabled}
-                    onPress={() => void act(triage.file(record))}
-                  />
+                  <Button label={t('triage.file')} primary disabled={disabled} onPress={() => void act(triage.file)} />
                 )}
                 {inbox.state !== 'filed' && (
                   <Button label={t('triage.defer')} disabled={disabled} onPress={() => setDeferring(!deferring)} />
@@ -158,20 +263,21 @@ function Detail({ record, offline, reload }: { record: RecordDetail; offline: bo
                   <Button
                     label={t('triage.undefer')}
                     disabled={disabled}
-                    onPress={() => void act(triage.defer(record, null, until))}
+                    onPress={() => void act((target) => triage.defer(target, null, until))}
                   />
                 )}
                 {inbox.state === 'filed' && (
-                  <Button
-                    label={t('triage.reopen')}
-                    disabled={disabled}
-                    onPress={() => void act(triage.reopen(record))}
-                  />
+                  <Button label={t('triage.reopen')} disabled={disabled} onPress={() => void act(triage.reopen)} />
                 )}
               </View>
             )}
             {deferring && (
-              <DeferChoice busy={disabled} onChoose={(date) => void act(triage.defer(record, date, until))} />
+              <DeferChoice
+                busy={disabled}
+                onChoose={(date) =>
+                  void act((target) => triage.defer(target, date, until)).then((done) => done && setDeferring(false))
+                }
+              />
             )}
             <View style={styles.actions}>
               {kind === 'capture' && (
@@ -179,12 +285,12 @@ function Detail({ record, offline, reload }: { record: RecordDetail; offline: bo
                   <Button
                     label={t('triage.toTask')}
                     disabled={disabled}
-                    onPress={() => void act(triage.convert(record, 'task', kind))}
+                    onPress={() => void act((target) => triage.convert(target, 'task', kind))}
                   />
                   <Button
                     label={t('triage.toNote')}
                     disabled={disabled}
-                    onPress={() => void act(triage.convert(record, 'note', kind))}
+                    onPress={() => void act((target) => triage.convert(target, 'note', kind))}
                   />
                 </>
               )}
@@ -192,19 +298,22 @@ function Detail({ record, offline, reload }: { record: RecordDetail; offline: bo
                 <Button
                   label={t('triage.toCapture')}
                   disabled={disabled}
-                  onPress={() => void act(triage.convert(record, 'capture', kind))}
+                  onPress={() => void act((target) => triage.convert(target, 'capture', kind))}
                 />
               )}
               <Button
                 label={t(archived ? 'triage.unarchive' : 'triage.archive')}
                 disabled={disabled}
-                onPress={() => void act(archived ? triage.unarchive(record) : triage.archive(record))}
+                onPress={() => void act(archived ? triage.unarchive : triage.archive)}
               />
-              <Button label={t('triage.trash')} disabled={disabled} onPress={() => void act(triage.trash(record))} />
+              <Button label={t('triage.trash')} disabled={disabled} onPress={() => void act(triage.trash)} />
             </View>
           </>
         )}
       </Panel>
+
+      {!trashed && <TagsPanel id={record.id} tags={record.tags ?? []} disabled={offline} reload={reload} />}
+      <LinksPanel record={record} disabled={offline} reload={reload} />
     </>
   );
 }

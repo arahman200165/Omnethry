@@ -11,6 +11,8 @@ export default function MoreLayout() {
   return (
     <Stack screenOptions={{ ...header, headerRight: () => <HostIndicator /> }}>
       <Stack.Screen name="index" options={{ title: t('nav.more') }} />
+      <Stack.Screen name="tags" options={{ title: t('tags.manage') }} />
+      <Stack.Screen name="lenses" options={{ title: t('lens.settings') }} />
       <Stack.Screen name="connection" options={{ title: t('phone.connection') }} />
       <Stack.Screen name="security" options={{ title: t('phone.security') }} />
       <Stack.Screen name="preferences" options={{ title: t('nav.preferences') }} />

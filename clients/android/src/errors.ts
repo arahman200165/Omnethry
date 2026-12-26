@@ -15,6 +15,11 @@ const messages: Partial<Record<string, MessageKey>> = {
   'device.label_invalid': 'error.deviceName',
   'password.incorrect': 'error.passwordIncorrect',
   camera_denied: 'phone.error.camera',
+  'tag.invalid': 'error.tagInvalid',
+  'tag.too_long': 'error.tagTooLong',
+  'tag.exists': 'error.tagExists',
+  'tag.inside_itself': 'error.tagInside',
+  'relation.self': 'error.linkSelf',
 };
 
 /** What to tell the owner, or nothing when they cancelled and already know. */

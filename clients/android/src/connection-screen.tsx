@@ -4,6 +4,7 @@ import { useDevice } from './device/context';
 import { parseAddress, shortFingerprint } from './device/invitation';
 import { describe } from './errors';
 import { t } from './i18n';
+import { useDrafts } from './notes/drafts-list';
 import { useQueue } from './queue/use-queue';
 import { Body, Button, Code, Field, Panel, Screen, styles } from './ui';
 
@@ -16,6 +17,9 @@ export function ConnectionScreen() {
   // Kept from the attempt to tell the computer, for letting go without it.
   const [keeping, setKeeping] = useState(true);
   const waiting = useQueue().items.length;
+  const notes = useDrafts().length;
+  // Whether the phone holds anything the computer does not.
+  const unsent = waiting + notes;
   if (!link || !pairing) return null;
 
   const add = async () => {
@@ -78,11 +82,12 @@ export function ConnectionScreen() {
           <>
             <Body>{t(leaving === 'asking' ? 'phone.unpair.confirm' : 'phone.unpair.unreachable')}</Body>
             {leaving === 'asking' && waiting > 0 && <Body>{t('phone.unpair.waiting', { count: waiting })}</Body>}
+            {leaving === 'asking' && notes > 0 && <Body>{t('phone.unpair.drafts', { count: notes })}</Body>}
             <View style={styles.actions}>
-              {leaving === 'asking' && waiting === 0 && (
+              {leaving === 'asking' && unsent === 0 && (
                 <Button label={t('phone.unpair')} primary disabled={busy} onPress={() => void unpair(true)} />
               )}
-              {leaving === 'asking' && waiting > 0 && (
+              {leaving === 'asking' && unsent > 0 && (
                 <>
                   <Button label={t('phone.unpair.keep')} primary disabled={busy} onPress={() => void unpair(true)} />
                   <Button label={t('phone.unpair.delete')} disabled={busy} onPress={() => void unpair(false)} />
