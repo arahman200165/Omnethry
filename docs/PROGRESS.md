@@ -6,6 +6,21 @@
 
 Next: M05 Capture and Inbox, which needs the owner's approval of its plan.
 
+## Phase A wrap-up (2026-12-26)
+
+M01 to M04 are done. The .NET SDK pin moved from 10.0.202 to 10.0.400, still `latestPatch`; build, tests, format, lint, typecheck and end-to-end tests passed on it.
+
+Checks carried out of Phase A, with where each is now scheduled:
+
+| Not verified | Milestone |
+|---|---|
+| Physical phone camera, screenshot blocking in a release build, firewall rule from a second device | M18 |
+| Reaching the host by `.local` name | M18 |
+| Firefox and Safari, including the change stream, over a real HTTPS origin | M14 |
+| Change stream through a remote-access relay | M14 |
+| Android tablet layout | M19 |
+| NVDA, Orca and TalkBack | M84 (M18 has an earlier accessibility pass) |
+
 ## M04 delivered
 
 - Home-network listener: HTTPS on a chosen private address with the host's own key, turned on and off from the web app, local-only actions kept local.

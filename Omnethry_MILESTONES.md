@@ -170,6 +170,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 - Public HTTPS with Caddy, TOTP, passkeys, step-up authentication, short sessions, trusted-proxy rules.
 - Connectivity tests and reconnect wizard. No automatic router changes.
 - Optional OpenID Connect sign-in including Google, bound by issuer and subject.
+- From Phase A: check Firefox and Safari, including the change stream, over the real HTTPS origin and through the relay.
 - **Decide:** whether an outbound tunnel adapter is needed now or later.
 - **Done when:** wrong origin, lost factor, revocation and misconfiguration tests pass from outside the LAN.
 
@@ -198,7 +199,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 - Disposable sample profile. PWA shell that caches only public assets.
 - Prominent "alpha, test data only" warning in the app and README.
 - Accessibility pass and first published performance report.
-- From M04: on a physical phone, pair by scanning with its real camera, reach the host through the Windows firewall rule, and check that a release build blocks screenshots.
+- From M04: on a physical phone, pair by scanning with its real camera, reach the host through the Windows firewall rule, and check that a release build blocks screenshots. Also reach the host by its `.local` name.
 - **Done when:** someone following only the docs can install, pair and capture.
 
 ## Phase D — Knowledge and learning
@@ -208,6 +209,7 @@ PRD: Knowledge management, Education, Documents, Universal data ingestion, Unive
 ### M19 — Knowledge workspace
 - Note templates, typed and owner-defined predicates, hierarchical views, collections with validated queries.
 - Second-pane source view, three-pane desktop layout, tablet list and detail.
+- From Phase A: check the existing screens in a tablet layout.
 - Bounded link neighbourhood and virtualized board with saved layout and linear navigation.
 
 ### M20 — Sources and ingestion
