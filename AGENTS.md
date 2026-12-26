@@ -64,7 +64,7 @@ Plan approval does not cover these:
 Stack: .NET 10 and ASP.NET Core, Angular, React Native with Expo and small Kotlin modules, PostgreSQL with EF Core and Npgsql. One modular monolith. The repository layout is in the PRD under "Code ownership and repository layout".
 
 - Only the owning module writes its tables. Other modules use its commands, queries and events.
-- Every mutation goes through the authorized command handlers, with command ID, epoch, expected revision and receipt. The exception is ceremonies that carry secrets (claim, sign-in, unlock, recovery, password and recovery codes) and session activity: see `docs/decisions/0007-command-pipeline.md`.
+- Every mutation goes through the authorized command handlers, with command ID, epoch, expected revision and receipt. The exception is ceremonies that carry secrets (claim, sign-in, unlock, recovery, password and recovery codes, pairing and device tokens) and session activity: see `docs/decisions/0007-command-pipeline.md`.
 - Never call the network or run model inference inside a database write transaction. External effects follow durable commit through the outbox.
 - `Kernel` knows nothing about domains. `Host` holds no domain rules.
 - The host is authoritative. Clients do not own scheduling, authorization or ledger calculations.
@@ -137,9 +137,12 @@ Always name the emulator with `-s` (see `adb devices`). Do not run `gradlew inst
 ```sh
 export OMNETHRY_CXX_DIR=C:/omx                          # Windows only, set before both steps below
 cd clients/android && npx expo prebuild --platform android
-cd clients/android/android && ./gradlew assembleDebug
+cd clients/android/android && ./gradlew assembleDebug :omnethry-native:testDebugUnitTest
 adb -s emulator-5554 install -r clients/android/android/app/build/outputs/apk/debug/app-debug.apk
-adb -s emulator-5554 reverse tcp:5180 tcp:5180          # the host
 adb -s emulator-5554 reverse tcp:8081 tcp:8081          # Metro
 npm start -w @omnethry/android                          # then open the app on the emulator
 ```
+
+The app talks to the host only after pairing, over the home-network listener. Run the host with `Web__RootPath=../../clients/web/dist/web/browser` (after `npm run build`) or use the web dev server, open More, then Devices, turn on the home network, and pair the emulator with the code shown. The emulator reaches the computer's own network address. Without a camera, type the address and code. To test scanning, start the emulator with `-camera-back virtualscene`, load the code with `adb emu virtualscene-image wall <png>` (a new file name each time) and run `adb emu automation play <sdk>/emulator/resources/macros/Walk_to_image_room`.
+
+A release build does not yet work on Windows: its longer native paths exceed the limit even with `OMNETHRY_CXX_DIR`.

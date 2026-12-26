@@ -91,7 +91,7 @@ PRD: Architecture, Information model, API and online continuity, Security and pr
 - Android encrypted local store (SQLCipher, Keystore), app lock and hidden snapshots.
 - From M03: give receipts and events the paired device instead of the single browser device, recheck session and device revocation inside the command transaction, and follow the change stream on Android.
 - **Decide:** how a phone trusts a private server certificate.
-- **Done when:** a real phone pairs, and a revoked phone is refused.
+- **Done when:** a phone, on an emulator, pairs over the home network, and a revoked phone is refused. A physical phone is checked in M18.
 
 ## Phase B — Core loop
 
@@ -103,6 +103,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Android share intent, offline create-only queue, receipt check, retry and rescue, visible save states.
 - Bulk tag, archive or defer up to 100 items with preview and undo.
 - From M03: `GET /records/{id}`, record lists with cursor pagination, and live update of those views.
+- From M04: show each device's pending state on the device list, and keep unsent captures when a pairing ends.
 - **Done when:** airplane-mode captures arrive exactly once after reconnect.
 
 ### M06 — Notes, links, tags and revisions
@@ -197,6 +198,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 - Disposable sample profile. PWA shell that caches only public assets.
 - Prominent "alpha, test data only" warning in the app and README.
 - Accessibility pass and first published performance report.
+- From M04: on a physical phone, pair by scanning with its real camera, reach the host through the Windows firewall rule, and check that a release build blocks screenshots.
 - **Done when:** someone following only the docs can install, pair and capture.
 
 ## Phase D — Knowledge and learning

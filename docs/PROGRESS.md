@@ -2,14 +2,28 @@
 
 ## Current milestone
 
-**M04 Android pairing and device trust:** in progress. Plan approved by the owner on 2026-12-26.
+**M04 Android pairing and device trust:** built and verified locally on 2026-12-26; open until CI passes.
 
-Owner decisions: the app pins the host's key from the pairing QR; pairing is confirmed on the phone; the home-network listener is switched on in the web app and serves the web app too; a phone manages devices and sessions after the password; phones expire after 90 days idle; only recovery and reset always unpair; app lock uses the phone's unlock after 1 minute; saved addresses, editable; the phone edits preferences and keeps its own theme; **Done when** is met on an emulator, and the real-phone check moves to M18.
+Next: M05 Capture and Inbox, which needs the owner's approval of its plan.
 
-- [x] Host: listener, host key, pairing, device tokens, revocation recheck, commands, tests
-- [x] Web: Devices page, password prompt, unpair options
-- [ ] Android: native module, pairing, encrypted store, app lock, screens
-- [ ] Verify on an emulator over the network, decision records, milestone edits, CI
+## M04 delivered
+
+- Home-network listener: HTTPS on a chosen private address with the host's own key, turned on and off from the web app, local-only actions kept local.
+- Pairing by QR or typed code, device keys, rotating refresh tokens, 90-day idle expiry, `GET /capabilities`.
+- Receipts and events carry the paired device; commands recheck their session or device inside the transaction.
+- Web: Devices page, password prompt for sensitive changes, options to also unpair phones.
+- Android: pairing, pinned connection with reconnect and changed-host states, SQLCipher store, app lock, screenshot blocking, change stream, connection, devices and sessions, and preferences screens.
+- New dependencies: `expo-sqlite` (with SQLCipher and OpenSSL), `expo-secure-store`, `expo-local-authentication`, `qrcode-generator`, CameraX, ZXing core, OkHttp (already in React Native), JUnit (tests only). M18's third-party notices must include them.
+- Fixed two faults that predate M04: simultaneous claims could fail with a server error, and database tests could run out of PostgreSQL connections.
+- Decisions 0012 to 0014.
+
+Owner decisions are in decisions 0012 to 0014: pin the key from the QR, confirm on the phone, a web switch with the owner's own firewall rule, the web app served on the network too, phones manage devices behind the password, and **Done when** on an emulator with the physical phone checked in M18.
+
+## Not verified (M04)
+
+- A physical phone and its camera, the firewall rule from a second device, and reaching the host by name (`.local`) rather than address.
+- Screenshot blocking in a release build. It was checked by forcing it on in a debug build.
+- TalkBack, a tablet layout, and Firefox or Safari against the certificate.
 
 ## M03 delivered
 
@@ -56,7 +70,9 @@ Owner decisions are in decisions 0009 to 0011. No record kind exists until M05, 
 ## Open items for later milestones
 
 - M14: check that remote access does not buffer `GET /api/v1/changes`.
-- M04: replace the debug-only host address in `clients/android/src/host-url.ts` with the paired host.
+- M05: show pending state on the device list, and keep unsent captures when a pairing ends.
+- M15 or earlier: configuring Kestrel in code replaces its `Kestrel` settings section (decision 0012).
+- M18: a release APK cannot be built on Windows, where native paths exceed the limit. CI builds on Linux.
 - M12: leave `identity_secrets` data out of backups (decision 0006).
 - M15: container override for the loopback rule and persisted Data Protection keys (decision 0008).
 - M16: run the database tests on Windows too. CI skips them there because Windows runners cannot start Linux containers.

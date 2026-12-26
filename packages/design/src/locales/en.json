@@ -210,7 +210,7 @@
   "phone.trust.confirm": "Trust and pair",
   "phone.connection.host": "Your computer",
   "phone.connection.addresses": "Addresses",
-  "phone.connection.addresses.intro": "Tried until one answers with the right key.",
+  "phone.connection.addresses.intro": "Tried until one answers with the right key. The computer's current addresses are added by themselves.",
   "phone.connection.newAddress": "New address",
   "phone.connection.use": "Use this address",
   "phone.connection.badAddress": "Enter an address such as 192.168.0.10:5443.",

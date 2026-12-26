@@ -83,6 +83,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
         leftAt.current = Date.now();
         setAway(true);
       } else if (next === 'active') {
+        // A screen lock may have been set or removed while away.
+        void hasScreenLock().then(setAvailable);
         const since = leftAt.current;
         leftAt.current = null;
         setAway(false);

@@ -8,4 +8,4 @@
 
 **Windows path limit.** The native build of an app in this monorepo exceeds Windows' 260 characters. A config plugin moves C++ intermediates to `OMNETHRY_CXX_DIR` when it is set. Enabling Windows long paths was not chosen: it needs a system setting change and a newer Ninja than the Android SDK's CMake ships. The margin is small, so a new native library with long file names could need that after all.
 
-**Consequences.** M04 replaces `src/host-url.ts` with the paired host. Buying `omnethry.app` to match the ID is optional and the owner's call.
+**Consequences.** M04 replaced `src/host-url.ts` with the paired host (decision 0014). Buying `omnethry.app` to match the ID is optional and the owner's call.
