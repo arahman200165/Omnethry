@@ -13,8 +13,10 @@ namespace Omnethry.IntegrationTests;
 
 internal sealed class FakeClock : IClock
 {
-    // Starts at the real time, so that cookie expiry dates are still in the future.
-    private Instant now = SystemClock.Instance.GetCurrentInstant();
+    // Starts at the real time, so that cookie expiry dates are still in the future. The odd tick is
+    // finer than PostgreSQL stores, so anything that assumes a stored time is unchanged fails here.
+    private Instant now = Instant.FromUnixTimeTicks(
+        SystemClock.Instance.GetCurrentInstant().ToUnixTimeTicks() / 10 * 10 + 7);
 
     public Instant GetCurrentInstant() => now;
 

@@ -75,13 +75,19 @@ public sealed class CommandDispatcher(
                 Type = handler.Type,
                 Digest = digest,
                 Revision = result.Revision,
-                RecordedAt = clock.GetCurrentInstant(),
+                RecordedAt = ToStoredPrecision(clock.GetCurrentInstant()),
             };
             database.Receipts.Add(receipt);
             await database.SaveChangesAsync(cancel);
             return Reply(receipt);
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// PostgreSQL keeps microseconds. A receipt must read back exactly as it was first returned.
+    /// </summary>
+    private static Instant ToStoredPrecision(Instant instant) =>
+        Instant.FromUnixTimeTicks(instant.ToUnixTimeTicks() / 10 * 10);
 
     // Events arrive with the outbox in M03.
     private static CommandReceipt Reply(StoredReceipt receipt) => new(
