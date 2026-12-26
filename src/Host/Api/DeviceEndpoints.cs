@@ -33,8 +33,9 @@ public sealed record Capabilities(
     Guid InstallationId, Guid Epoch, int ContractVersion, int MinimumContractVersion, long MaximumRequestBytes,
     IReadOnlyList<string> Features, IReadOnlyList<string> Addresses, Guid? DeviceId = null);
 
+/// <param name="Windows">Which kind of firewall command to show the owner.</param>
 public sealed record NetworkReport(
-    LanState State, string HostName, IReadOnlyList<PrivateAddress> Adapters,
+    LanState State, string HostName, bool Windows, IReadOnlyList<PrivateAddress> Adapters,
     string? Address = null, int? Port = null, string? Fingerprint = null, string? Problem = null);
 
 /// <summary>Pairing, device tokens, and what a client needs to know about this host.</summary>
@@ -126,7 +127,8 @@ internal static class DeviceEndpoints
     {
         var status = listener.Status;
         return new NetworkReport(
-            status.State, LanListener.HostName, adapters.PrivateAddresses(), status.Address, status.Port,
+            status.State, LanListener.HostName, OperatingSystem.IsWindows(), adapters.PrivateAddresses(),
+            status.Address, status.Port,
             status.State == LanState.Listening ? certificate.Fingerprint : null, status.Problem);
     }
 

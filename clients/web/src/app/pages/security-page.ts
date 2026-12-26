@@ -51,9 +51,13 @@ type SecurityEvent = components['schemas']['SecurityEventView'];
             </li>
           }
         </ul>
+        <label class="check">
+          <input #unpair type="checkbox" />
+          {{ 'security.unpair' | t }}
+        </label>
         <div class="actions">
           <button type="button" class="button" (click)="session.lock()">{{ 'lock.now' | t }}</button>
-          <button type="button" class="button" [disabled]="actions.busy()" (click)="revokeAll()">
+          <button type="button" class="button" [disabled]="actions.busy()" (click)="revokeAll(unpair.checked)">
             {{ 'security.signOutAll' | t }}
           </button>
         </div>
@@ -66,48 +70,56 @@ type SecurityEvent = components['schemas']['SecurityEventView'];
       }
     </section>
 
-    <section class="panel stack" aria-labelledby="password-title">
-      <h2 id="password-title">{{ 'security.password' | t }}</h2>
-      <form class="form" novalidate (submit)="changePassword($event)">
-        <app-field
-          label="field.currentPassword"
-          name="currentPassword"
-          type="password"
-          autocomplete="current-password"
-          [error]="password.fields()['currentPassword']"
-        />
-        <app-field
-          label="field.newPassword"
-          name="newPassword"
-          type="password"
-          autocomplete="new-password"
-          hint="field.password.hint"
-          [error]="password.fields()['newPassword']"
-        />
-        <app-field
-          label="field.confirmPassword"
-          name="confirm"
-          type="password"
-          autocomplete="new-password"
-          [error]="password.fields()['confirm']"
-        />
-        <app-form-message [message]="password.message()" />
-        <button type="submit" class="button primary" [disabled]="password.busy()">
-          {{ 'security.password' | t }}
-        </button>
-        <p role="status">
-          @if (passwordChanged()) {
-            {{ 'security.password.done' | t }}
-          }
-        </p>
-      </form>
-    </section>
+    @if (!local()) {
+      <p class="panel">{{ 'security.hostOnly' | t }}</p>
+    } @else {
+      <section class="panel stack" aria-labelledby="password-title">
+        <h2 id="password-title">{{ 'security.password' | t }}</h2>
+        <form class="form" novalidate (submit)="changePassword($event)">
+          <app-field
+            label="field.currentPassword"
+            name="currentPassword"
+            type="password"
+            autocomplete="current-password"
+            [error]="password.fields()['currentPassword']"
+          />
+          <app-field
+            label="field.newPassword"
+            name="newPassword"
+            type="password"
+            autocomplete="new-password"
+            hint="field.password.hint"
+            [error]="password.fields()['newPassword']"
+          />
+          <app-field
+            label="field.confirmPassword"
+            name="confirm"
+            type="password"
+            autocomplete="new-password"
+            [error]="password.fields()['confirm']"
+          />
+          <label class="check">
+            <input type="checkbox" name="unpairDevices" />
+            {{ 'security.unpair' | t }}
+          </label>
+          <app-form-message [message]="password.message()" />
+          <button type="submit" class="button primary" [disabled]="password.busy()">
+            {{ 'security.password' | t }}
+          </button>
+          <p role="status">
+            @if (passwordChanged()) {
+              {{ 'security.password.done' | t }}
+            }
+          </p>
+        </form>
+      </section>
 
-    <section class="panel stack" aria-labelledby="codes-title">
-      <h2 id="codes-title">{{ 'security.codes' | t }}</h2>
-      <p>{{ 'security.codes.remaining' | t: { count: remaining() } }}</p>
-      <app-recovery-codes [askPassword]="true" (generated)="codesGenerated()" />
-    </section>
+      <section class="panel stack" aria-labelledby="codes-title">
+        <h2 id="codes-title">{{ 'security.codes' | t }}</h2>
+        <p>{{ 'security.codes.remaining' | t: { count: remaining() } }}</p>
+        <app-recovery-codes [askPassword]="true" (generated)="codesGenerated()" />
+      </section>
+    }
 
     <section class="panel stack" aria-labelledby="activity-title">
       <h2 id="activity-title">{{ 'security.activity' | t }}</h2>
@@ -146,6 +158,7 @@ export class SecurityPage {
   protected readonly events = signal<SecurityEvent[] | undefined>(undefined);
   protected readonly failure = signal<Message | null>(null);
   protected readonly passwordChanged = signal(false);
+  protected readonly local = computed(() => this.session.report()?.local !== false);
   protected readonly remaining = computed(() => this.session.report()?.recoveryCodesRemaining ?? 0);
 
   constructor() {
@@ -192,8 +205,8 @@ export class SecurityPage {
     });
   }
 
-  protected async revokeAll(): Promise<void> {
-    await this.actions.run(() => this.session.signOutEverywhere());
+  protected async revokeAll(unpairDevices: boolean): Promise<void> {
+    await this.actions.run(() => this.session.signOutEverywhere(unpairDevices));
   }
 
   protected async changePassword(event: Event): Promise<void> {
@@ -204,6 +217,7 @@ export class SecurityPage {
         this.session.changePassword({
           currentPassword: value('currentPassword'),
           newPassword: value('newPassword'),
+          unpairDevices: value('unpairDevices') === 'on',
         }),
       checkFields(value, ['currentPassword', 'newPassword', 'confirm'], { field: 'confirm', of: 'newPassword' }),
     );

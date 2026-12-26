@@ -7,7 +7,7 @@
 Owner decisions: the app pins the host's key from the pairing QR; pairing is confirmed on the phone; the home-network listener is switched on in the web app and serves the web app too; a phone manages devices and sessions after the password; phones expire after 90 days idle; only recovery and reset always unpair; app lock uses the phone's unlock after 1 minute; saved addresses, editable; the phone edits preferences and keeps its own theme; **Done when** is met on an emulator, and the real-phone check moves to M18.
 
 - [x] Host: listener, host key, pairing, device tokens, revocation recheck, commands, tests
-- [ ] Web: Devices page, password prompt, unpair options
+- [x] Web: Devices page, password prompt, unpair options
 - [ ] Android: native module, pairing, encrypted store, app lock, screens
 - [ ] Verify on an emulator over the network, decision records, milestone edits, CI
 

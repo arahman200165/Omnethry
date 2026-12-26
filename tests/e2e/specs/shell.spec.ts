@@ -8,6 +8,7 @@ const views = [
   '/more',
   '/more/preferences',
   '/more/security',
+  '/more/devices',
   '/more/review',
   '/more/system',
 ];

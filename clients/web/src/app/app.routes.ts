@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { DevicesPage } from './pages/devices-page';
 import { MorePage } from './pages/more-page';
 import { PlaceholderPage } from './pages/placeholder-page';
 import { PreferencesPage } from './pages/preferences-page';
@@ -15,6 +16,7 @@ export const routes: Routes = [
   { path: 'more', component: MorePage, data: { titleKey: 'nav.more' } satisfies PageData },
   { path: 'more/preferences', component: PreferencesPage, data: { titleKey: 'nav.preferences' } satisfies PageData },
   { path: 'more/security', component: SecurityPage, data: { titleKey: 'nav.security' } satisfies PageData },
+  { path: 'more/devices', component: DevicesPage, data: { titleKey: 'nav.devices' } satisfies PageData },
   page('more/review', { titleKey: 'nav.review', messageKey: 'review.empty' }),
   page('more/system', { titleKey: 'nav.system', messageKey: 'system.empty' }),
   page('**', { titleKey: 'notFound.title', messageKey: 'notFound.body' }),

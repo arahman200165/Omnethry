@@ -17,6 +17,9 @@ import { DeviceTheme, deviceThemes, Theme } from '../core/theme';
         <a routerLink="security" queryParamsHandling="preserve">{{ 'nav.security' | t }}</a>
       </li>
       <li>
+        <a routerLink="devices" queryParamsHandling="preserve">{{ 'nav.devices' | t }}</a>
+      </li>
+      <li>
         <a routerLink="review" queryParamsHandling="preserve">{{ 'nav.review' | t }}</a>
       </li>
       <li>

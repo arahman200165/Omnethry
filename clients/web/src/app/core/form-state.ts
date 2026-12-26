@@ -1,6 +1,6 @@
 import { ElementRef, inject, signal } from '@angular/core';
 import { MessageKey } from '@omnethry/design';
-import { describe, describeFields, Message } from './api';
+import { ApiError, describe, describeFields, Message } from './api';
 
 /** Submission state shared by every form. Create it in a component's field initialiser. */
 export class FormState {
@@ -25,6 +25,8 @@ export class FormState {
       await action();
       return true;
     } catch (error) {
+      // The owner closed the password prompt, and knows that nothing happened.
+      if (error instanceof ApiError && error.code === 'auth.cancelled') return false;
       this.fields.set(describeFields(error));
       this.showProblem(describe(error));
       return false;

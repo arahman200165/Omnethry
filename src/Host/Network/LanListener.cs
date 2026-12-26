@@ -79,7 +79,12 @@ internal sealed partial class LanListener(
         {
             try
             {
+                var before = Status;
                 await ApplyAsync(stoppingToken);
+                if (Status != before)
+                {
+                    await AnnounceAsync(stoppingToken);
+                }
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
@@ -147,7 +152,6 @@ internal sealed partial class LanListener(
         Status = await AcceptsAsync(endpoint, cancellationToken)
             ? new LanStatus(LanState.Listening, wanted.Address, wanted.Port)
             : new LanStatus(LanState.Failed, wanted.Address, wanted.Port, "network.listen_failed");
-        await AnnounceAsync(cancellationToken);
     }
 
     private void Close(LanStatus next)

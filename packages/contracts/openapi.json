@@ -1008,6 +1008,7 @@
         "required": [
           "state",
           "hostName",
+          "windows",
           "adapters"
         ],
         "type": "object",
@@ -1017,6 +1018,9 @@
           },
           "hostName": {
             "type": "string"
+          },
+          "windows": {
+            "type": "boolean"
           },
           "adapters": {
             "type": "array",

@@ -16,6 +16,7 @@ let sequence = 0;
         [id]="id"
         [name]="name()"
         [type]="shown() ? 'text' : type()"
+        [value]="value()"
         [attr.autocomplete]="autocomplete()"
         [attr.aria-invalid]="error() ? true : null"
         [attr.aria-describedby]="error() ? id + '-error' : hint() ? id + '-hint' : null"
@@ -41,6 +42,8 @@ export class Field {
   readonly label = input.required<MessageKey>();
   readonly name = input.required<string>();
   readonly type = input<'text' | 'password'>('text');
+  /** What the field holds to begin with. */
+  readonly value = input('');
   readonly autocomplete = input('off');
   readonly hint = input<MessageKey>();
   readonly error = input<MessageKey>();

@@ -57,7 +57,9 @@ import { FormMessage } from '../shared/form-message';
           <app-form-message [message]="state.message()" />
           <button type="submit" class="button primary" [disabled]="state.busy()">{{ 'signIn.submit' | t }}</button>
         </form>
-        <button type="button" class="button" (click)="show(true)">{{ 'signIn.forgot' | t }}</button>
+        @if (local()) {
+          <button type="button" class="button" (click)="show(true)">{{ 'signIn.forgot' | t }}</button>
+        }
       }
     </main>
   `,
@@ -67,6 +69,8 @@ export class SignInPage {
   private readonly chosen = signal(false);
 
   protected readonly state = new FormState();
+  /** A forgotten password is reset at the host computer. */
+  protected readonly local = computed(() => this.session.report()?.local !== false);
   protected readonly restored = computed(() => this.session.report()?.passwordResetRequired === true);
   protected readonly recovering = computed(() => this.restored() || this.chosen());
 

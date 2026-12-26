@@ -6,11 +6,13 @@ import { SignInPage } from './auth/sign-in-page';
 import { Changes } from './core/changes';
 import { TranslatePipe } from './core/i18n';
 import { IdleLock } from './core/idle-lock';
+import { PasswordPrompt } from './core/password-prompt';
 import { PageTitle } from './core/page-title';
 import { Preferences } from './core/preferences';
 import { Session, View } from './core/session';
 import { Theme } from './core/theme';
 import { SetupPage } from './setup/setup-page';
+import { PasswordDialog } from './shared/password-dialog';
 import { Shell } from './shell/shell';
 
 const gateTitles: Partial<Record<View, MessageKey>> = {
@@ -25,12 +27,15 @@ const gateTitles: Partial<Record<View, MessageKey>> = {
  */
 @Component({
   selector: 'app-root',
-  imports: [LockPage, SetupPage, Shell, SignInPage, TranslatePipe],
+  imports: [LockPage, PasswordDialog, SetupPage, Shell, SignInPage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (session.view()) {
       @case ('shell') {
         <app-shell />
+        @if (prompt.asking()) {
+          <app-password-dialog />
+        }
       }
       @case ('setup') {
         <app-setup-page />
@@ -58,6 +63,7 @@ const gateTitles: Partial<Record<View, MessageKey>> = {
 })
 export class App {
   protected readonly session = inject(Session);
+  protected readonly prompt = inject(PasswordPrompt);
 
   constructor() {
     // Applies the stored theme before the first view renders.
@@ -77,6 +83,8 @@ export class App {
 
     effect(() => {
       const view = this.session.view();
+      // A prompt left behind a lock screen must not act later.
+      if (view !== 'shell') untracked(() => this.prompt.answer(false));
       title.gate(gateTitles[view] ?? null);
       // Brings the owner's theme and formats to this browser.
       if (view === 'shell') untracked(load);

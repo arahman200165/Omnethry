@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { components } from '@omnethry/contracts';
 import { API_CLIENT } from './api-client';
 import { ApiError, call } from './api';
+import { PasswordPrompt } from './password-prompt';
 
 export type SessionReport = components['schemas']['SessionReport'];
 export type View = 'loading' | 'unreachable' | 'setup' | 'signIn' | 'locked' | 'shell';
@@ -16,6 +17,7 @@ const pollMs = 30_000;
 @Injectable({ providedIn: 'root' })
 export class Session {
   private readonly client = inject(API_CLIENT);
+  private readonly prompt = inject(PasswordPrompt);
   private readonly current = signal<SessionReport | undefined>(undefined);
   private readonly failed = signal(false);
   private readonly concealed = signal(readFlag());
@@ -147,9 +149,17 @@ export class Session {
     await this.refresh();
   }
 
-  async signOutEverywhere(): Promise<void> {
-    await this.command('session.revoke_all', {});
+  async signOutEverywhere(unpairDevices = false): Promise<void> {
+    await this.command('session.revoke_all', { unpairDevices });
     await this.refresh();
+  }
+
+  async createPairing(): Promise<components['schemas']['PairingReply']> {
+    return this.stepUp(() => call(this.client.POST('/api/v1/pairings', { headers: this.epochHeader() })));
+  }
+
+  async confirmPassword(password: string): Promise<void> {
+    await call(this.client.POST('/api/v1/auth/confirm', { body: { password }, headers: this.epochHeader() }));
   }
 
   /**
@@ -161,20 +171,32 @@ export class Session {
     payload: object,
     options: { subjectId?: string | null; expectedRevision?: number; commandId?: string; occurredAt?: string } = {},
   ): Promise<void> {
-    await call(
-      this.client.POST('/api/v1/commands', {
-        body: {
-          type,
-          version: 1,
-          commandId: options.commandId ?? crypto.randomUUID(),
-          epoch: this.current()?.epoch,
-          subjectId: options.subjectId,
-          expectedRevision: options.expectedRevision,
-          occurredAt: options.occurredAt ?? new Date().toISOString(),
-          payload,
-        },
-      }),
-    );
+    const body = {
+      type,
+      version: 1,
+      commandId: options.commandId ?? crypto.randomUUID(),
+      epoch: this.current()?.epoch,
+      subjectId: options.subjectId,
+      expectedRevision: options.expectedRevision,
+      occurredAt: options.occurredAt ?? new Date().toISOString(),
+      payload,
+    };
+    await this.stepUp(() => call(this.client.POST('/api/v1/commands', { body })));
+  }
+
+  /** Where the host wants the password again, asks for it and sends the same request once more. */
+  private async stepUp<T>(action: () => Promise<T>): Promise<T> {
+    // Read before the first wait, while the control that was used still has focus.
+    const opener = document.activeElement as HTMLElement | null;
+    try {
+      return await action();
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'auth.password_required') throw error;
+      const confirmed = await this.prompt.ask();
+      setTimeout(() => opener?.focus());
+      if (!confirmed) throw new ApiError(403, 'auth.cancelled');
+      return action();
+    }
   }
 
   private async sendLock(): Promise<void> {

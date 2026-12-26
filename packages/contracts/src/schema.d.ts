@@ -541,6 +541,7 @@ export interface components {
         NetworkReport: {
             state: components["schemas"]["LanState"];
             hostName: string;
+            windows: boolean;
             adapters: components["schemas"]["PrivateAddress"][];
             address?: null | string;
             /** Format: int32 */

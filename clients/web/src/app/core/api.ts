@@ -59,6 +59,8 @@ const messages: Partial<Record<string, MessageKey>> = {
   'recovery.code_invalid': 'error.recoveryCode',
   epoch_mismatch: 'error.hostChanged',
   'command.expired': 'error.commandExpired',
+  'host.local_only': 'devices.hostOnly',
+  'network.off': 'pair.needsNetwork',
 };
 
 export function describe(error: unknown): Message {
@@ -74,6 +76,9 @@ const fieldMessages: Partial<Record<string, MessageKey>> = {
   'password.incorrect': 'error.passwordIncorrect',
   'user_name.invalid': 'error.userName',
   'preference.unsupported': 'error.unsupported',
+  'device.label_invalid': 'error.deviceName',
+  'network.address_unavailable': 'network.problem.address',
+  'network.port_invalid': 'error.port',
 };
 
 export function describeFields(error: unknown): Record<string, MessageKey> {

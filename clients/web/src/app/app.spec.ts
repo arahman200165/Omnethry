@@ -20,6 +20,7 @@ const json =
 const signedIn = {
   status: 'active',
   passwordResetRequired: false,
+  local: true,
   setupStep: 'complete',
   userName: 'synthetic-owner',
   sessionId: '0192f000-0000-7000-8000-000000000001',
@@ -167,5 +168,69 @@ describe('App', () => {
     const { text, settled } = await start({}, '/nowhere');
 
     await settled(() => expect(text('h1')).toEqual(['Page not found']));
+  });
+
+  const off = {
+    state: 'off',
+    hostName: 'synthetic-pc',
+    windows: true,
+    adapters: [{ address: '192.168.0.10', adapter: 'Ethernet' }],
+  };
+
+  it('asks for the password when the host wants it, then sends the same change again', async () => {
+    const commands: { commandId: string; type: string }[] = [];
+    let confirmed = false;
+    const { element, sent, settled } = await start(
+      {
+        '/api/v1/network': json(200, off),
+        '/api/v1/devices': json(200, []),
+        '/api/v1/auth/confirm': (request) => {
+          confirmed = true;
+          return json(204)(request);
+        },
+        '/api/v1/commands': async (request) => {
+          commands.push((await request.clone().json()) as { commandId: string; type: string });
+          return confirmed ? json(200, {})(request) : json(403, { code: 'auth.password_required' })(request);
+        },
+      },
+      '/more/devices',
+    );
+    await settled(() => expect(element.querySelector('#network-address')).not.toBeNull());
+
+    element.querySelector('#network-address')!.closest('form')!.requestSubmit();
+    await settled(() => expect(element.querySelector('dialog')).not.toBeNull());
+    const dialog = element.querySelector('dialog')!;
+    dialog.querySelector('input')!.value = 'synthetic passphrase 1';
+    dialog.querySelector('form')!.requestSubmit();
+
+    await settled(() => expect(commands).toHaveLength(2));
+    expect(commands[0].type).toBe('network.lan.enable');
+    expect(commands[1]).toEqual(commands[0]);
+    expect(sent).toContain('POST /api/v1/auth/confirm');
+    await settled(() => expect(element.querySelector('dialog')).toBeNull());
+  });
+
+  it('keeps the network and pairing controls on the host computer', async () => {
+    const { element, settled } = await start(
+      {
+        '/api/v1/auth/session': json(200, { ...signedIn, local: false }),
+        '/api/v1/network': json(200, off),
+        '/api/v1/devices': json(200, [
+          {
+            id: '0192f000-0000-7000-8000-000000000002',
+            label: 'Synthetic phone',
+            pairedAt: '2026-01-01T10:00:00Z',
+            lastContactAt: '2026-01-02T10:00:00Z',
+            current: false,
+          },
+        ]),
+      },
+      '/more/devices',
+    );
+
+    await settled(() => expect(element.textContent).toContain('Synthetic phone'));
+    expect(element.textContent).toContain('Change this in Omnethry on the host computer.');
+    expect(element.querySelector('#network-address')).toBeNull();
+    expect(element.querySelector('[aria-label="Unpair Synthetic phone"]')).not.toBeNull();
   });
 });
