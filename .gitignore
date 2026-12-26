@@ -1,0 +1,40 @@
+# .NET
+bin/
+obj/
+artifacts/
+TestResults/
+
+# Node, Angular, Expo
+node_modules/
+dist/
+.angular/
+.expo/
+coverage/
+playwright-report/
+test-results/
+clients/android/android/
+clients/android/ios/
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+*.keystore
+*.jks
+
+# Data
+*.dump
+*.backup
+ops/data/
+
+# Editors and OS
+.vs/
+.idea/
+*.user
+.DS_Store
+Thumbs.db
