@@ -38,5 +38,15 @@
     "test": "jest"
   },
   "private": true,
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "react-native-drawer-layout",
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-worklets"
+      ]
+    }
+  }
 }

@@ -121,9 +121,14 @@ Add `?dir=rtl` to a web address to check the right-to-left layout.
 
 ### Android
 
+Windows limits paths to about 260 characters and the native build exceeds it, so `OMNETHRY_CXX_DIR` moves the C++ intermediates to a very short folder. Delete that folder at any time.
+
+Gradle downloads missing SDK components. To stop that, pass `-Pandroid.builder.sdkDownload=false`; a PC with build-tools 36 and not 37 also needs `-Pandroid.buildToolsVersion=36.0.0`.
+
 Always name the emulator with `-s` (see `adb devices`). Do not run `gradlew installDebug` or `expo run:android`: they can install onto any connected phone.
 
 ```sh
+export OMNETHRY_CXX_DIR=C:/omx                          # Windows only, set before both steps below
 cd clients/android && npx expo prebuild --platform android
 cd clients/android/android && ./gradlew assembleDebug
 adb -s emulator-5554 install -r clients/android/android/app/build/outputs/apk/debug/app-debug.apk

@@ -1,5 +1,7 @@
-import { fontSize, type IconName, type MessageKey } from '@omnethry/design';
+import { fontSize, spacing, touchTarget, type IconName, type MessageKey } from '@omnethry/design';
 import { Tabs } from 'expo-router/js-tabs';
+import { useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HostIndicator } from '../../host-status';
 import { t } from '../../i18n';
 import { Icon } from '../../icon';
@@ -16,13 +18,17 @@ const tabs: { name: string; icon: IconName; label: MessageKey }[] = [
 export default function TabsLayout() {
   const { colors } = useTheme();
   const header = useHeader();
+  const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  // Room for the icon and a label that grows with the system text size.
+  const tabBarHeight = touchTarget + spacing.xs + fontSize.small * fontScale + insets.bottom;
 
   return (
     <Tabs
       screenOptions={{
         ...header,
         headerRight: () => <HostIndicator />,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: tabBarHeight },
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarActiveBackgroundColor: colors.surfaceRaised,
