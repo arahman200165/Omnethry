@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M04 Android pairing and device trust:** built and verified locally on 2026-12-26; open until CI passes.
+**M04 Android pairing and device trust:** done on 2026-12-26. CI passes.
 
 Next: M05 Capture and Inbox, which needs the owner's approval of its plan.
 
