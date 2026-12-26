@@ -10,6 +10,8 @@ Next: M05 Capture and Inbox, which needs the owner's approval of its plan.
 
 M01 to M04 are done. The .NET SDK pin moved from 10.0.202 to 10.0.400, still `latestPatch`; build, tests, format, lint, typecheck and end-to-end tests passed on it.
 
+The owner then claimed the development host, saved recovery codes, paired an emulator, unpaired it and turned the home network off. The host's security log records each step.
+
 Checks carried out of Phase A, with where each is now scheduled:
 
 | Not verified | Milestone |
