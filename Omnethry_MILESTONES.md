@@ -101,15 +101,16 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Line, multiline, URL and shared-text capture with source preserved.
 - Inbox entry separate from record type: file, convert to task or note stub, defer, archive, trash.
 - Android share intent, offline create-only queue, receipt check, retry and rescue, visible save states.
-- Bulk tag, archive or defer up to 100 items with preview and undo.
+- Bulk archive or defer up to 100 items with preview and undo. Bulk tag is in M06, with tags (moved 2026-12-26).
 - From M03: `GET /records/{id}`, record lists with cursor pagination, and live update of those views.
-- From M04: show each device's pending state on the device list, and keep unsent captures when a pairing ends.
+- From M04: show each device's pending state on the device list, and keep unsent captures when a pairing ends. Unpairing a phone from elsewhere deletes them (changed 2026-12-26, decision 0016).
 - **Done when:** airplane-mode captures arrive exactly once after reconnect.
 
 ### M06 — Notes, links, tags and revisions
 - Markdown editor with safe preview, draft recovery, revision comparison and restore-forward.
 - Links by ID, backlinks, typed relations, placeholders for deleted targets.
 - Tags, and Work and Personal lenses with a visible scope indicator.
+- From M05: add tag and untag to the bulk action, with its preview and undo.
 - Collision view showing saved revision and pending edit side by side.
 - **Done when:** renaming keeps links working and two-tab edits lose nothing.
 
