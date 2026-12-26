@@ -3,9 +3,14 @@ using Omnethry.Kernel;
 
 namespace Omnethry.Modules.Operations;
 
+public sealed record InstallationIdentity(Guid InstallationId, Guid Epoch);
+
 /// <summary>Every authenticated mutation states the epoch it was prepared against.</summary>
 public sealed class HostEpoch(OperationsDbContext database)
 {
+    public Task<InstallationIdentity> InstallationAsync(CancellationToken cancellationToken) =>
+        database.Installations.Select(i => new InstallationIdentity(i.Id, i.Epoch)).SingleAsync(cancellationToken);
+
     public Task<Guid> CurrentAsync(CancellationToken cancellationToken) =>
         database.Installations.Select(i => i.Epoch).SingleAsync(cancellationToken);
 

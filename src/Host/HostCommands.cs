@@ -35,7 +35,7 @@ internal static class HostCommands
                 var issued = await owner.IssueResetCodeAsync(CancellationToken.None);
                 Console.WriteLine($"Reset code: {issued.Code}");
                 Console.WriteLine($"Username: {issued.UserName}");
-                Console.WriteLine("Every session has been signed out. The code works once and expires in 15 minutes.");
+                Console.WriteLine("Every session has been signed out and every phone unpaired. The code works once and expires in 15 minutes.");
                 Console.WriteLine("Choose \"Forgot password\" on the sign-in page and enter it there.");
             }
 

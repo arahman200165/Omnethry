@@ -7,8 +7,10 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using NodaTime;
 using Omnethry.Host;
 using Omnethry.Host.Api;
+using Omnethry.Host.Network;
 using Omnethry.Host.Security;
 using Omnethry.Infrastructure.Database;
+using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
 using Omnethry.Modules.Records;
@@ -19,11 +21,21 @@ var configuration = builder.Configuration;
 // The build runs this program only to read the API description; there is no database then.
 var describingApi = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 
+// The home-network endpoint comes and goes at runtime; the configured addresses stay as they are.
+var listeners = new ListenerConfiguration();
+builder.Services.AddSingleton(listeners);
+builder.Services.AddSingleton<HostCertificate>();
+builder.Services.AddSingleton<INetworkAdapters, NetworkAdapters>();
+builder.Services.AddSingleton<LanListener>();
+
 // No endpoint takes a large body yet. Uploads will raise this for themselves.
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
-    kestrel.Limits.MaxRequestBodySize = 64 * 1024;
+    kestrel.Limits.MaxRequestBodySize = DeviceEndpoints.MaximumRequestBytes;
     kestrel.AddServerHeader = false;
+    kestrel.ConfigureHttpsDefaults(https => https.ServerCertificateSelector =
+        (_, _) => kestrel.ApplicationServices.GetRequiredService<HostCertificate>().Current);
+    kestrel.Configure(listeners.Root.GetSection("Kestrel"), reloadOnChange: true);
 });
 
 builder.Services.AddSingleton(new DatabaseOptions(
@@ -43,6 +55,7 @@ builder.Services.AddDataProtection().SetApplicationName("Omnethry");
 if (!describingApi)
 {
     builder.Services.AddHostedService<RetentionService>();
+    builder.Services.AddHostedService(services => services.GetRequiredService<LanListener>());
     if (configuration.GetValue("Jobs:Enabled", true))
     {
         builder.Services.AddHostedService<JobWorker>();
@@ -89,18 +102,22 @@ if (args is [HostCommands.SetupCode or HostCommands.ResetCode])
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
-    // Network access needs TLS and pairing, which arrive later. Until then, refuse to be reachable.
+    // The configured addresses serve plain HTTP, so they stay on this computer. The network is
+    // reached only through the listener the owner turns on, which has TLS.
     var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses;
     if (addresses is not null && !addresses.All(WebSecurity.IsLoopbackAddress))
     {
         StartupLog.NotLoopback(app.Logger);
         Environment.ExitCode = 1;
         app.Lifetime.StopApplication();
+        return;
     }
+
+    app.Services.GetRequiredService<LanListener>().Allow();
 });
 
 app.UseSecurityHeaders();
-app.UseLoopbackOnly();
+app.UseReach();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseWebClient(configuration["Web:RootPath"]);
@@ -113,6 +130,7 @@ app.MapHealth();
 var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapOwner();
+api.MapDevices();
 api.MapChanges();
 app.MapWebClientFallback();
 

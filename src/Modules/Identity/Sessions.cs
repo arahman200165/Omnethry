@@ -21,13 +21,22 @@ public sealed class Sessions
     public static readonly Duration SlidingExpiry = Duration.FromDays(30);
     public static readonly Duration AbsoluteExpiry = Duration.FromDays(90);
 
+    /// <summary>How long entering the password counts for a change that asks for it.</summary>
+    public static readonly Duration RecentPassword = Duration.FromMinutes(15);
+
     private readonly IdentityStoreContext database;
     private readonly IClock clock;
     private readonly IChangeNotices notices;
+    private readonly CredentialGate gate;
+    private readonly IUnitOfWork unitOfWork;
 
-    public Sessions(IdentityStoreContext database, IChangeNotices notices, IClock clock)
+    internal Sessions(
+        IdentityStoreContext database, CredentialGate gate, IChangeNotices notices, IUnitOfWork unitOfWork,
+        IClock clock)
     {
         this.database = database;
+        this.gate = gate;
+        this.unitOfWork = unitOfWork;
         this.notices = notices;
         this.clock = clock;
     }
@@ -44,6 +53,23 @@ public sealed class Sessions
 
         return new SessionState(
             session.Id, session.OwnerId, IsLocked(session, clock.GetCurrentInstant()), session.AuthenticatedAt);
+    }
+
+    internal async Task<CredentialState?> StateAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetCurrentInstant();
+        var session = await database.Sessions.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
+        return session is null || IsExpired(session, now)
+            ? null
+            : new CredentialState(IsLocked(session, now), now - session.AuthenticatedAt <= RecentPassword);
+    }
+
+    internal Task ConfirmPasswordAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetCurrentInstant();
+        return database.Sessions.Where(s => s.Id == sessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.AuthenticatedAt, now), cancellationToken);
     }
 
     /// <summary>The owner used this session. A locked session cannot be kept alive this way.</summary>
@@ -117,23 +143,27 @@ public sealed class Sessions
         await AnnounceAsync(cancellationToken);
     }
 
-    internal async Task<bool> RevokeAsync(Guid sessionId, CancellationToken cancellationToken)
-    {
-        var revoked = await database.Sessions.Where(s => s.Id == sessionId)
-            .ExecuteDeleteAsync(cancellationToken) > 0;
-        if (revoked)
+    internal Task<bool> RevokeAsync(Guid sessionId, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteAsync(async cancel =>
         {
-            await AnnounceAsync(cancellationToken);
-        }
+            await gate.ExclusiveAsync(cancel);
+            var revoked = await database.Sessions.Where(s => s.Id == sessionId).ExecuteDeleteAsync(cancel) > 0;
+            if (revoked)
+            {
+                await AnnounceAsync(cancel);
+            }
 
-        return revoked;
-    }
+            return revoked;
+        }, cancellationToken);
 
-    internal async Task RevokeAllAsync(Guid? except, CancellationToken cancellationToken)
-    {
-        await database.Sessions.Where(s => s.Id != except).ExecuteDeleteAsync(cancellationToken);
-        await AnnounceAsync(cancellationToken);
-    }
+    internal Task RevokeAllAsync(Guid? except, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteAsync(async cancel =>
+        {
+            await gate.ExclusiveAsync(cancel);
+            await database.Sessions.Where(s => s.Id != except).ExecuteDeleteAsync(cancel);
+            await AnnounceAsync(cancel);
+            return true;
+        }, cancellationToken);
 
     private Task AnnounceAsync(CancellationToken cancellationToken) =>
         notices.AnnounceAsync(new ChangeNotice(ChangeTopics.Session), cancellationToken);

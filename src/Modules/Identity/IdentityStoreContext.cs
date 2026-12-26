@@ -24,6 +24,8 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
 
     internal DbSet<HostCode> HostCodes => Set<HostCode>();
 
+    internal DbSet<Device> Devices => Set<Device>();
+
     internal DbSet<AttemptThrottle> Throttles => Set<AttemptThrottle>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -70,6 +72,14 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
             entity.Property(s => s.Id).ValueGeneratedNever();
             entity.HasIndex(s => s.TokenHash).IsUnique();
             entity.HasOne<Owner>().WithMany().HasForeignKey(s => s.OwnerId);
+        });
+        modelBuilder.Entity<Device>(entity =>
+        {
+            entity.ToTable("device", SecretsSchema);
+            entity.Property(d => d.Id).ValueGeneratedNever();
+            entity.Property(d => d.Label).HasMaxLength(DeviceRegistry.LongestLabel);
+            entity.HasIndex(d => d.AccessTokenHash).IsUnique();
+            entity.HasOne<Owner>().WithMany().HasForeignKey(d => d.OwnerId);
         });
         modelBuilder.Entity<HostCode>(entity =>
         {

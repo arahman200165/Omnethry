@@ -177,6 +177,29 @@
         }
       }
     },
+    "/api/v1/auth/confirm": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "confirmPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/auth/password": {
       "post": {
         "tags": [
@@ -391,6 +414,149 @@
         }
       }
     },
+    "/api/v1/pairings": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "createPairing",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pairings/redeem": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "redeemPairing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedeemReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/token": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "renewDeviceToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceTokenReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "getDevices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "getCapabilities",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/network": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "getNetwork",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/changes": {
       "get": {
         "tags": [
@@ -465,6 +631,59 @@
           }
         }
       },
+      "Capabilities": {
+        "required": [
+          "installationId",
+          "epoch",
+          "contractVersion",
+          "minimumContractVersion",
+          "maximumRequestBytes",
+          "features",
+          "addresses"
+        ],
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "epoch": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minimumContractVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maximumRequestBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "ChangeNotice": {
         "required": [
           "topic"
@@ -502,6 +721,10 @@
           },
           "newPassword": {
             "type": "string"
+          },
+          "unpairDevices": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -618,6 +841,87 @@
           }
         }
       },
+      "ConfirmPasswordRequest": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "DeviceSummary": {
+        "required": [
+          "id",
+          "label",
+          "pairedAt",
+          "lastContactAt",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "pairedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastContactAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeviceTokenReply": {
+        "required": [
+          "refreshToken",
+          "accessToken",
+          "accessExpiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "accessExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DeviceTokenRequest": {
+        "required": [
+          "deviceId",
+          "refreshToken",
+          "signature"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          }
+        }
+      },
       "HealthReport": {
         "required": [
           "status"
@@ -690,6 +994,88 @@
           },
           "correlationId": {
             "type": "string"
+          }
+        }
+      },
+      "LanState": {
+        "enum": [
+          "off",
+          "listening",
+          "failed"
+        ]
+      },
+      "NetworkReport": {
+        "required": [
+          "state",
+          "hostName",
+          "adapters"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/LanState"
+          },
+          "hostName": {
+            "type": "string"
+          },
+          "adapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivateAddress"
+            }
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "port": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "fingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PairingReply": {
+        "required": [
+          "payload",
+          "address",
+          "code",
+          "fingerprint",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -768,6 +1154,21 @@
           }
         }
       },
+      "PrivateAddress": {
+        "required": [
+          "address",
+          "adapter"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "adapter": {
+            "type": "string"
+          }
+        }
+      },
       "RecoverRequest": {
         "required": [
           "code",
@@ -808,6 +1209,64 @@
           }
         }
       },
+      "RedeemReply": {
+        "required": [
+          "deviceId",
+          "refreshToken",
+          "accessToken",
+          "accessExpiresAt",
+          "installationId",
+          "epoch"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "accessExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "epoch": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RedeemRequest": {
+        "required": [
+          "code",
+          "publicKey",
+          "signature",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "SecurityEventView": {
         "required": [
           "id",
@@ -843,7 +1302,8 @@
       "SessionReport": {
         "required": [
           "status",
-          "passwordResetRequired"
+          "passwordResetRequired",
+          "local"
         ],
         "type": "object",
         "properties": {
@@ -851,6 +1311,9 @@
             "$ref": "#/components/schemas/SessionStatus"
           },
           "passwordResetRequired": {
+            "type": "boolean"
+          },
+          "local": {
             "type": "boolean"
           },
           "setupStep": {
@@ -1006,6 +1469,9 @@
     },
     {
       "name": "Security"
+    },
+    {
+      "name": "Devices"
     },
     {
       "name": "Changes"

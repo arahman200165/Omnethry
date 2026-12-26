@@ -61,6 +61,70 @@ namespace Omnethry.Modules.Identity.Migrations
                     b.ToTable("credential", "identity_secrets");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Identity.Device", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Instant>("AccessExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("access_expires_at");
+
+                    b.Property<byte[]>("AccessTokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("access_token_hash");
+
+                    b.Property<Instant?>("AuthenticatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("authenticated_at");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("label");
+
+                    b.Property<Instant>("LastContactAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_contact_at");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Instant>("PairedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paired_at");
+
+                    b.Property<byte[]>("PreviousRefreshTokenHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("previous_refresh_token_hash");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("public_key");
+
+                    b.Property<byte[]>("RefreshTokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("refresh_token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device");
+
+                    b.HasIndex("AccessTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_device_access_token_hash");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_device_owner_id");
+
+                    b.ToTable("device", "identity_secrets");
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Identity.HostCode", b =>
                 {
                     b.Property<string>("Purpose")
@@ -311,6 +375,16 @@ namespace Omnethry.Modules.Identity.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_credential_owner_owner_id");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Identity.Device", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Identity.Owner", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_owner_owner_id");
                 });
 
             modelBuilder.Entity("Omnethry.Modules.Identity.OwnerPreferences", b =>

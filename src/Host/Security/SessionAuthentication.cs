@@ -71,17 +71,38 @@ internal static class Policies
     /// <summary>A signed-in session, locked or not. For the few things a lock screen can do.</summary>
     public const string AnySession = "any-session";
 
+    /// <summary>A browser session that is not locked. Paired devices are not enough.</summary>
+    public const string WebSession = "web-session";
+
+    /// <summary>A browser session, locked or not.</summary>
+    public const string AnyWebSession = "any-web-session";
+
+    private const string Caller = "Caller";
+
     public static IServiceCollection AddSessionAuthentication(this IServiceCollection services)
     {
-        services.AddAuthentication(SessionAuthentication.SchemeName)
-            .AddScheme<AuthenticationSchemeOptions, SessionAuthentication>(SessionAuthentication.SchemeName, null);
+        // A request is a paired device if it carries a token, and a browser otherwise.
+        services.AddAuthentication(Caller)
+            .AddPolicyScheme(Caller, null, options => options.ForwardDefaultSelector = context =>
+                DeviceAuthentication.IsBearer(context.Request)
+                    ? DeviceAuthentication.SchemeName
+                    : SessionAuthentication.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, SessionAuthentication>(SessionAuthentication.SchemeName, null)
+            .AddScheme<AuthenticationSchemeOptions, DeviceAuthentication>(DeviceAuthentication.SchemeName, null);
         services.AddAuthorizationBuilder()
             .AddPolicy(AnySession, policy => policy.RequireAuthenticatedUser())
+            .AddPolicy(WebSession, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => Session(context) is { Locked: false }))
+            .AddPolicy(AnyWebSession, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => Session(context) is not null))
             .SetDefaultPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .RequireAssertion(context =>
-                    context.Resource is HttpContext http && http.Features.Get<SessionState>() is { Locked: false })
+                .RequireAssertion(context => Session(context) is { Locked: false }
+                    || (context.Resource is HttpContext http && http.Features.Get<DeviceState>() is not null))
                 .Build());
         return services;
     }
+
+    private static SessionState? Session(AuthorizationHandlerContext context) =>
+        context.Resource is HttpContext http ? http.Features.Get<SessionState>() : null;
 }

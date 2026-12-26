@@ -67,13 +67,19 @@ internal sealed class TestHost : IAsyncDisposable
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
+    /// <param name="kestrel">A real server with sockets and TLS, instead of the in-memory one.</param>
     public static async Task<TestHost> StartAsync(
-        PostgresFixture postgres, Action<IWebHostBuilder>? configure = null)
+        PostgresFixture postgres, Action<IWebHostBuilder>? configure = null, bool kestrel = false)
     {
         var database = await postgres.CreateDatabaseAsync(Cancel);
         var clock = new FakeClock();
         var logs = new CapturingLogs();
         var factory = HostFactory.Create(database.Runtime, database.Migrator, clock: clock, logs: logs, configure: configure);
+        if (kestrel)
+        {
+            factory.UseKestrel(0);
+            factory.StartServer();
+        }
         await factory.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
         return new TestHost(factory, database, clock, logs);
     }
@@ -147,7 +153,7 @@ internal sealed class Browser(HttpClient client)
     public async Task<HttpResponseMessage> PostAsync(string path, object body, Guid? epoch = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
-        request.Headers.Add("Origin", Origin);
+        request.Headers.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
         request.Headers.Add("X-Omnethry-Antiforgery", await AntiforgeryAsync());
         if (epoch is not null)
         {

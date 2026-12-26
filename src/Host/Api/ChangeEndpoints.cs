@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Omnethry.Host.Network;
 using Omnethry.Host.Security;
 using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
@@ -22,9 +23,9 @@ internal static partial class ChangeEndpoints
         // Declared as a plain result, or the description would show the stream's envelope rather than
         // the notice that each event's data holds.
         api.MapGet("/changes", IResult (
-                    HttpContext http, ChangeHub hub, IServiceScopeFactory scopes,
+                    HttpContext http, ChangeHub hub, IServiceScopeFactory scopes, LanListener listener,
                     IHostApplicationLifetime lifetime, IConfiguration configuration, ILoggerFactory logs) =>
-                Changes(http, hub, scopes, lifetime, configuration, logs.CreateLogger("Omnethry.Host.Changes")))
+                Changes(http, hub, scopes, listener, lifetime, configuration, logs.CreateLogger("Omnethry.Host.Changes")))
             .WithName("getChanges").WithTags("Changes")
             .RequireAuthorization(Policies.AnySession)
             .Produces<ChangeNotice>(StatusCodes.Status200OK, "text/event-stream");
@@ -33,6 +34,7 @@ internal static partial class ChangeEndpoints
         HttpContext http,
         ChangeHub hub,
         IServiceScopeFactory scopes,
+        LanListener listener,
         IHostApplicationLifetime lifetime,
         IConfiguration configuration,
         ILogger logger)
@@ -40,18 +42,31 @@ internal static partial class ChangeEndpoints
         http.Response.Headers.CacheControl = "no-store";
         var heartbeat = TimeSpan.FromSeconds(
             configuration.GetValue("Changes:HeartbeatSeconds", DefaultHeartbeatSeconds));
-        var token = http.Request.Cookies[SessionCookie.Name(http.Request)]!;
-        var locked = http.Features.GetRequiredFeature<SessionState>().Locked;
+        var device = http.Features.Get<DeviceState>();
+        var token = device is null ? http.Request.Cookies[SessionCookie.Name(http.Request)]! : null;
+        var locked = device is null && http.Features.GetRequiredFeature<SessionState>().Locked;
+
+        // A stream over the network ends when the network listener does.
+        var closed = http.IsLocal() ? CancellationToken.None : listener.Closing;
 
         // Once the stream has started, an exception would be logged whole by the server, so none
-        // leaves here. A stream that cannot check its session ends, and the client connects again.
-        async Task<(bool Known, SessionState? Session)> ResolveAsync(CancellationToken cancellationToken)
+        // leaves here. A stream that cannot check its credential ends, and the client connects again.
+        async Task<(bool Known, bool? Locked)> ResolveAsync(CancellationToken cancellationToken)
         {
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                return (true, await scope.ServiceProvider.GetRequiredService<Sessions>()
-                    .ResolveAsync(token, cancellationToken));
+                if (device is not null)
+                {
+                    // The access token may run out while the stream is open; the pairing is what counts.
+                    var paired = await scope.ServiceProvider.GetRequiredService<DeviceRegistry>()
+                        .IsPairedAsync(device.DeviceId, cancellationToken);
+                    return (true, paired ? false : null);
+                }
+
+                var session = await scope.ServiceProvider.GetRequiredService<Sessions>()
+                    .ResolveAsync(token!, cancellationToken);
+                return (true, session?.Locked);
             }
             catch (Exception exception)
             {
@@ -65,18 +80,19 @@ internal static partial class ChangeEndpoints
         }
 
         return TypedResults.ServerSentEvents(StreamAsync(
-            hub, ResolveAsync, locked, heartbeat, lifetime.ApplicationStopping, http.RequestAborted));
+            hub, ResolveAsync, locked, heartbeat, lifetime.ApplicationStopping, closed, http.RequestAborted));
     }
 
     private static async IAsyncEnumerable<SseItem<ChangeNotice>> StreamAsync(
         ChangeHub hub,
-        Func<CancellationToken, Task<(bool Known, SessionState? Session)>> resolveAsync,
+        Func<CancellationToken, Task<(bool Known, bool? Locked)>> resolveAsync,
         bool locked,
         TimeSpan heartbeat,
         CancellationToken stopping,
+        CancellationToken closed,
         [EnumeratorCancellation] CancellationToken aborted)
     {
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(stopping, aborted);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(stopping, closed, aborted);
         using var subscription = hub.Subscribe();
 
         // Sends the headers at once, so that the client knows it is listening.
@@ -90,23 +106,23 @@ internal static partial class ChangeEndpoints
                 yield break;
             }
 
-            // Checked before anything is sent: a session that has ended hears nothing more.
-            var (known, session) = await resolveAsync(stop.Token);
+            // Checked before anything is sent: a session or pairing that has ended hears nothing more.
+            var (known, nowLocked) = await resolveAsync(stop.Token);
             if (!known)
             {
                 yield break;
             }
 
-            if (session is null)
+            if (nowLocked is null)
             {
                 yield return Item(new ChangeNotice(ChangeTopics.Session));
                 yield break;
             }
 
             // Idle locking happens without any request, so it is noticed here.
-            if (session.Locked != locked)
+            if (nowLocked.Value != locked)
             {
-                locked = session.Locked;
+                locked = nowLocked.Value;
                 yield return Item(new ChangeNotice(ChangeTopics.Session));
             }
 

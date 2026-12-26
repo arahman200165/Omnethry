@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password": {
         parameters: {
             query?: never;
@@ -260,6 +276,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pairings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pairings/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["redeemPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["renewDeviceToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNetwork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/changes": {
         parameters: {
             query?: never;
@@ -315,6 +427,22 @@ export interface components {
         AntiforgeryToken: {
             token: string;
         };
+        Capabilities: {
+            /** Format: uuid */
+            installationId: string;
+            /** Format: uuid */
+            epoch: string;
+            /** Format: int32 */
+            contractVersion: number;
+            /** Format: int32 */
+            minimumContractVersion: number;
+            /** Format: int64 */
+            maximumRequestBytes: number;
+            features: string[];
+            addresses: string[];
+            /** Format: uuid */
+            deviceId?: null | string;
+        };
         ChangeNotice: {
             topic: string;
             /** Format: uuid */
@@ -325,6 +453,8 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+            /** @default false */
+            unpairDevices: boolean;
         };
         ClaimRequest: {
             setupCode: string;
@@ -359,6 +489,31 @@ export interface components {
             /** Format: date-time */
             recordedAt: string;
         };
+        ConfirmPasswordRequest: {
+            password: string;
+        };
+        DeviceSummary: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            /** Format: date-time */
+            pairedAt: string;
+            /** Format: date-time */
+            lastContactAt: string;
+            current: boolean;
+        };
+        DeviceTokenReply: {
+            refreshToken: string;
+            accessToken: string;
+            /** Format: date-time */
+            accessExpiresAt: string;
+        };
+        DeviceTokenRequest: {
+            /** Format: uuid */
+            deviceId: string;
+            refreshToken: string;
+            signature: string;
+        };
         HealthReport: {
             status: components["schemas"]["HealthStatus"];
         };
@@ -381,6 +536,26 @@ export interface components {
             errorCode: null | string;
             correlationId: string;
         };
+        /** @enum {unknown} */
+        LanState: "off" | "listening" | "failed";
+        NetworkReport: {
+            state: components["schemas"]["LanState"];
+            hostName: string;
+            adapters: components["schemas"]["PrivateAddress"][];
+            address?: null | string;
+            /** Format: int32 */
+            port?: null | number;
+            fingerprint?: null | string;
+            problem?: null | string;
+        };
+        PairingReply: {
+            payload: string;
+            address: string;
+            code: string;
+            fingerprint: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         PreferenceOptions: {
             languages: string[];
             timeZones: string[];
@@ -399,6 +574,10 @@ export interface components {
             revision: number;
             values: components["schemas"]["PreferencesValues"];
         };
+        PrivateAddress: {
+            address: string;
+            adapter: string;
+        };
         RecoverRequest: {
             code: string;
             newPassword: string;
@@ -408,6 +587,24 @@ export interface components {
         };
         RecoveryCodesRequest: {
             password?: null | string;
+        };
+        RedeemReply: {
+            /** Format: uuid */
+            deviceId: string;
+            refreshToken: string;
+            accessToken: string;
+            /** Format: date-time */
+            accessExpiresAt: string;
+            /** Format: uuid */
+            installationId: string;
+            /** Format: uuid */
+            epoch: string;
+        };
+        RedeemRequest: {
+            code: string;
+            publicKey: string;
+            signature: string;
+            label: string;
         };
         SecurityEventView: {
             /** Format: uuid */
@@ -421,6 +618,7 @@ export interface components {
         SessionReport: {
             status: components["schemas"]["SessionStatus"];
             passwordResetRequired: boolean;
+            local: boolean;
             setupStep?: null | components["schemas"]["SetupStep"];
             userName?: null | string;
             /** Format: uuid */
@@ -638,6 +836,28 @@ export interface operations {
             };
         };
     };
+    confirmPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     changePassword: {
         parameters: {
             query?: never;
@@ -810,6 +1030,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityEventView"][];
+                };
+            };
+        };
+    };
+    createPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingReply"];
+                };
+            };
+        };
+    };
+    redeemPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedeemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedeemReply"];
+                };
+            };
+        };
+    };
+    renewDeviceToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceTokenReply"];
+                };
+            };
+        };
+    };
+    getDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSummary"][];
+                };
+            };
+        };
+    };
+    getCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capabilities"];
+                };
+            };
+        };
+    };
+    getNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkReport"];
                 };
             };
         };

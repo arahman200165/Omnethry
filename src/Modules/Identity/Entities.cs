@@ -101,7 +101,38 @@ internal sealed class Session
     public required Instant ExpiresAt { get; init; }
 }
 
-/// <summary>A one-use code issued at the host console: to claim it, or to reset the password.</summary>
+/// <summary>A paired phone or tablet. A restore leaves these behind, so each pairs again.</summary>
+internal sealed class Device
+{
+    public required Guid Id { get; init; }
+
+    public required Guid OwnerId { get; init; }
+
+    public required string Label { get; set; }
+
+    /// <summary>SubjectPublicKeyInfo of the key that never leaves the device.</summary>
+    public required byte[] PublicKey { get; init; }
+
+    public required Instant PairedAt { get; init; }
+
+    public required Instant LastContactAt { get; set; }
+
+    /// <summary>When the owner last entered the password on this device.</summary>
+    public Instant? AuthenticatedAt { get; set; }
+
+    public required byte[] RefreshTokenHash { get; set; }
+
+    public byte[]? PreviousRefreshTokenHash { get; set; }
+
+    public required byte[] AccessTokenHash { get; set; }
+
+    public required Instant AccessExpiresAt { get; set; }
+}
+
+/// <summary>
+/// A one-use code: issued at the host console to claim it or reset the password, or from a signed-in
+/// session to pair a device.
+/// </summary>
 internal sealed class HostCode
 {
     public required string Purpose { get; init; }

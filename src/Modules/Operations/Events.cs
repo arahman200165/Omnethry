@@ -30,6 +30,9 @@ public sealed class StoredEvent
 
     public required Guid OwnerId { get; init; }
 
+    /// <summary>The device whose command caused it. None for work the host did by itself.</summary>
+    public Guid? DeviceId { get; init; }
+
     public required List<string> ChangedFields { get; init; }
 
     internal RecordedEvent ToRecorded() =>
@@ -68,6 +71,7 @@ internal sealed class EventLog(
             CauseId = cause.Id,
             Origin = cause.Origin,
             OwnerId = cause.OwnerId,
+            DeviceId = cause.DeviceId,
             ChangedFields = [.. domainEvent.ChangedFields],
         };
         database.Events.Add(stored);

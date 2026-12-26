@@ -41,7 +41,7 @@ internal static class OwnerEndpoints
 
         api.MapGet("/sessions",
                 (HttpContext http, Sessions sessions, CancellationToken cancel) =>
-                    sessions.ListAsync(http.Features.GetRequiredFeature<SessionState>().SessionId, cancel))
+                    sessions.ListAsync(http.Features.Get<SessionState>()?.SessionId ?? Guid.Empty, cancel))
             .WithName("getSessions").WithTags("Security").RequireAuthorization();
         api.MapGet("/security-events",
                 (SecurityLog log, CancellationToken cancel) => log.RecentAsync(RecentEvents, cancel))
@@ -49,14 +49,14 @@ internal static class OwnerEndpoints
     }
 
     private static async Task<CommandReceipt> Command(
-        CommandEnvelope command, HttpContext http, CommandDispatcher dispatcher, Sessions sessions,
-        CancellationToken cancel)
+        CommandEnvelope command, HttpContext http, CommandDispatcher dispatcher, CancellationToken cancel)
     {
-        var session = http.Features.GetRequiredFeature<SessionState>();
-        var receipt = await dispatcher.DispatchAsync(command, Context(http, session), cancel);
+        var session = http.Features.Get<SessionState>();
+        var receipt = await dispatcher.DispatchAsync(command, Context(http), cancel);
 
         // A command that ended this session leaves nothing for the cookie to point at.
-        if (command.Type is "session.revoke_all" || (command.Type is "session.revoke" && command.SubjectId == session.SessionId))
+        if (session is not null && (command.Type is "session.revoke_all"
+            || (command.Type is "session.revoke" && command.SubjectId == session.SessionId)))
         {
             SessionCookie.Clear(http);
         }
@@ -67,11 +67,19 @@ internal static class OwnerEndpoints
     /// <summary>For a client whose command may or may not have arrived.</summary>
     private static async Task<CommandReceipt> Receipt(
         Guid id, HttpContext http, CommandDispatcher dispatcher, HostEpoch epoch, CancellationToken cancel) =>
-        await dispatcher.FindAsync(
-            id, await epoch.CurrentAsync(cancel),
-            Context(http, http.Features.GetRequiredFeature<SessionState>()), cancel);
+        await dispatcher.FindAsync(id, await epoch.CurrentAsync(cancel), Context(http), cancel);
 
-    private static CommandContext Context(HttpContext http, SessionState session) => new(
-        session.OwnerId, session.SessionId, session.Locked, Devices.Browser,
-        Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier);
+    /// <summary>Who is asking, taken from the credential that authenticated the request.</summary>
+    private static CommandContext Context(HttpContext http)
+    {
+        var correlation = Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier;
+        if (http.Features.Get<DeviceState>() is { } device)
+        {
+            return new CommandContext(device.OwnerId, null, false, device.DeviceId, correlation, http.IsLocal());
+        }
+
+        var session = http.Features.GetRequiredFeature<SessionState>();
+        return new CommandContext(
+            session.OwnerId, session.SessionId, session.Locked, Devices.Browser, correlation, http.IsLocal());
+    }
 }

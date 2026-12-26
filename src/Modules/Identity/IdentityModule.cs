@@ -16,7 +16,7 @@ public static class IdentityModule
         Commands =
         [
             UpdatePreferences.Name, CompleteSetup.Name, ConfirmRecoveryCodes.Name, LockSession.Name,
-            RevokeSession.Name, RevokeAllSessions.Name,
+            RevokeSession.Name, RevokeAllSessions.Name, RenameDevice.Name, RevokeDevice.Name,
         ],
     };
 
@@ -39,8 +39,30 @@ public static class IdentityModule
             .AddUserStore<OwnerStore>()
             .AddPasswordValidator<GuessablePasswordValidator>();
 
-        services.AddScoped<Sessions>();
+        services.AddScoped<CredentialGate>();
+        services.AddScoped(provider => new Sessions(
+            provider.GetRequiredService<IdentityStoreContext>(),
+            provider.GetRequiredService<CredentialGate>(),
+            provider.GetRequiredService<IChangeNotices>(),
+            provider.GetRequiredService<IUnitOfWork>(),
+            provider.GetRequiredService<IClock>()));
+        services.AddScoped(provider => new DeviceRegistry(
+            provider.GetRequiredService<IdentityStoreContext>(),
+            provider.GetRequiredService<CredentialGate>(),
+            provider.GetRequiredService<IChangeNotices>(),
+            provider.GetRequiredService<IUnitOfWork>(),
+            provider.GetRequiredService<IClock>()));
+        services.AddScoped(provider => new PairingService(
+            provider.GetRequiredService<IdentityStoreContext>(),
+            provider.GetRequiredService<DeviceRegistry>(),
+            provider.GetRequiredService<HostCodes>(),
+            provider.GetRequiredService<Throttle>(),
+            provider.GetRequiredService<SecurityLog>(),
+            provider.GetRequiredService<IUnitOfWork>(),
+            provider.GetRequiredService<IClock>()));
+        services.AddScoped<ICredentialCheck, CredentialCheck>();
         services.AddScoped<SecurityLog>();
+        services.AddScoped<ISecurityAudit>(provider => provider.GetRequiredService<SecurityLog>());
         services.AddScoped<PreferencesQuery>();
         services.AddScoped<PreferencesWriter>();
         services.AddScoped<HostCodes>();
@@ -49,6 +71,7 @@ public static class IdentityModule
             provider.GetRequiredService<IdentityStoreContext>(),
             provider.GetRequiredService<UserManager<OwnerAccount>>(),
             provider.GetRequiredService<Sessions>(),
+            provider.GetRequiredService<DeviceRegistry>(),
             provider.GetRequiredService<HostCodes>(),
             provider.GetRequiredService<Throttle>(),
             provider.GetRequiredService<SecurityLog>(),
@@ -61,6 +84,8 @@ public static class IdentityModule
         services.AddScoped<ICommandHandler, LockSession>();
         services.AddScoped<ICommandHandler, RevokeSession>();
         services.AddScoped<ICommandHandler, RevokeAllSessions>();
+        services.AddScoped<ICommandHandler, RenameDevice>();
+        services.AddScoped<ICommandHandler, RevokeDevice>();
         services.AddScoped<IRetentionTask, IdentityRetention>();
         return services;
     }
@@ -79,5 +104,7 @@ internal sealed class IdentityRetention(IdentityStoreContext database, IClock cl
         await database.Sessions.Where(s => s.ExpiresAt <= now || s.LastActiveAt <= idleCutoff)
             .ExecuteDeleteAsync(cancellationToken);
         await database.HostCodes.Where(c => c.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
+        var lostSince = now - DeviceRegistry.IdleExpiry;
+        await database.Devices.Where(d => d.LastContactAt <= lostSince).ExecuteDeleteAsync(cancellationToken);
     }
 }

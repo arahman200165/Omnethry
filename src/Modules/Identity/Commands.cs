@@ -79,6 +79,8 @@ internal sealed class ConfirmRecoveryCodes(IdentityStoreContext database, IChang
 
     public string Type => Name;
 
+    public bool LocalOnly(CommandEnvelope command, CommandContext context) => true;
+
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
     {
@@ -104,14 +106,14 @@ internal sealed class LockSession(Sessions sessions, SecurityLog log) : ICommand
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
     {
-        if (command.SubjectId != context.SessionId)
+        if (context.SessionId is not { } session || command.SubjectId != session)
         {
             throw RequestRefusedException.Field("subjectId", "session.not_current");
         }
 
-        await sessions.LockAsync(context.SessionId, cancellationToken);
+        await sessions.LockAsync(session, cancellationToken);
         await log.RecordAsync(
-            SecurityEventTypes.SessionLocked, SecurityLog.Owner, context.SessionId, null, cancellationToken);
+            SecurityEventTypes.SessionLocked, SecurityLog.Owner, session, null, cancellationToken);
         return new CommandResult();
     }
 }
@@ -125,6 +127,10 @@ internal sealed class RevokeSession(Sessions sessions, SecurityLog log) : IComma
     /// <summary>Signing yourself out must work from the lock screen.</summary>
     public bool AllowedWhileLocked(CommandEnvelope command, CommandContext context) =>
         command.SubjectId == context.SessionId;
+
+    public bool EndsCredentials => true;
+
+    public bool NeedsRecentPassword(CommandEnvelope command, CommandContext context) => context.FromPairedDevice;
 
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
@@ -144,12 +150,19 @@ internal sealed class RevokeSession(Sessions sessions, SecurityLog log) : IComma
     }
 }
 
+/// <summary>Whether paired devices go too. They stay unless the owner asks.</summary>
+internal sealed record SignOutEverywhere(bool UnpairDevices = false);
+
 /// <summary>Sign out everywhere, this session included.</summary>
-internal sealed class RevokeAllSessions(Sessions sessions, SecurityLog log) : ICommandHandler
+internal sealed class RevokeAllSessions(Sessions sessions, DeviceRegistry devices, SecurityLog log) : ICommandHandler
 {
     public const string Name = "session.revoke_all";
 
     public string Type => Name;
+
+    public bool EndsCredentials => true;
+
+    public bool NeedsRecentPassword(CommandEnvelope command, CommandContext context) => context.FromPairedDevice;
 
     public async Task<CommandResult> ExecuteAsync(
         CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
@@ -157,6 +170,13 @@ internal sealed class RevokeAllSessions(Sessions sessions, SecurityLog log) : IC
         await log.RecordAsync(
             SecurityEventTypes.AllSessionsRevoked, SecurityLog.Owner, context.SessionId, null, cancellationToken);
         await sessions.RevokeAllAsync(null, cancellationToken);
+        if (command.Payload is not null && command.PayloadAs<SignOutEverywhere>().UnpairDevices
+            && await devices.RevokeAllAsync(cancellationToken))
+        {
+            await log.RecordAsync(
+                SecurityEventTypes.DevicesUnpaired, SecurityLog.Owner, context.SessionId, null, cancellationToken);
+        }
+
         return new CommandResult();
     }
 }

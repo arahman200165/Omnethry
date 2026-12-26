@@ -9,19 +9,24 @@ internal sealed class HostCodes(IdentityStoreContext database, IUnitOfWork unitO
 {
     public const string Setup = "setup";
     public const string Reset = "reset";
+    public const string Pairing = "pairing";
     public const int MaximumAttempts = 5;
     public static readonly Duration Lifetime = Duration.FromMinutes(15);
 
     /// <summary>A new code replaces the previous one of the same purpose.</summary>
-    public async Task<string> IssueAsync(string purpose, CancellationToken cancellationToken)
+    public Task<string> IssueAsync(string purpose, CancellationToken cancellationToken) =>
+        IssueAsync(purpose, Codes.HostCodeLength, Lifetime, cancellationToken);
+
+    public async Task<string> IssueAsync(
+        string purpose, int length, Duration lifetime, CancellationToken cancellationToken)
     {
-        var code = Codes.Generate(Codes.HostCodeLength);
+        var code = Codes.Generate(length);
         await database.HostCodes.Where(c => c.Purpose == purpose).ExecuteDeleteAsync(cancellationToken);
         database.HostCodes.Add(new HostCode
         {
             Purpose = purpose,
             CodeHash = Codes.Hash(Codes.Normalize(code)),
-            ExpiresAt = clock.GetCurrentInstant() + Lifetime,
+            ExpiresAt = clock.GetCurrentInstant() + lifetime,
         });
         await database.SaveChangesAsync(cancellationToken);
         database.ChangeTracker.Clear();

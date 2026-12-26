@@ -20,9 +20,15 @@ public static class SecurityEventTypes
     public const string PasswordChanged = "password.changed";
     public const string PasswordRecovered = "password.recovered";
     public const string RecoveryCodesGenerated = "recovery_codes.generated";
+    public const string PairingInvited = "pairing.invited";
+    public const string DevicePaired = "device.paired";
+    public const string DeviceRevoked = "device.revoked";
+    public const string DeviceUnpairedItself = "device.unpaired_itself";
+    public const string DevicesUnpaired = "devices.unpaired_all";
+    public const string DeviceRenewalRefused = "device.renewal_refused";
 }
 
-public sealed class SecurityLog
+public sealed class SecurityLog : ISecurityAudit
 {
     public const string Owner = "owner";
     public const string Anonymous = "anonymous";
@@ -44,6 +50,15 @@ public sealed class SecurityLog
             .ToListAsync(cancellationToken))
             .Select(e => new SecurityEventView(
                 e.Id, e.Type, e.Actor, e.OccurredAt.ToDateTimeOffset(), e.ClientLabel))];
+
+    async Task ISecurityAudit.RecordAsync(string type, CommandContext context, CancellationToken cancellationToken)
+    {
+        var label = context.FromPairedDevice
+            ? await database.Devices.Where(d => d.Id == context.DeviceId).Select(d => d.Label)
+                .SingleOrDefaultAsync(cancellationToken)
+            : null;
+        await RecordAsync(type, Owner, context.SessionId, label, cancellationToken);
+    }
 
     internal async Task RecordAsync(
         string type, string actor, Guid? sessionId, string? clientLabel, CancellationToken cancellationToken)

@@ -16,9 +16,11 @@ public enum SessionStatus
 }
 
 /// <summary>Where this browser stands, which decides the screen it shows.</summary>
+/// <param name="Local">Whether it is on the host computer, where a few extra things are allowed.</param>
 public sealed record SessionReport(
     SessionStatus Status,
     bool PasswordResetRequired,
+    bool Local,
     SetupStep? SetupStep = null,
     string? UserName = null,
     Guid? SessionId = null,
@@ -36,7 +38,10 @@ public sealed record RecoverRequest(string Code, string NewPassword);
 
 public sealed record UnlockRequest(string Password);
 
-public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public sealed record ConfirmPasswordRequest(string Password);
+
+/// <param name="UnpairDevices">Also remove every paired phone and tablet.</param>
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword, bool UnpairDevices = false);
 
 /// <param name="Password">Needed except while first-run setup is still making the first codes.</param>
 public sealed record RecoveryCodesRequest(string? Password = null);
@@ -56,16 +61,19 @@ internal static class AuthEndpoints
         auth.MapGet("/session", GetSession).WithName("getSession");
         auth.MapGet("/antiforgery", GetAntiforgeryToken).WithName("getAntiforgeryToken");
 
-        api.MapPost("/setup/claim", Claim).WithName("claim").WithTags("Setup");
+        api.MapPost("/setup/claim", Claim).WithName("claim").WithTags("Setup").RequireLocal();
         auth.MapPost("/sign-in", SignIn).WithName("signIn");
-        auth.MapPost("/recover", Recover).WithName("recover");
+        auth.MapPost("/recover", Recover).WithName("recover").RequireLocal();
 
         auth.MapPost("/unlock", Unlock).WithName("unlock")
-            .RequireAuthorization(Policies.AnySession).RequireEpoch();
-        auth.MapPost("/activity", Activity).WithName("reportActivity").RequireAuthorization().RequireEpoch();
-        auth.MapPost("/password", ChangePassword).WithName("changePassword").RequireAuthorization().RequireEpoch();
+            .RequireAuthorization(Policies.AnyWebSession).RequireEpoch();
+        auth.MapPost("/activity", Activity).WithName("reportActivity")
+            .RequireAuthorization(Policies.WebSession).RequireEpoch();
+        auth.MapPost("/confirm", ConfirmPassword).WithName("confirmPassword").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/password", ChangePassword).WithName("changePassword")
+            .RequireAuthorization(Policies.WebSession).RequireEpoch().RequireLocal();
         auth.MapPost("/recovery-codes", GenerateRecoveryCodes).WithName("generateRecoveryCodes")
-            .RequireAuthorization().RequireEpoch();
+            .RequireAuthorization(Policies.WebSession).RequireEpoch().RequireLocal();
     }
 
     private static async Task<SessionReport> GetSession(
@@ -75,15 +83,16 @@ internal static class AuthEndpoints
         {
             var state = await owner.GetStateAsync(cancel);
             return new SessionReport(
-                state.Claimed ? SessionStatus.SignedOut : SessionStatus.Unclaimed, state.PasswordResetRequired);
+                state.Claimed ? SessionStatus.SignedOut : SessionStatus.Unclaimed, state.PasswordResetRequired,
+                http.IsLocal());
         }
 
         var profile = await owner.GetProfileAsync(cancel);
         var current = await epoch.CurrentAsync(cancel);
         return session.Locked
-            ? new SessionReport(SessionStatus.Locked, false, UserName: profile.UserName,
+            ? new SessionReport(SessionStatus.Locked, false, http.IsLocal(), UserName: profile.UserName,
                 SessionId: session.SessionId, Epoch: current)
-            : new SessionReport(SessionStatus.Active, false, profile.SetupStep, profile.UserName,
+            : new SessionReport(SessionStatus.Active, false, http.IsLocal(), profile.SetupStep, profile.UserName,
                 session.SessionId, current, profile.RecoveryCodesRemaining);
     }
 
@@ -103,7 +112,7 @@ internal static class AuthEndpoints
     {
         SessionCookie.Set(http, await owner.SignInAsync(
             request.UserName, request.Password, ClientLabel.From(http.Request),
-            http.Features.Get<SessionState>()?.SessionId, cancel));
+            http.Features.Get<SessionState>()?.SessionId, !http.IsLocal(), cancel));
         return TypedResults.NoContent();
     }
 
@@ -118,7 +127,23 @@ internal static class AuthEndpoints
     private static async Task<NoContent> Unlock(
         UnlockRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
     {
-        await owner.UnlockAsync(Session(http), request.Password, cancel);
+        await owner.UnlockAsync(Session(http), request.Password, !http.IsLocal(), cancel);
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>Entering the password again, for a change that asks for it.</summary>
+    private static async Task<NoContent> ConfirmPassword(
+        ConfirmPasswordRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        if (http.Features.Get<DeviceState>() is { } device)
+        {
+            await owner.ConfirmDeviceAsync(device, request.Password, !http.IsLocal(), cancel);
+        }
+        else
+        {
+            await owner.ConfirmSessionAsync(Session(http), request.Password, !http.IsLocal(), cancel);
+        }
+
         return TypedResults.NoContent();
     }
 
@@ -131,7 +156,8 @@ internal static class AuthEndpoints
     private static async Task<NoContent> ChangePassword(
         ChangePasswordRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
     {
-        await owner.ChangePasswordAsync(Session(http), request.CurrentPassword, request.NewPassword, cancel);
+        await owner.ChangePasswordAsync(
+            Session(http), request.CurrentPassword, request.NewPassword, request.UnpairDevices, cancel);
         return TypedResults.NoContent();
     }
 

@@ -24,6 +24,7 @@ public sealed class CommandDispatcher(
     OperationsDbContext database,
     HostEpoch epoch,
     ChangeScope scope,
+    ICredentialCheck credentials,
     IUnitOfWork unitOfWork,
     IFaultPoints faults,
     IClock clock)
@@ -57,6 +58,11 @@ public sealed class CommandDispatcher(
             throw new RequestRefusedException("session.locked", FailureKind.Locked);
         }
 
+        if (!context.Local && handler.LocalOnly(command, context))
+        {
+            throw new RequestRefusedException("host.local_only", FailureKind.Forbidden);
+        }
+
         var digest = Digest(command);
         var reply = await unitOfWork.ExecuteAsync(async cancel =>
         {
@@ -66,6 +72,13 @@ public sealed class CommandDispatcher(
 
             // Again, holding the epoch still until this change has committed.
             await epoch.RequireAndHoldAsync(command.Epoch, cancel);
+
+            // The session or device may have ended since the request was authenticated.
+            var credential = await credentials.HoldAsync(context, handler.EndsCredentials, cancel);
+            if (credential.Locked && !handler.AllowedWhileLocked(command, context))
+            {
+                throw new RequestRefusedException("session.locked", FailureKind.Locked);
+            }
 
             var receipt = await FindStoredAsync(command.Epoch!.Value, context, commandId, cancel);
             if (receipt is not null)
@@ -82,9 +95,15 @@ public sealed class CommandDispatcher(
                 throw new RequestRefusedException("command.expired", FailureKind.Conflict);
             }
 
+            // After the receipt, so that a repeat of an applied command does not ask again.
+            if (handler.NeedsRecentPassword(command, context) && !credential.RecentPassword)
+            {
+                throw new RequestRefusedException("auth.password_required", FailureKind.Forbidden);
+            }
+
             scope.Begin(new Cause(
                 commandId, context.ActorId, context.CorrelationId,
-                StoredTime.From(Instant.FromDateTimeOffset(occurredAt)), Cause.Command));
+                StoredTime.From(Instant.FromDateTimeOffset(occurredAt)), Cause.Command, context.DeviceId));
             var result = await handler.ExecuteAsync(command, context, cancel);
             receipt = new StoredReceipt
             {

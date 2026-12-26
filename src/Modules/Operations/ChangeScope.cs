@@ -3,7 +3,8 @@ using NodaTime;
 namespace Omnethry.Modules.Operations;
 
 /// <summary>What is making the current change: a command, or a job reacting to one.</summary>
-public sealed record Cause(Guid Id, Guid OwnerId, string CorrelationId, Instant OccurredAt, string Origin)
+public sealed record Cause(
+    Guid Id, Guid OwnerId, string CorrelationId, Instant OccurredAt, string Origin, Guid? DeviceId = null)
 {
     public const string Command = "command";
     public const string Job = "job";

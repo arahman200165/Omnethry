@@ -13,6 +13,12 @@ internal sealed class Throttle(IdentityStoreContext database, IUnitOfWork unitOf
     public const string Password = "password";
     public const string Recovery = "recovery";
     public const string Setup = "setup";
+    public const string Pairing = "pairing";
+
+    /// <summary>
+    /// Kept apart, so that guessing from the home network never delays the owner at the computer.
+    /// </summary>
+    public const string NetworkPassword = "password.network";
 
     private const int FreeAttempts = 4;
     private static readonly Duration Cap = Duration.FromMinutes(5);
@@ -25,8 +31,10 @@ internal sealed class Throttle(IdentityStoreContext database, IUnitOfWork unitOf
     public Task ReserveAsync(string scope, CancellationToken cancellationToken) =>
         unitOfWork.ExecuteAsync(async cancel =>
         {
+            // The update on conflict changes nothing but locks the row, so that another request
+            // succeeding cannot delete it before it is read.
             await database.Database.ExecuteSqlAsync(
-                $"INSERT INTO identity_secrets.throttle (scope, failures) VALUES ({scope}, 0) ON CONFLICT DO NOTHING",
+                $"INSERT INTO identity_secrets.throttle (scope, failures) VALUES ({scope}, 0) ON CONFLICT (scope) DO UPDATE SET scope = excluded.scope",
                 cancel);
             var current = (await database.Throttles
                 .FromSql($"SELECT * FROM identity_secrets.throttle WHERE scope = {scope} FOR UPDATE")

@@ -9,6 +9,9 @@ internal static class Codes
     /// <summary>60 bits, for codes that live 15 minutes.</summary>
     public const int HostCodeLength = 12;
 
+    /// <summary>40 bits, for a code that lives 5 minutes and is burned after 5 wrong guesses.</summary>
+    public const int PairingCodeLength = 8;
+
     /// <summary>80 bits, enough for a fast hash to protect a code that lives for years.</summary>
     public const int RecoveryCodeLength = 16;
 

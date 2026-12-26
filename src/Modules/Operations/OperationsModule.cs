@@ -13,6 +13,7 @@ public static class OperationsModule
     {
         Schema = OperationsDbContext.Schema,
         Jobs = [ChangeNotices.JobKind],
+        Commands = [EnableLan.Name, DisableLan.Name],
         Subscribers = [RecordChangeRelay.SubscriberName],
     };
 
@@ -31,6 +32,10 @@ public static class OperationsModule
         services.AddScoped<IChangeNotices, ChangeNotices>();
         services.AddSingleton<JobSignal>();
         services.AddSingleton<ChangeHub>();
+        services.AddSingleton<LanSignal>();
+        services.AddScoped<LanSettings>();
+        services.AddScoped<ICommandHandler, EnableLan>();
+        services.AddScoped<ICommandHandler, DisableLan>();
         services.TryAddSingleton<IFaultPoints, NoFaults>();
         services.AddScoped<IJobHandler, PublishChange>();
         services.AddScoped<IEventSubscriber, RecordChangeRelay>();

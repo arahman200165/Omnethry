@@ -33,7 +33,8 @@ public sealed partial class PostgresFixture : IAsyncLifetime
 
         var grants = (await File.ReadAllLinesAsync(Path.Combine(AppContext.BaseDirectory, "init.sql"), cancellationToken))
             .Where(line => line.StartsWith("ALTER DEFAULT PRIVILEGES", StringComparison.Ordinal));
-        var owner = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name };
+        // Unpooled, or every database would leave a connection open and the server would run out.
+        var owner = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name, Pooling = false };
         await ExecuteAsync(owner.ConnectionString, string.Join('\n', grants), cancellationToken);
 
         return new TestDatabase(ConnectionString("omnethry_app", name), ConnectionString("omnethry_migrator", name));

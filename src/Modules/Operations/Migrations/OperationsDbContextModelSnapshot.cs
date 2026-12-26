@@ -56,6 +56,35 @@ namespace Omnethry.Modules.Operations.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Operations.LanListenerSetting", b =>
+                {
+                    b.Property<bool>("Singleton")
+                        .HasColumnType("boolean")
+                        .HasColumnName("singleton");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("address");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("integer")
+                        .HasColumnName("port");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Singleton")
+                        .HasName("pk_lan_listener");
+
+                    b.ToTable("lan_listener", "operations", t =>
+                        {
+                            t.HasCheckConstraint("ck_lan_listener_singleton", "singleton");
+                        });
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Operations.StoredEvent", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -75,6 +104,10 @@ namespace Omnethry.Modules.Operations.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
 
                     b.Property<string>("Kind")
                         .IsRequired()

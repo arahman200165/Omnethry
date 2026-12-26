@@ -5,10 +5,7 @@ using Omnethry.Kernel;
 
 namespace Omnethry.Host.Security;
 
-/// <summary>
-/// Until remote access arrives the host answers this computer only, and the browser is told to
-/// load nothing from anywhere else.
-/// </summary>
+/// <summary>The browser is told to load nothing from anywhere else, and changes are checked for forgery.</summary>
 public static class WebSecurity
 {
     public const string AntiforgeryHeader = "X-Omnethry-Antiforgery";
@@ -60,19 +57,6 @@ public static class WebSecurity
         return next(context);
     });
 
-    public static void UseLoopbackOnly(this IApplicationBuilder app) => app.Use((context, next) =>
-    {
-        // In-memory transports have no remote address.
-        var remote = context.Connection.RemoteIpAddress;
-        if (remote is not null && !IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote))
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            return Task.CompletedTask;
-        }
-
-        return next(context);
-    });
-
     public static bool IsLoopbackAddress(string url)
     {
         var host = BindingAddress.Parse(url).Host.Trim('[', ']');
@@ -87,7 +71,7 @@ public static class WebSecurity
     public static void UseSameOrigin(this IApplicationBuilder app) => app.Use((context, next) =>
     {
         var request = context.Request;
-        if (IsMutation(request.Method)
+        if (IsMutation(request.Method) && UsesCookies(request)
             && !string.Equals(request.Headers.Origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase))
         {
             throw new RequestRefusedException("origin.rejected", FailureKind.Forbidden);
@@ -98,7 +82,7 @@ public static class WebSecurity
 
     public static void UseAntiforgeryCheck(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
-        if (IsMutation(context.Request.Method))
+        if (IsMutation(context.Request.Method) && UsesCookies(context.Request))
         {
             try
             {
@@ -112,6 +96,15 @@ public static class WebSecurity
 
         await next(context);
     });
+
+    /// <summary>
+    /// Forgery rides on a cookie the browser attaches by itself. A device sends its token on
+    /// purpose, and the two ceremonies that give it one carry their own signed proof.
+    /// </summary>
+    private static bool UsesCookies(HttpRequest request) =>
+        !DeviceAuthentication.IsBearer(request)
+        && !request.Path.Equals("/api/v1/pairings/redeem", StringComparison.OrdinalIgnoreCase)
+        && !request.Path.Equals("/api/v1/device/token", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsMutation(string method) =>
         !(HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method));

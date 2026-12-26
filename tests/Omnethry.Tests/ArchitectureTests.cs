@@ -55,7 +55,7 @@ public sealed class ArchitectureTests
         var schemas = context.Model.GetEntityTypes().ToDictionary(e => e.GetTableName()!, e => e.GetSchema());
 
         Assert.Equal(
-            ["credential", "host_code", "recovery_code", "session", "throttle"],
+            ["credential", "device", "host_code", "recovery_code", "session", "throttle"],
             schemas.Where(t => t.Value == IdentityStoreContext.SecretsSchema).Select(t => t.Key).Order());
         Assert.Equal(
             ["owner", "preferences", "security_event"],

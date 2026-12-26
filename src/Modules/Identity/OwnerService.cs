@@ -27,14 +27,13 @@ public sealed class OwnerService
 {
     public const int RecoveryCodeCount = 10;
 
-    private static readonly Duration RecentAuthentication = Duration.FromMinutes(15);
-
     // Verified when there is no such user, so that the response takes as long either way.
     private static string? decoyHash;
 
     private readonly IdentityStoreContext database;
     private readonly UserManager<OwnerAccount> users;
     private readonly Sessions sessions;
+    private readonly DeviceRegistry devices;
     private readonly HostCodes hostCodes;
     private readonly Throttle throttle;
     private readonly SecurityLog log;
@@ -42,12 +41,13 @@ public sealed class OwnerService
     private readonly IClock clock;
 
     internal OwnerService(
-        IdentityStoreContext database, UserManager<OwnerAccount> users, Sessions sessions, HostCodes hostCodes,
-        Throttle throttle, SecurityLog log, IUnitOfWork unitOfWork, IClock clock)
+        IdentityStoreContext database, UserManager<OwnerAccount> users, Sessions sessions, DeviceRegistry devices,
+        HostCodes hostCodes, Throttle throttle, SecurityLog log, IUnitOfWork unitOfWork, IClock clock)
     {
         this.database = database;
         this.users = users;
         this.sessions = sessions;
+        this.devices = devices;
         this.hostCodes = hostCodes;
         this.throttle = throttle;
         this.log = log;
@@ -111,8 +111,10 @@ public sealed class OwnerService
     }
 
     /// <param name="replaces">The session the browser already holds, which ends here.</param>
+    /// <param name="network">Whether the request came over the home network.</param>
     public async Task<IssuedSession> SignInAsync(
-        string userName, string password, string client, Guid? replaces, CancellationToken cancellationToken)
+        string userName, string password, string client, Guid? replaces, bool network,
+        CancellationToken cancellationToken)
     {
         var state = await GetStateAsync(cancellationToken);
         if (!state.Claimed)
@@ -125,7 +127,8 @@ public sealed class OwnerService
             throw new RequestRefusedException("auth.password_reset_required", FailureKind.Conflict);
         }
 
-        await throttle.ReserveAsync(Throttle.Password, cancellationToken);
+        var scope = PasswordScope(network);
+        await throttle.ReserveAsync(scope, cancellationToken);
         var account = await users.FindByNameAsync(userName.Trim());
         if (!await PasswordMatchesAsync(account, password))
         {
@@ -134,7 +137,7 @@ public sealed class OwnerService
             throw new RequestRefusedException("auth.invalid_credentials", FailureKind.Unauthenticated);
         }
 
-        await throttle.ResetAsync(Throttle.Password, cancellationToken);
+        await throttle.ResetAsync(scope, cancellationToken);
         return await unitOfWork.ExecuteAsync(async cancel =>
         {
             if (replaces is not null)
@@ -148,14 +151,30 @@ public sealed class OwnerService
         }, cancellationToken);
     }
 
-    public async Task UnlockAsync(SessionState session, string password, CancellationToken cancellationToken)
+    public async Task UnlockAsync(
+        SessionState session, string password, bool network, CancellationToken cancellationToken)
     {
-        await RequirePasswordAsync(session.OwnerId, password, cancellationToken);
+        await RequirePasswordAsync(session.OwnerId, password, network, cancellationToken);
         await unitOfWork.ExecuteAsync(async cancel =>
         {
             await sessions.UnlockAsync(session.SessionId, cancel);
             return true;
         }, cancellationToken);
+    }
+
+    /// <summary>Proves it is still the owner, for the changes that ask.</summary>
+    public async Task ConfirmSessionAsync(
+        SessionState session, string password, bool network, CancellationToken cancellationToken)
+    {
+        await RequirePasswordAsync(session.OwnerId, password, network, cancellationToken);
+        await sessions.ConfirmPasswordAsync(session.SessionId, cancellationToken);
+    }
+
+    public async Task ConfirmDeviceAsync(
+        DeviceState device, string password, bool network, CancellationToken cancellationToken)
+    {
+        await RequirePasswordAsync(device.OwnerId, password, network, cancellationToken);
+        await devices.ConfirmPasswordAsync(device.DeviceId, cancellationToken);
     }
 
     /// <summary>Takes a recovery code, or a reset code issued at the host.</summary>
@@ -201,7 +220,9 @@ public sealed class OwnerService
 
             Require(await users.AddPasswordAsync(account, newPassword), "newPassword");
             await sessions.RevokeAllAsync(null, cancel);
+            await devices.RevokeAllAsync(cancel);
             await throttle.ResetAsync(Throttle.Password, cancel);
+            await throttle.ResetAsync(Throttle.NetworkPassword, cancel);
 
             var session = await sessions.CreateAsync(ownerId, client, cancel);
             await log.RecordAsync(
@@ -210,9 +231,10 @@ public sealed class OwnerService
         }, cancellationToken);
     }
 
-    /// <summary>Signs out every other session.</summary>
+    /// <summary>Signs out every other session, and unpairs devices if asked.</summary>
     public async Task ChangePasswordAsync(
-        SessionState session, string currentPassword, string newPassword, CancellationToken cancellationToken)
+        SessionState session, string currentPassword, string newPassword, bool unpairDevices,
+        CancellationToken cancellationToken)
     {
         await throttle.ReserveAsync(Throttle.Password, cancellationToken);
         var account = (await users.FindByIdAsync(session.OwnerId.ToString()))!;
@@ -228,6 +250,12 @@ public sealed class OwnerService
             await sessions.RevokeAllAsync(session.SessionId, cancel);
             await log.RecordAsync(
                 SecurityEventTypes.PasswordChanged, SecurityLog.Owner, session.SessionId, null, cancel);
+            if (unpairDevices && await devices.RevokeAllAsync(cancel))
+            {
+                await log.RecordAsync(
+                    SecurityEventTypes.DevicesUnpaired, SecurityLog.Owner, session.SessionId, null, cancel);
+            }
+
             return true;
         }, cancellationToken);
     }
@@ -241,10 +269,10 @@ public sealed class OwnerService
     {
         if (password is not null)
         {
-            await RequirePasswordAsync(session.OwnerId, password, cancellationToken);
+            await RequirePasswordAsync(session.OwnerId, password, false, cancellationToken);
         }
         else if ((await GetProfileAsync(cancellationToken)).SetupStep != SetupStep.RecoveryCodes
-            || clock.GetCurrentInstant() - session.AuthenticatedAt > RecentAuthentication)
+            || clock.GetCurrentInstant() - session.AuthenticatedAt > Sessions.RecentPassword)
         {
             throw new RequestRefusedException("auth.password_required", FailureKind.Forbidden);
         }
@@ -289,6 +317,7 @@ public sealed class OwnerService
                 ?? throw new RequestRefusedException("setup.required", FailureKind.Conflict);
             var code = await hostCodes.IssueAsync(HostCodes.Reset, cancel);
             await sessions.RevokeAllAsync(null, cancel);
+            await devices.RevokeAllAsync(cancel);
             await throttle.ResetAsync(Throttle.Recovery, cancel);
             await log.RecordAsync(
                 SecurityEventTypes.ResetCodeIssued, SecurityLog.HostConsole, null, null, cancel);
@@ -303,16 +332,20 @@ public sealed class OwnerService
         }
     }
 
-    private async Task RequirePasswordAsync(Guid ownerId, string password, CancellationToken cancellationToken)
+    private static string PasswordScope(bool network) => network ? Throttle.NetworkPassword : Throttle.Password;
+
+    private async Task RequirePasswordAsync(
+        Guid ownerId, string password, bool network, CancellationToken cancellationToken)
     {
-        await throttle.ReserveAsync(Throttle.Password, cancellationToken);
+        var scope = PasswordScope(network);
+        await throttle.ReserveAsync(scope, cancellationToken);
         var account = await users.FindByIdAsync(ownerId.ToString());
         if (!await PasswordMatchesAsync(account, password))
         {
             throw RequestRefusedException.Field("password", "password.incorrect");
         }
 
-        await throttle.ResetAsync(Throttle.Password, cancellationToken);
+        await throttle.ResetAsync(scope, cancellationToken);
     }
 
     /// <summary>Identity rehashes the stored value here when its parameters have moved on.</summary>

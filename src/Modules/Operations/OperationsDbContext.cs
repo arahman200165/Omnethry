@@ -16,6 +16,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
 
     public DbSet<StoredJob> Jobs => Set<StoredJob>();
 
+    public DbSet<LanListenerSetting> LanListeners => Set<LanListenerSetting>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -25,6 +27,13 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             entity.Property(i => i.Id).ValueGeneratedNever();
             entity.Property(i => i.Singleton);
             entity.HasIndex(i => i.Singleton).IsUnique();
+        });
+        modelBuilder.Entity<LanListenerSetting>(entity =>
+        {
+            entity.ToTable("lan_listener", table => table.HasCheckConstraint("ck_lan_listener_singleton", "singleton"));
+            entity.HasKey(l => l.Singleton);
+            entity.Property(l => l.Singleton).ValueGeneratedNever();
+            entity.Property(l => l.Address).HasMaxLength(45);
         });
         modelBuilder.Entity<StoredReceipt>(entity =>
         {

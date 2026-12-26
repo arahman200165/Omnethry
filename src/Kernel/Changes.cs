@@ -15,6 +15,12 @@ public static class ChangeTopics
     /// <summary>A session began, ended, locked or unlocked. A locked client hears only this.</summary>
     public const string Session = "session";
 
+    /// <summary>A device was paired, renamed or unpaired.</summary>
+    public const string Devices = "devices";
+
+    /// <summary>The home-network listener was turned on or off, or failed to start.</summary>
+    public const string Network = "network";
+
     /// <summary>Keeps an idle connection open.</summary>
     public const string Ping = "ping";
 }
