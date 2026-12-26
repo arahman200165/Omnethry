@@ -20,7 +20,7 @@
   "inspector.open": "Show details",
   "inspector.close": "Close details",
   "theme.label": "Theme",
-  "theme.system": "System",
+  "theme.system": "Match device",
   "theme.dark": "Dark",
   "theme.light": "Light",
   "host.label": "Host",

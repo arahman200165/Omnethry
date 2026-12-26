@@ -7,13 +7,13 @@ services:
     environment:
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "127.0.0.1:54329:5432"
+      - '127.0.0.1:54329:5432'
     volumes:
       - data:/var/lib/postgresql
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       # Over TCP, so the temporary server used during initialisation does not count.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "omnethry", "-U", "omnethry_app"]
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-d', 'omnethry', '-U', 'omnethry_app']
       interval: 2s
       retries: 30
 volumes:
