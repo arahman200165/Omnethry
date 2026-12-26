@@ -1,0 +1,41 @@
+<a class="skip" href="#content" (click)="skipToContent($event, content)">{{ 'nav.skipToContent' | t }}</a>
+
+<nav [attr.aria-label]="'nav.label' | t">
+  <ul>
+    @for (item of items; track item.path) {
+    <li>
+      <a
+        [routerLink]="item.path"
+        queryParamsHandling="preserve"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        [attr.data-accent]="item.icon"
+      >
+        <app-icon [name]="item.icon" />
+        <span>{{ item.label | t }}</span>
+      </a>
+    </li>
+    }
+  </ul>
+</nav>
+
+<div class="frame">
+  <main #content id="content" tabindex="-1">
+    <header>
+      <h1>{{ page().titleKey | t }}</h1>
+      <app-host-indicator />
+      @if (showOpener()) {
+      <button type="button" class="button" aria-haspopup="dialog" (click)="openDrawer()">
+        {{ 'inspector.open' | t }}
+      </button>
+      }
+    </header>
+    <router-outlet />
+  </main>
+
+  @if (showPane()) {
+  <aside aria-labelledby="inspector-title">
+    <app-inspector />
+  </aside>
+  }
+</div>

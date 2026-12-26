@@ -1,0 +1,33 @@
+{
+  "name": "omnethry",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": {
+    "node": "^24.15.0"
+  },
+  "workspaces": [
+    "clients/web",
+    "clients/android",
+    "packages/contracts",
+    "packages/design",
+    "tests/e2e"
+  ],
+  "scripts": {
+    "generate": "npm run generate -w @omnethry/design && npm run generate -w @omnethry/contracts",
+    "build": "npm run build -w @omnethry/web",
+    "lint": "npm run lint --workspaces --if-present && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "e2e": "npm run e2e -w @omnethry/e2e"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  }
+}

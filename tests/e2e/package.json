@@ -1,0 +1,16 @@
+{
+  "name": "@omnethry/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@axe-core/playwright": "^4.11.0",
+    "@types/node": "^24.0.0"
+  }
+}

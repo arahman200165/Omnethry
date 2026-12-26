@@ -1,0 +1,16 @@
+**/dist
+**/.angular
+**/.expo
+clients/android/android
+package-lock.json
+**/packages.lock.json
+playwright-report
+test-results
+# Generated code and documents
+packages/contracts/openapi.json
+packages/contracts/src/schema.d.ts
+packages/design/tokens.css
+src/**/Migrations
+# Planning documents keep their authored layout
+*.md
+*.cs

@@ -1,0 +1,84 @@
+/* Generated from src/tokens.ts by scripts/generate-css.ts. Do not edit. */
+:root {
+  color-scheme: dark;
+  --color-canvas: #101216;
+  --color-surface: #171a20;
+  --color-surface-raised: #1f232b;
+  --color-surface-hover: #282d37;
+  --color-border: #333a46;
+  --color-border-strong: #6b7689;
+  --color-text: #eef0f4;
+  --color-text-muted: #a9b2c1;
+  --color-accent: #1e66f0;
+  --color-on-accent: #ffffff;
+  --color-accent-text: #74a9ff;
+  --color-focus: #8cb9ff;
+  --color-success: #3ddc97;
+  --color-warning: #ffc247;
+  --color-danger: #ff6b7a;
+  --color-today: #ffb020;
+  --color-inbox: #2fd4e6;
+  --color-library: #b48cff;
+  --color-more: #ff7ab8;
+  --space-xs: 0.25rem;
+  --space-s: 0.5rem;
+  --space-m: 0.75rem;
+  --space-l: 1rem;
+  --space-xl: 1.5rem;
+  --space-xxl: 2rem;
+  --radius-control: 0.375rem;
+  --radius-panel: 0.625rem;
+  --font-small: 0.8125rem;
+  --font-body: 1rem;
+  --font-title: 1.25rem;
+  --font-heading: 1.5rem;
+  --touch-target: 3rem;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-canvas: #f7f9fc;
+  --color-surface: #ffffff;
+  --color-surface-raised: #eef2f8;
+  --color-surface-hover: #e3e9f3;
+  --color-border: #d3dbe8;
+  --color-border-strong: #6f7b8f;
+  --color-text: #14171d;
+  --color-text-muted: #4b5566;
+  --color-accent: #0b57d0;
+  --color-on-accent: #ffffff;
+  --color-accent-text: #0a4fc2;
+  --color-focus: #0b57d0;
+  --color-success: #0a7a4b;
+  --color-warning: #8a5a00;
+  --color-danger: #c31d34;
+  --color-today: #9a5b00;
+  --color-inbox: #00707e;
+  --color-library: #6d35d4;
+  --color-more: #b81d6c;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --color-canvas: #f7f9fc;
+    --color-surface: #ffffff;
+    --color-surface-raised: #eef2f8;
+    --color-surface-hover: #e3e9f3;
+    --color-border: #d3dbe8;
+    --color-border-strong: #6f7b8f;
+    --color-text: #14171d;
+    --color-text-muted: #4b5566;
+    --color-accent: #0b57d0;
+    --color-on-accent: #ffffff;
+    --color-accent-text: #0a4fc2;
+    --color-focus: #0b57d0;
+    --color-success: #0a7a4b;
+    --color-warning: #8a5a00;
+    --color-danger: #c31d34;
+    --color-today: #9a5b00;
+    --color-inbox: #00707e;
+    --color-library: #6d35d4;
+    --color-more: #b81d6c;
+  }
+}

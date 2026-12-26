@@ -1,0 +1,143 @@
+:host {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-block-size: 100dvh;
+}
+
+.skip {
+  position: absolute;
+  inset-block-start: -10rem;
+  inset-inline-start: var(--space-s);
+  z-index: 1;
+  padding: var(--space-m);
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.skip:focus {
+  inset-block-start: var(--space-s);
+}
+
+nav {
+  border-inline-end: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+ul {
+  display: flex;
+  position: sticky;
+  inset-block-start: 0;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-s);
+  list-style: none;
+}
+
+nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-inline-size: 5rem;
+  min-block-size: 3.5rem;
+  padding: var(--space-s);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  font-size: var(--font-small);
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+nav a.active {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+[data-accent='today'] app-icon {
+  color: var(--color-today);
+}
+
+[data-accent='inbox'] app-icon {
+  color: var(--color-inbox);
+}
+
+[data-accent='library'] app-icon {
+  color: var(--color-library);
+}
+
+[data-accent='more'] app-icon {
+  color: var(--color-more);
+}
+
+.frame {
+  display: flex;
+  min-inline-size: 0;
+}
+
+main {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--space-l) var(--space-xl);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  margin-block-end: var(--space-l);
+}
+
+h1 {
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: var(--font-heading);
+}
+
+aside {
+  flex: 0 0 22rem;
+}
+
+@media (width < 768px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+  }
+
+  nav {
+    position: sticky;
+    order: 1;
+    inset-block-end: 0;
+    border-block-start: 1px solid var(--color-border);
+    border-inline-end: 0;
+  }
+
+  ul {
+    position: static;
+    flex-direction: row;
+    justify-content: space-around;
+  }
+
+  li {
+    flex: 1;
+  }
+
+  nav a {
+    min-inline-size: 0;
+  }
+
+  main {
+    padding: var(--space-l);
+  }
+}

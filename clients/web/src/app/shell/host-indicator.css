@@ -1,0 +1,33 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-small);
+}
+
+.dot {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+[data-state='ready'] .dot {
+  background: var(--color-success);
+}
+
+[data-state='unavailable'] .dot {
+  background: var(--color-warning);
+}
+
+[data-state='unreachable'] .dot {
+  background: var(--color-danger);
+}
