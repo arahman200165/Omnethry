@@ -242,7 +242,8 @@ export function titleFrom(body: string, fallback: string): string {
             ? block.text.split('\n')[0]
             : '';
     const trimmed = line?.trim();
-    if (trimmed) return trimmed.slice(0, 200);
+    // By characters, so that one made of two code units is never cut in half.
+    if (trimmed) return Array.from(trimmed).slice(0, 200).join('');
   }
 
   return fallback;

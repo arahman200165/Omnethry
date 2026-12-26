@@ -523,6 +523,7 @@
   "lens.saved": "Lenses saved",
   "lens.empty": "Nothing here carries a tag of the {lens} lens.",
   "drafts.title": "Note drafts",
+  "drafts.failing": "This draft could not be stored in the browser. Keep this tab open until it is saved.",
   "drafts.keep": "Keep drafts on this computer",
   "drafts.keep.hint": "Unsaved note text is stored encrypted in this browser for up to 7 days, so a crash or reload does not lose it. Do not use this on a shared computer.",
   "drafts.signOutWarning": "Signing out discards note changes that are not saved. Sign out anyway?",

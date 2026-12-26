@@ -90,6 +90,12 @@ export class NoteSync {
   /** Counts the times `current` was replaced from outside, so that an editor knows to redraw. */
   replaced = 0;
 
+  /**
+   * Set while working from a draft alone, without ever having read the host's copy. There is then
+   * nothing to compare with or go back to: to discard, drop this and read the note again.
+   */
+  unseen = false;
+
   private readonly options: NoteSyncOptions;
   private readonly listeners = new Set<() => void>();
   private inflight: NoteCommand | null = null;
@@ -106,7 +112,8 @@ export class NoteSync {
     this.version = saved.version;
 
     const draft = options.draft;
-    if (draft && !this.same(draft, this.saved)) {
+    this.unseen = !!draft && !options.saved && draft.version > 0;
+    if (draft && (this.unseen || !this.same(draft, this.saved))) {
       this.current = { title: draft.title, body: draft.body };
       this.version = draft.version;
       this.state = 'paused';
@@ -124,6 +131,7 @@ export class NoteSync {
 
   /** Whether there is text the host does not have. */
   get dirty(): boolean {
+    if (this.unseen) return true;
     if (this.version === 0 && !this.current.title.trim() && !this.current.body.trim()) return false;
     return !this.same(this.current, this.saved);
   }
@@ -177,9 +185,26 @@ export class NoteSync {
   /** The note was read again, after a notice that it changed. */
   remote(note: SavedNote | null): void {
     // While sending, the answer will say whether this collided.
-    if (this.sending || !note || note.version <= this.version) return;
-    if (!this.dirty || this.same(this.current, note)) this.adopt(note);
-    else this.collide(note);
+    if (this.sending || !note || note.version < this.version) return;
+    if (note.version === this.version) {
+      if (!this.unseen) return;
+      // The copy the draft was written against, seen at last.
+      this.unseen = false;
+      this.saved = { title: note.title, body: note.body };
+      if (!this.dirty) this.adopt(note);
+    } else if (this.wasSent(note)) {
+      // Our own change, whose reply was lost. What was typed since is still to be saved.
+      if (this.inflight!.type === 'note.save_version') this.wantedVersion = null;
+      this.inflight = null;
+      this.saved = { title: note.title, body: note.body };
+      this.version = note.version;
+      if (!this.dirty && !this.wantedVersion) this.adopt(note);
+    } else if (!this.dirty || this.same(this.current, note)) {
+      this.adopt(note);
+    } else {
+      this.collide(note);
+    }
+
     this.changed();
   }
 
@@ -212,11 +237,13 @@ export class NoteSync {
     else await this.sending;
   }
 
-  /** Throws the unsaved text away. */
+  /** Throws the unsaved text away. See `unseen` for when there is nothing to go back to. */
   discard(): void {
     this.clearTimers();
     this.inflight = null;
+    this.wantedVersion = null;
     this.theirs = null;
+    if (this.unseen) return;
     this.current = this.saved;
     this.state = 'saved';
     this.error = null;
@@ -265,6 +292,7 @@ export class NoteSync {
       this.inflight = null;
       this.version = Number(receipt.contentVersion ?? this.version + 1);
       this.saved = sent;
+      this.unseen = false;
       if (command.type === 'note.save_version') this.wantedVersion = null;
       this.state = this.dirty || this.wantedVersion ? 'pending' : 'saved';
     } catch (failure) {
@@ -277,7 +305,6 @@ export class NoteSync {
   private async failed(failure: Failure): Promise<void> {
     const { status = 0, code = 'server.error' } = failure;
     this.error = code;
-    this.wantedVersion = null;
 
     // Whether it was applied is unknown, so it is kept to be repeated exactly.
     if (status === 0 || status >= 500 || status === 401 || status === 423 || status === 429) {
@@ -286,6 +313,7 @@ export class NoteSync {
     }
 
     this.inflight = null;
+    this.wantedVersion = null;
     if (code === 'revision_conflict') {
       const theirs = await this.options.transport.read(this.noteId).catch(() => null);
       if (!theirs) {
@@ -319,8 +347,14 @@ export class NoteSync {
       : { ...base, type: 'note.save', payload };
   }
 
+  private wasSent(note: SavedNote): boolean {
+    const sent = this.inflight?.payload;
+    return !!sent && note.version === this.version + 1 && sent['body'] === note.body && sent['title'] === note.title;
+  }
+
   private adopt(note: SavedNote): void {
     this.clearTimers();
+    this.unseen = false;
     this.saved = { title: note.title, body: note.body };
     if (!this.same(this.current, note)) this.replaced++;
     this.current = this.saved;
@@ -334,6 +368,7 @@ export class NoteSync {
     this.clearTimers();
     this.inflight = null;
     this.wantedVersion = null;
+    this.unseen = false;
     this.theirs = theirs;
     this.state = 'conflict';
   }

@@ -131,8 +131,9 @@ async function open(
 
   if (session.blind && saved && session.sync.state !== 'saving') {
     // Now that the computer's text is known, start again from it with what was typed.
-    const typed = session.sync.draft;
     const draft = await drafts.find(noteId);
+    // Read after the wait, so that nothing typed during it is lost.
+    const typed = session.sync.draft;
     drop(noteId);
     return { session: create(link, noteId, { saved, draft: typed && draft ? { ...draft, ...typed } : draft }) };
   }

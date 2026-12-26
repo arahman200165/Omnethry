@@ -17,6 +17,7 @@ import { recordLink } from '@omnethry/contracts/markdown';
 import { NoteSync, NoteText, SaveState } from '@omnethry/contracts/note-sync';
 import { ApiError, describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
+import { DraftStore } from '../core/draft-store';
 import { TranslatePipe, translate } from '../core/i18n';
 import { Lenses } from '../core/lens';
 import { NoteEditors } from '../core/note-editors';
@@ -49,6 +50,8 @@ interface Spot {
   start: number;
   end: number;
   label: string;
+  /** How often the text had been replaced from outside, to tell whether the place still holds. */
+  replaced: number;
 }
 
 /** One note, written and read. It saves as the owner types and never drops what they typed. */
@@ -90,6 +93,9 @@ export class NotePage implements OnDestroy {
   protected readonly discarding = signal(false);
   protected readonly copied = signal(false);
   protected readonly limit = bodyLimit;
+  protected readonly drafts = inject(DraftStore);
+  /** The text as it was before a merge was begun, to go back to if it is given up. */
+  private beforeMerge: NoteText | null = null;
 
   private sync: NoteSync | null = null;
   private unsubscribe: (() => void) | undefined;
@@ -158,7 +164,7 @@ export class NotePage implements OnDestroy {
     const at = box.selectionStart;
     // Two brackets, just typed, ask for a record to link.
     if ((event as InputEvent).data?.endsWith('[') && box.value.slice(at - 2, at) === '[[') {
-      this.picking.set({ start: at - 2, end: at, label: '' });
+      this.picking.set({ start: at - 2, end: at, label: '', replaced: this.sync!.replaced });
     }
   }
 
@@ -170,8 +176,11 @@ export class NotePage implements OnDestroy {
     event?.preventDefault();
     const box = this.versionName()?.nativeElement;
     const name = box?.value.trim() || undefined;
-    void this.sync?.saveVersion(name);
-    if (box) box.value = '';
+    const sync = this.sync;
+    // The name stays in its box until a version has been made with it.
+    void sync?.saveVersion(name).then(() => {
+      if (box && sync.state === 'saved') box.value = '';
+    });
   }
 
   protected shortcut(event: KeyboardEvent): void {
@@ -208,7 +217,7 @@ export class NotePage implements OnDestroy {
     const box = this.bodyBox()?.nativeElement;
     if (!box) return;
     const { selectionStart: start, selectionEnd: end } = box;
-    this.picking.set({ start, end, label: box.value.slice(start, end) });
+    this.picking.set({ start, end, label: box.value.slice(start, end), replaced: this.sync!.replaced });
   }
 
   protected insert(item: LookupItem | { id: string; title: string }): void {
@@ -220,7 +229,9 @@ export class NotePage implements OnDestroy {
     const link = spot.label
       ? `[${spot.label.replace(/[[\]\\]/g, '\\$&')}](omn:${item.id})`
       : recordLink(item.id, item.title);
-    box.setRangeText(link, spot.start, spot.end, 'end');
+    const moved = spot.replaced !== this.sync!.replaced;
+    const end = box.value.length;
+    box.setRangeText(link, moved ? end : spot.start, moved ? end : spot.end, 'end');
     this.edit();
     setTimeout(() => box.focus());
   }
@@ -243,9 +254,19 @@ export class NotePage implements OnDestroy {
     void this.sync?.resolve(choice);
   }
 
-  protected saveMerged(title: HTMLInputElement, body: HTMLTextAreaElement): void {
+  protected merge(): void {
+    this.beforeMerge = this.sync!.current;
+    this.merging.set(true);
+  }
+
+  /** A merge is written straight into this editor's text, so that it is kept like any typing. */
+  protected merged(title: HTMLInputElement, body: HTMLTextAreaElement): void {
+    this.sync?.edit({ title: title.value, body: body.value });
+  }
+
+  protected abandonMerge(): void {
+    if (this.beforeMerge) this.sync?.edit(this.beforeMerge);
     this.merging.set(false);
-    void this.sync?.resolve({ title: title.value, body: body.value });
   }
 
   protected async discard(): Promise<void> {
@@ -253,8 +274,9 @@ export class NotePage implements OnDestroy {
     const sync = this.sync;
     if (!sync) return;
     const created = sync.version > 0;
-    await this.editors.discard(sync);
-    if (!created) await this.router.navigateByUrl('/library');
+    if (await this.editors.discard(sync)) return;
+    if (created) await this.show(this.id());
+    else await this.router.navigateByUrl('/library');
   }
 
   protected async copy(): Promise<void> {
@@ -292,6 +314,8 @@ export class NotePage implements OnDestroy {
     this.previewing.set(false);
     this.picking.set(null);
     this.merging.set(false);
+    this.discarding.set(false);
+    this.copied.set(false);
 
     // A new note exists only here until its first words are saved.
     if (id === null) {
@@ -347,6 +371,7 @@ export class NotePage implements OnDestroy {
 
   private attach(sync: NoteSync): void {
     this.sync = sync;
+    this.editors.hold(sync);
     this.replaced = sync.replaced;
     let version = sync.version;
     this.unsubscribe = sync.subscribe(() => {
@@ -362,6 +387,8 @@ export class NotePage implements OnDestroy {
       }
     });
     this.publish();
+    // Boxes that stayed on screen still hold what they held before.
+    this.fill();
   }
 
   private publish(): void {

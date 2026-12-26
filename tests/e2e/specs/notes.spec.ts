@@ -172,6 +172,52 @@ test('keeps drafts through a reload when the owner turns that on', async ({ page
   await expect(body(page)).toHaveValue('only in this browser');
 });
 
+test('never carries one note’s text into another', async ({ page }) => {
+  const second = await newNote(page, 'Synthetic second', 'the second note');
+  await newNote(page, 'Synthetic first', 'first ');
+  await page.getByRole('button', { name: 'Link to a record' }).click();
+  const picker = page.getByRole('dialog', { name: 'Link to a record' });
+  await picker.getByLabel('Title').fill('Synthetic second');
+  await picker.getByRole('button', { name: /Synthetic second/ }).click();
+  await expect(state(page)).toHaveText('Saved');
+  await preview(page);
+  await page.locator('app-markdown').getByRole('link', { name: 'Synthetic second' }).click();
+  await expect(page).toHaveURL(second);
+
+  // The second note holds unsaved text, so it is still in memory when it is returned to.
+  await page.route(commands, (route) => route.abort());
+  await body(page).fill('unsaved in the second');
+  await expect(state(page)).toHaveText('Not saved');
+  await page.goBack();
+  await expect(title(page)).toHaveValue('Synthetic first');
+  await page.goForward();
+  await expect(title(page)).toHaveValue('Synthetic second');
+  await expect(body(page)).toHaveValue('unsaved in the second');
+  await page.unroute(commands);
+});
+
+test('discards a draft opened out of reach without emptying the note', async ({ page }) => {
+  await page.goto('/more/security');
+  await page.getByRole('checkbox', { name: 'Keep drafts on this computer' }).check();
+  const address = await newNote(page, 'Synthetic kept', 'the saved text');
+  const record = `**/api/v1/records/${address.split('/').at(-1)}`;
+  await page.route(commands, (route) => route.abort());
+  await body(page).fill('never saved');
+  await expect(state(page)).toHaveText('Not saved');
+  await page.waitForTimeout(1500);
+
+  await page.route(record, (route) => route.abort());
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(body(page)).toHaveValue('never saved');
+  await page.unroute(record);
+  await page.unroute(commands);
+
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard changes' }).click();
+  await expect(body(page)).toHaveValue('the saved text');
+});
+
 test('says when a linked record is in the trash, and blocks saving there', async ({ page }) => {
   await page.goto('/library');
   await row(page, 'Synthetic renamed').getByRole('link').click();

@@ -238,3 +238,64 @@ test('discarding goes back to what is saved', async () => {
   assert.equal(sync.current.body, 'start');
   assert.equal(sync.draft, null);
 });
+
+test('a draft opened without the host copy is never mistaken for an empty note', async () => {
+  const draft = { noteId: 'note', title: 'Title', body: 'mine', version: 1 };
+  const sync = editor({ saved: null, draft });
+  assert.equal(sync.unseen, true);
+
+  // Erasing everything is still a change to send, and discarding cannot go back to nothing.
+  sync.edit({ title: '', body: '' });
+  assert.equal(sync.dirty, true);
+  type(sync, 'mine');
+  sync.discard();
+  assert.equal(sync.current.body, 'mine');
+
+  // Once read, at the version the draft was written against, there is something to go back to.
+  sync.remote({ ...host.note! });
+  assert.equal(sync.unseen, false);
+  assert.equal(sync.state, 'paused');
+  sync.discard();
+  assert.equal(sync.current.body, 'start');
+});
+
+test('its own change with a lost reply is not a collision', async () => {
+  const sync = editor();
+  host.down = 'after';
+  type(sync, 'sent');
+  await wait(2000);
+  type(sync, 'sent, and typed since');
+
+  sync.remote({ ...host.note! });
+  assert.equal(sync.state, 'paused');
+  assert.equal(sync.theirs, null);
+  assert.equal(sync.version, 2);
+
+  host.down = false;
+  await sync.save();
+  assert.equal(host.note!.body, 'sent, and typed since');
+  assert.equal(sync.state, 'saved');
+});
+
+test('a version asked for while the host is away is still made', async () => {
+  const sync = editor();
+  host.down = 'before';
+  type(sync, 'kept');
+  await wait(2000);
+  await sync.saveVersion('named');
+
+  host.down = false;
+  await sync.save();
+  const version = host.sent.find((command) => command.type === 'note.save_version' && command.payload['name']);
+  assert.equal(version?.payload['name'], 'named');
+  assert.equal(sync.state, 'saved');
+});
+
+test('keeps a merge typed during a collision', () => {
+  const sync = editor();
+  type(sync, 'mine');
+  sync.remote(host.elsewhere('theirs'));
+  type(sync, 'mine and theirs');
+  assert.equal(sync.state, 'conflict');
+  assert.equal(sync.draft?.body, 'mine and theirs');
+});

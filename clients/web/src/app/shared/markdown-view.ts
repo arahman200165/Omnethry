@@ -28,11 +28,12 @@ export class MarkdownView {
     return this.known().get(id);
   }
 
-  protected path(link: LinkInfo | undefined): string[] {
-    return link?.kind === 'note' ? ['/notes', link.id] : ['/library'];
+  // What is not yet known about goes to the note screen, which sends anything else on to the Library.
+  protected path(id: string, link: LinkInfo | undefined): string[] {
+    return link?.kind && link.kind !== 'note' ? ['/library'] : ['/notes', id];
   }
 
   protected query(id: string, link: LinkInfo | undefined): Record<string, string> {
-    return link?.kind === 'note' ? {} : { item: id };
+    return link?.kind && link.kind !== 'note' ? { item: id } : {};
   }
 }

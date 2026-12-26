@@ -7,7 +7,14 @@ const database = 'omnethry-drafts';
 const table = 'drafts';
 export const draftLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
+/** A draft as it is stored. Each editor writes its own, so that two tabs never share one. */
+export interface KeptDraft extends NoteDraft {
+  key: string;
+  savedAt: number;
+}
+
 interface Stored {
+  key: string;
   noteId: string;
   savedAt: number;
   iv: Uint8Array<ArrayBuffer>;
@@ -22,18 +29,31 @@ interface Stored {
 export class DraftStore {
   private readonly session = inject(Session);
   private readonly on = signal(readFlag());
-  private key: Promise<CryptoKey> | null = null;
+  private secret: Promise<CryptoKey> | null = null;
+  private readonly refused = signal(false);
 
   readonly enabled = this.on.asReadonly();
+  /** A draft could not be stored, so the text is only in this tab. */
+  readonly failing = this.refused.asReadonly();
 
   constructor() {
     effect(() => {
-      // Asked for again after a lock or a new sign-in.
-      if (this.session.view() !== 'shell') untracked(() => (this.key = null));
+      // Asked for again after a lock or a new sign-in. Fetched ahead of need, so that a draft can
+      // still be written once the host has gone.
+      const shell = this.session.view() === 'shell';
+      const on = this.on();
+      untracked(() => {
+        if (!shell) this.secret = null;
+        else if (on) void this.cryptoKey().catch(() => undefined);
+      });
     });
     // Signing out throws stored drafts away, and so does a host with no owner.
     effect(() => {
       if (this.session.signOuts() > 0 || this.session.view() === 'setup') untracked(() => void this.clear());
+    });
+    // Turned on or off in another tab.
+    addEventListener('storage', (event) => {
+      if (event.key === flag || event.key === null) this.on.set(readFlag());
     });
   }
 
@@ -48,38 +68,54 @@ export class DraftStore {
     if (!on) await this.clear();
   }
 
-  async put(draft: NoteDraft): Promise<void> {
+  async put(draft: NoteDraft, key: string): Promise<void> {
     if (!this.on()) return;
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const plain = new TextEncoder().encode(JSON.stringify(draft));
-    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.cryptoKey(), plain);
-    await this.run('readwrite', (store) => store.put({ noteId: draft.noteId, savedAt: Date.now(), iv, data }));
+    try {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const plain = new TextEncoder().encode(JSON.stringify(draft));
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.cryptoKey(), plain);
+      const stored: Stored = { key, noteId: draft.noteId, savedAt: Date.now(), iv, data };
+      await this.run('readwrite', (store) => store.put(stored));
+      this.refused.set(false);
+    } catch (error) {
+      this.refused.set(true);
+      throw error;
+    }
   }
 
-  async delete(noteId: string): Promise<void> {
-    await this.run('readwrite', (store) => store.delete(noteId));
+  /** With `savedAt`, only if nothing has been written there since it was read. */
+  async delete(key: string, savedAt?: number): Promise<void> {
+    await this.run('readwrite', (store) => {
+      if (savedAt === undefined) return store.delete(key);
+      const found = store.get(key);
+      found.onsuccess = () => {
+        if ((found.result as Stored | undefined)?.savedAt === savedAt) store.delete(key);
+      };
+      return found;
+    });
   }
 
-  async get(noteId: string): Promise<NoteDraft | undefined> {
+  /** The draft written last for a note. */
+  async get(noteId: string): Promise<KeptDraft | undefined> {
     return (await this.all()).find((draft) => draft.noteId === noteId);
   }
 
-  /** Every draft that can still be read. Old and unreadable ones are removed on the way. */
-  async all(): Promise<NoteDraft[]> {
+  /** Every draft that can still be read, newest first. Old and unreadable ones are removed. */
+  async all(): Promise<KeptDraft[]> {
     if (!this.on()) return [];
     const stored = await this.run<Stored[]>('readonly', (store) => store.getAll() as IDBRequest<Stored[]>);
     if (!stored?.length) return [];
 
-    const key = await this.cryptoKey();
-    const drafts: NoteDraft[] = [];
-    for (const { noteId, savedAt, iv, data } of stored) {
+    const secret = await this.cryptoKey();
+    const drafts: KeptDraft[] = [];
+    for (const { key, savedAt, iv, data } of stored.sort((x, y) => y.savedAt - x.savedAt)) {
       try {
         if (Date.now() - savedAt > draftLifetimeMs) throw new Error('expired');
-        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
-        drafts.push(JSON.parse(new TextDecoder().decode(plain)) as NoteDraft);
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, secret, data);
+        drafts.push({ ...(JSON.parse(new TextDecoder().decode(plain)) as NoteDraft), key, savedAt });
       } catch {
         // Expired, or written under a key the host no longer has.
-        await this.delete(noteId);
+        await this.delete(key, savedAt);
       }
     }
 
@@ -105,19 +141,19 @@ export class DraftStore {
   }
 
   private cryptoKey(): Promise<CryptoKey> {
-    this.key ??= this.session.draftKey().then((value) => {
+    this.secret ??= this.session.draftKey().then((value) => {
       const bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
       return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
     });
-    this.key.catch(() => (this.key = null));
-    return this.key;
+    this.secret.catch(() => (this.secret = null));
+    return this.secret;
   }
 
   private run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest): Promise<T | undefined> {
     if (typeof indexedDB === 'undefined') return Promise.resolve(undefined);
     return new Promise((resolve, reject) => {
       const open = indexedDB.open(database, 1);
-      open.onupgradeneeded = () => open.result.createObjectStore(table, { keyPath: 'noteId' });
+      open.onupgradeneeded = () => open.result.createObjectStore(table, { keyPath: 'key' });
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;

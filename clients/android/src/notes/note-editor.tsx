@@ -41,7 +41,8 @@ export function NoteEditor({
     () => session.changes,
   );
   const [mode, setMode] = useState<'write' | 'preview'>('write');
-  const [picking, setPicking] = useState<{ replace: Selection; initial: string } | null>(null);
+  // `replaced` tells whether the text was swapped from outside while the picker was open.
+  const [picking, setPicking] = useState<{ replace: Selection; initial: string; replaced: number } | null>(null);
   const [versionName, setVersionName] = useState('');
   const [discarding, setDiscarding] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -98,12 +99,14 @@ export function NoteEditor({
   const type = (body: string) => {
     const opened = linkOpened(sync.current.body, body);
     edit({ body });
-    if (opened !== null && !offline) setPicking({ replace: { start: opened - 2, end: opened }, initial: '' });
+    if (opened !== null && !offline) {
+      setPicking({ replace: { start: opened - 2, end: opened }, initial: '', replaced: sync.replaced });
+    }
   };
 
   const openPicker = () => {
     const { start, end } = selection();
-    setPicking({ replace: { start, end }, initial: sync.current.body.slice(start, end) });
+    setPicking({ replace: { start, end }, initial: sync.current.body.slice(start, end), replaced: sync.replaced });
   };
 
   const discard = () => {
@@ -267,7 +270,9 @@ export function NoteEditor({
           onClose={() => setPicking(null)}
           onPick={(id, title) => {
             setPicking(null);
-            put(insert(sync.current.body, picking.replace, recordLink(id, title)));
+            const end = sync.current.body.length;
+            const place = picking.replaced === sync.replaced ? picking.replace : { start: end, end };
+            put(insert(sync.current.body, place, recordLink(id, title)));
           }}
         />
       )}
@@ -277,25 +282,27 @@ export function NoteEditor({
 
 /** The note changed elsewhere: both texts, and the owner's choice between them. */
 function Collision({ sync, offline }: { sync: NoteSync; offline: boolean }) {
-  const [merged, setMerged] = useState<NoteText | null>(null);
+  // A merge is written straight into the editor's text, so that it is kept like any typing.
+  // What was there before is remembered, to go back to if the merge is given up.
+  const [before, setBefore] = useState<NoteText | null>(null);
   const theirs = sync.theirs!;
   const mine = { title: sync.current.title.trim() || untitled(sync.current.body), body: sync.current.body };
 
   return (
     <Panel title={t('collision.title')}>
-      {merged ? (
+      {before ? (
         <>
           <Field
             label={t('note.title')}
-            value={merged.title}
-            onChangeText={(title) => setMerged({ ...merged, title })}
+            value={sync.current.title}
+            onChangeText={(title) => sync.edit({ ...sync.current, title })}
             maxLength={500}
             autoCorrect
           />
           <Field
             label={t('collision.mergeLabel')}
-            value={merged.body}
-            onChangeText={(body) => setMerged({ ...merged, body })}
+            value={sync.current.body}
+            onChangeText={(body) => sync.edit({ ...sync.current, body })}
             multiline
             autoCorrect
             autoCapitalize="sentences"
@@ -305,9 +312,15 @@ function Collision({ sync, offline }: { sync: NoteSync; offline: boolean }) {
               label={t('collision.saveMerged')}
               primary
               disabled={offline}
-              onPress={() => void sync.resolve(merged)}
+              onPress={() => void sync.resolve('mine')}
             />
-            <Button label={t('common.cancel')} onPress={() => setMerged(null)} />
+            <Button
+              label={t('common.cancel')}
+              onPress={() => {
+                sync.edit(before);
+                setBefore(null);
+              }}
+            />
           </View>
         </>
       ) : (
@@ -320,7 +333,13 @@ function Collision({ sync, offline }: { sync: NoteSync; offline: boolean }) {
           <View style={styles.actions}>
             <Button label={t('collision.keepMine')} disabled={offline} onPress={() => void sync.resolve('mine')} />
             <Button label={t('collision.takeSaved')} onPress={() => void sync.resolve('theirs')} />
-            <Button label={t('collision.merge')} onPress={() => setMerged(mine)} />
+            <Button
+              label={t('collision.merge')}
+              onPress={() => {
+                sync.edit(mine);
+                setBefore(mine);
+              }}
+            />
           </View>
         </>
       )}

@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { titleFrom } from '@omnethry/contracts/markdown';
 import { NoteCommand, NoteDraft, NoteSync, NoteTransport, SavedNote } from '@omnethry/contracts/note-sync';
 import { Changes } from './changes';
-import { DraftStore } from './draft-store';
+import { DraftStore, KeptDraft } from './draft-store';
 import { translate } from './i18n';
 import { RecordDetail, Records } from './records';
 import { Session } from './session';
@@ -24,6 +24,10 @@ export class NoteEditors {
   private readonly open = new Map<string, NoteSync>();
   private readonly opening = new Map<string, Promise<NoteSync | null>>();
   private readonly writes = new Map<string, ReturnType<typeof setTimeout>>();
+  /** How many screens show each editor. */
+  private readonly shown = new Map<NoteSync, number>();
+  /** Where each editor keeps its draft, and the stored draft it was opened from. */
+  private readonly kept = new Map<NoteSync, { key: string; from?: { key: string; savedAt: number } }>();
   private readonly count = signal(0);
 
   /** Changes whenever any note's state does. */
@@ -89,10 +93,11 @@ export class NoteEditors {
     return opening;
   }
 
-  create(id: string, saved: SavedNote | null = null, draft?: NoteDraft, tags?: string[]): NoteSync {
+  create(id: string, saved: SavedNote | null = null, draft?: NoteDraft | KeptDraft, tags?: string[]): NoteSync {
+    const editorId = crypto.randomUUID();
     const sync = new NoteSync({
       noteId: id,
-      editorId: crypto.randomUUID(),
+      editorId,
       transport: this.transport,
       saved,
       draft,
@@ -100,44 +105,72 @@ export class NoteEditors {
       newId: () => crypto.randomUUID(),
       titleFor: (body) => titleFrom(body, translate('note.untitled')),
     });
+    const from = draft && 'key' in draft ? { key: draft.key, savedAt: draft.savedAt } : undefined;
+    this.kept.set(sync, { key: `${id}/${editorId}`, from });
     sync.subscribe(() => this.changed(sync));
     this.open.set(id, sync);
+    // A stored draft that says nothing new has no reason to stay.
+    if (from && !sync.dirty) void this.drafts.delete(from.key, from.savedAt).catch(() => undefined);
     this.count.update((n) => n + 1);
     return sync;
   }
 
+  /** A screen is showing the editor, until it calls `leave`. */
+  hold(sync: NoteSync): void {
+    this.shown.set(sync, (this.shown.get(sync) ?? 0) + 1);
+  }
+
   /** The screen closed: send what is waiting, and forget the note if nothing is left to lose. */
   async leave(sync: NoteSync): Promise<void> {
+    const left = (this.shown.get(sync) ?? 1) - 1;
+    this.shown.set(sync, left);
     await sync.flush();
-    if (!sync.dirty && sync.state !== 'saving') this.forget(sync);
+    // It may have been opened again while that was on its way.
+    if (!this.shown.get(sync) && !sync.dirty && sync.state !== 'saving') this.forget(sync);
   }
 
   /** Every note with text the host does not have, including ones only kept in this browser. */
   async unsavedDrafts(): Promise<NoteDraft[]> {
     const stored = await this.drafts.all().catch(() => []);
-    const open = this.unsaved().map((sync) => sync.draft!);
-    return [...open, ...stored.filter((draft) => !this.open.has(draft.noteId))];
+    const drafts = new Map<string, NoteDraft>();
+    for (const sync of this.unsaved()) drafts.set(sync.noteId, sync.draft!);
+    for (const draft of stored)
+      if (!this.open.has(draft.noteId) && !drafts.has(draft.noteId)) drafts.set(draft.noteId, draft);
+    return [...drafts.values()];
   }
 
   unsaved(): NoteSync[] {
     return [...this.open.values()].filter((sync) => sync.dirty);
   }
 
-  async discard(sync: NoteSync): Promise<void> {
+  /**
+   * Throws unsaved text away. Says false if the editor went with it, either because the note was
+   * never created or because the host's copy was never read and has to be fetched afresh.
+   */
+  async discard(sync: NoteSync): Promise<boolean> {
+    const keep = sync.version > 0 && !sync.unseen;
+    const kept = this.kept.get(sync);
     sync.discard();
-    await this.drafts.delete(sync.noteId).catch(() => undefined);
-    // A note that was never created has nothing to go back to.
-    if (sync.version === 0) this.forget(sync);
+    if (kept) {
+      await this.drafts.delete(kept.key).catch(() => undefined);
+      if (kept.from) await this.drafts.delete(kept.from.key, kept.from.savedAt).catch(() => undefined);
+    }
+    if (!keep) this.forget(sync);
+    return keep;
   }
 
   async discardAll(): Promise<void> {
     for (const sync of [...this.open.values()]) this.forget(sync);
     for (const timer of this.writes.values()) clearTimeout(timer);
     this.writes.clear();
+    this.kept.clear();
     await this.drafts.clear().catch(() => undefined);
   }
 
   private forget(sync: NoteSync): void {
+    clearTimeout(this.writes.get(sync.noteId));
+    this.shown.delete(sync);
+    this.kept.delete(sync);
     sync.dispose();
     this.open.delete(sync.noteId);
     this.count.update((n) => n + 1);
@@ -158,11 +191,25 @@ export class NoteEditors {
     clearTimeout(this.writes.get(sync.noteId));
     const store = () => {
       this.writes.delete(sync.noteId);
-      const draft = sync.draft;
-      void (draft ? this.drafts.put(draft) : this.drafts.delete(sync.noteId)).catch(() => undefined);
+      void this.keep(sync).catch(() => undefined);
     };
     // Soon after typing, and at once when there is nothing left to keep.
     if (sync.draft && this.drafts.enabled()) this.writes.set(sync.noteId, setTimeout(store, 500));
     else store();
+  }
+
+  private async keep(sync: NoteSync): Promise<void> {
+    const kept = this.kept.get(sync);
+    if (!kept) return;
+    const draft = sync.draft;
+    if (draft) await this.drafts.put(draft, kept.key);
+    else await this.drafts.delete(kept.key);
+
+    // What this editor was opened from is now held here, unless another tab has written to it since.
+    const { from } = kept;
+    if (from) {
+      kept.from = undefined;
+      await this.drafts.delete(from.key, from.savedAt);
+    }
   }
 }

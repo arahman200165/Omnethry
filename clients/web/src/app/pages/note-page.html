@@ -2,14 +2,17 @@
 <app-form-message [message]="failure()" />
 
 @if (view(); as view) {
+<!-- Built afresh for each note, so that nothing typed or opened for one is carried to the next. -->
+@for (key of [id()]; track key) {
 <div class="layout">
   <div class="editor">
     <h2 class="visually-hidden" dir="auto">{{ view.text.title || ('note.untitled' | t) }}</h2>
     <p class="state" role="status" [class.warning]="view.state !== 'saved' && view.state !== 'saving'">
       {{ stateKey(view.state) | t }}
     </p>
-
-    @if (view.state === 'paused' || view.state === 'blocked') {
+    @if (view.dirty && drafts.enabled() && drafts.failing()) {
+    <p class="notice" role="alert">{{ 'drafts.failing' | t }}</p>
+    } @if (view.state === 'paused' || view.state === 'blocked') {
     <div class="notice">
       <p>{{ reason(view) | t: { limit } }}</p>
       <div class="actions">
@@ -38,24 +41,36 @@
       <div class="field">
         <label for="merged-title">{{ 'note.title' | t }}</label>
         <div class="control">
-          <input #mergedTitle id="merged-title" dir="auto" maxlength="500" [value]="view.text.title" />
+          <input
+            #mergedTitle
+            id="merged-title"
+            dir="auto"
+            maxlength="500"
+            [value]="view.text.title"
+            (input)="merged(mergedTitle, mergedBody)"
+          />
         </div>
       </div>
       <div class="field">
         <label for="merged-body">{{ 'collision.mergeLabel' | t }}</label>
-        <textarea #mergedBody id="merged-body" dir="auto" rows="12" [value]="view.text.body"></textarea>
+        <textarea
+          #mergedBody
+          id="merged-body"
+          dir="auto"
+          rows="12"
+          [value]="view.text.body"
+          (input)="merged(mergedTitle, mergedBody)"
+        ></textarea>
       </div>
       <div class="actions">
-        <button type="button" class="button primary" (click)="saveMerged(mergedTitle, mergedBody)">
-          {{ 'collision.saveMerged' | t }}
-        </button>
-        <button type="button" class="button" (click)="merging.set(false)">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="button primary" (click)="resolve('mine')">{{ 'collision.saveMerged' | t }}</button>
+        <button type="button" class="button" (click)="abandonMerge()">{{ 'common.cancel' | t }}</button>
       </div>
       } @else {
       <div class="actions">
         <button type="button" class="button primary" (click)="resolve('mine')">{{ 'collision.keepMine' | t }}</button>
         <button type="button" class="button" (click)="resolve('theirs')">{{ 'collision.takeSaved' | t }}</button>
-        <button type="button" class="button" (click)="merging.set(true)">{{ 'collision.merge' | t }}</button>
+        <button type="button" class="button" (click)="merge()">{{ 'collision.merge' | t }}</button>
         <button type="button" class="button" (click)="copy()">
           {{ (copied() ? 'note.copied' : 'note.copyDraft') | t }}
         </button>
@@ -152,7 +167,7 @@
   </aside>
   }
 </div>
-} @else if (loading()) {
+} } @else if (loading()) {
 <p role="status">{{ 'common.loading' | t }}</p>
 } @else {
 <button type="button" class="button" (click)="retry()">{{ 'common.retry' | t }}</button>

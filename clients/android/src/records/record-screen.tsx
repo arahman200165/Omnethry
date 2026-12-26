@@ -134,8 +134,14 @@ export function RecordScreen({ id }: { id: string }) {
           />
         )}
         {/* The editor keeps its place as the record around it arrives, or the keyboard would be lost. */}
-        {record ? <Heading record={record} session={session} offline={offline} reload={reload} /> : null}
+        {/* A note's editor already shows its title, and nothing may push it down while it is typed in. */}
+        {record && record.kind !== 'note' ? (
+          <Heading record={record} session={session} offline={offline} reload={reload} />
+        ) : null}
         {editor}
+        {record && record.kind === 'note' ? (
+          <Heading record={record} session={session} offline={offline} reload={reload} />
+        ) : null}
         {record ? <Details record={record} session={session} offline={offline} reload={reload} /> : null}
       </Screen>
     </View>
@@ -193,7 +199,7 @@ function Heading(shown: Shown) {
     .join(' · ');
 
   return (
-    <Panel title={record.title}>
+    <Panel title={kind === 'note' ? undefined : record.title}>
       <Body muted>{state}</Body>
       {kind === 'task' && !trashed && (
         <>

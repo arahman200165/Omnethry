@@ -12,7 +12,7 @@
   >} @else {<span>{{ 'note.image' | t: { description: node.alt } }}</span>} } @case ('record') { @let link =
   target(node.id); @if (link?.state === 'hidden') {<span class="placeholder">{{ 'links.hidden' | t }}</span>} @else if
   (link?.state === 'missing') {<span class="placeholder">{{ 'links.missing' | t }}</span>} @else {
-  <a [routerLink]="path(link)" [queryParams]="query(node.id, link)" dir="auto">
+  <a [routerLink]="path(node.id, link)" [queryParams]="query(node.id, link)" dir="auto">
     @if (link?.state === 'trashed') { {{ 'links.trashed' | t: { title: node.follows ? link!.title! : node.label } }} }
     @else {{{ node.follows && link?.title ? link!.title : node.label }}}
   </a>
