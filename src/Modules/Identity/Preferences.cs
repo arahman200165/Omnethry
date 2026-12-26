@@ -112,6 +112,15 @@ public sealed record PreferenceOptions(
         Currencies4217.Split(' '));
 }
 
+internal sealed class OwnerCalendar(IdentityStoreContext database) : IOwnerCalendar
+{
+    public async Task<DateTimeZone> ZoneAsync(CancellationToken cancellationToken)
+    {
+        var zone = await database.Preferences.Select(p => p.TimeZone).SingleOrDefaultAsync(cancellationToken);
+        return (zone is null ? null : DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone)) ?? DateTimeZone.Utc;
+    }
+}
+
 public sealed class PreferencesQuery
 {
     private readonly IdentityStoreContext database;

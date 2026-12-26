@@ -6,8 +6,10 @@ namespace Omnethry.Modules.Identity;
 
 public sealed record DeviceState(Guid DeviceId, Guid OwnerId);
 
+/// <param name="PendingCaptures">Captures the device had not sent when it last said, if it has.</param>
 public sealed record DeviceSummary(
-    Guid Id, string Label, DateTimeOffset PairedAt, DateTimeOffset LastContactAt, bool Current);
+    Guid Id, string Label, DateTimeOffset PairedAt, DateTimeOffset LastContactAt, bool Current,
+    int? PendingCaptures = null, DateTimeOffset? PendingReportedAt = null);
 
 /// <summary>The paired phones and tablets. Removing one takes effect on its next request.</summary>
 public sealed class DeviceRegistry
@@ -16,6 +18,8 @@ public sealed class DeviceRegistry
     public static readonly Duration IdleExpiry = Duration.FromDays(90);
 
     public const int LongestLabel = 60;
+
+    private const int MostPendingCaptures = 100_000;
 
     /// <summary>Last contact is shown in days and hours, so it need not be written every time.</summary>
     private static readonly Duration ContactResolution = Duration.FromMinutes(1);
@@ -79,8 +83,34 @@ public sealed class DeviceRegistry
         return
         [
             .. devices.Select(d => new DeviceSummary(
-                d.Id, d.Label, d.PairedAt.ToDateTimeOffset(), d.LastContactAt.ToDateTimeOffset(), d.Id == current)),
+                d.Id, d.Label, d.PairedAt.ToDateTimeOffset(), d.LastContactAt.ToDateTimeOffset(), d.Id == current,
+                d.PendingCaptures, d.PendingReportedAt?.ToDateTimeOffset())),
         ];
+    }
+
+    /// <summary>
+    /// What a device says it has not sent yet, so that the owner sees it before unpairing. It is
+    /// the device's own activity, not a change to anything of the owner's.
+    /// </summary>
+    public async Task ReportPendingAsync(Guid deviceId, int pending, CancellationToken cancellationToken)
+    {
+        if (pending is < 0 or > MostPendingCaptures)
+        {
+            throw RequestRefusedException.Field("pendingCaptures", "count.out_of_range");
+        }
+
+        var before = await database.Devices.AsNoTracking().Where(d => d.Id == deviceId)
+            .Select(d => d.PendingCaptures).SingleOrDefaultAsync(cancellationToken);
+        Instant? now = clock.GetCurrentInstant();
+        await database.Devices.Where(d => d.Id == deviceId).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(d => d.PendingCaptures, pending)
+                .SetProperty(d => d.PendingReportedAt, now),
+            cancellationToken);
+        if (before != pending)
+        {
+            await AnnounceAsync(cancellationToken);
+        }
     }
 
     internal async Task<CredentialState?> StateAsync(Guid deviceId, CancellationToken cancellationToken)
@@ -116,16 +146,36 @@ public sealed class DeviceRegistry
         return renamed;
     }
 
-    internal Task<bool> RevokeAsync(Guid deviceId, CancellationToken cancellationToken) =>
-        RemoveAsync(database.Devices.Where(d => d.Id == deviceId), cancellationToken);
+    /// <summary>
+    /// For recovery and the host's reset code, which unpair everything without saying a phone was
+    /// lost. Phones keep what they have not sent.
+    /// </summary>
+    internal Task<bool> UnpairAllAsync(CancellationToken cancellationToken) =>
+        RemoveAsync(database.Devices, null, cancellationToken);
 
-    internal Task<bool> RevokeAllAsync(CancellationToken cancellationToken) =>
-        RemoveAsync(database.Devices, cancellationToken);
+    /// <param name="self">The device asking. Unpairing itself, it has already decided what to keep.</param>
+    internal Task<bool> RevokeAsync(Guid deviceId, Guid self, CancellationToken cancellationToken) =>
+        RemoveAsync(database.Devices.Where(d => d.Id == deviceId), self, cancellationToken);
 
-    private Task<bool> RemoveAsync(IQueryable<Device> devices, CancellationToken cancellationToken) =>
+    internal Task<bool> RevokeAllAsync(Guid self, CancellationToken cancellationToken) =>
+        RemoveAsync(database.Devices, self, cancellationToken);
+
+    private Task<bool> RemoveAsync(IQueryable<Device> devices, Guid? self, CancellationToken cancellationToken) =>
         unitOfWork.ExecuteAsync(async cancel =>
         {
             await gate.ExclusiveAsync(cancel);
+
+            // One that had already lapsed ended by itself, so it is not told it was revoked.
+            var now = clock.GetCurrentInstant();
+            var idleSince = now - IdleExpiry;
+            var revoked = self is null
+                ? []
+                : await devices.AsNoTracking()
+                    .Where(d => d.Id != self && d.LastContactAt > idleSince)
+                    .Select(d => new RevokedDevice { DeviceId = d.Id, PublicKey = d.PublicKey, RevokedAt = now })
+                    .ToListAsync(cancel);
+            database.RevokedDevices.AddRange(revoked);
+            await database.SaveChangesAsync(cancel);
             var removed = await devices.ExecuteDeleteAsync(cancel) > 0;
             if (removed)
             {

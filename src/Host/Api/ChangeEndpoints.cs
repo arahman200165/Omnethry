@@ -19,6 +19,11 @@ internal static partial class ChangeEndpoints
 {
     private const double DefaultHeartbeatSeconds = 20;
 
+    /// <summary>How long without another record notice counts as the end of a burst.</summary>
+    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(150);
+
+    private const int MostSettles = 20;
+
     public static void MapChanges(this IEndpointRouteBuilder api) =>
         // Declared as a plain result, or the description would show the stream's envelope rather than
         // the notice that each event's data holds.
@@ -98,12 +103,21 @@ internal static partial class ChangeEndpoints
         // Sends the headers at once, so that the client knows it is listening.
         yield return Item(new ChangeNotice(ChangeTopics.Ping));
 
+        var pending = new Queue<ChangeNotice>();
         while (true)
         {
-            var (open, notice) = await NextAsync(subscription.Notices, heartbeat, stop.Token);
+            var (open, notice) = pending.TryDequeue(out var queued)
+                ? (true, queued)
+                : await NextAsync(subscription.Notices, heartbeat, stop.Token);
             if (!open)
             {
                 yield break;
+            }
+
+            // A bulk change sends a notice per record. A client reads its list again either way.
+            if (notice is { Topic: ChangeTopics.Record })
+            {
+                notice = await CollapseAsync(notice, subscription.Notices, pending, stop.Token);
             }
 
             // Checked before anything is sent: a session or pairing that has ended hears nothing more.
@@ -135,6 +149,44 @@ internal static partial class ChangeEndpoints
                 yield return Item(notice);
             }
         }
+    }
+
+    /// <summary>
+    /// Waits for record notices to stop arriving. Several records changed at once then become one
+    /// notice that names none of them.
+    /// </summary>
+    private static async Task<ChangeNotice> CollapseAsync(
+        ChangeNotice first, ChannelReader<ChangeNotice> notices, Queue<ChangeNotice> others,
+        CancellationToken stop)
+    {
+        var several = false;
+        for (var quiet = 0; quiet < MostSettles; quiet++)
+        {
+            var more = false;
+            while (notices.TryRead(out var next))
+            {
+                if (next.Topic == ChangeTopics.Record)
+                {
+                    more = true;
+                    several |= next.Id != first.Id;
+                    first = several ? first : next;
+                }
+                else
+                {
+                    others.Enqueue(next);
+                }
+            }
+
+            if (quiet > 0 && !more)
+            {
+                break;
+            }
+
+            // Cancelled when the stream is ending, which the caller then notices.
+            await Task.Delay(Settle, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        return several ? new ChangeNotice(ChangeTopics.Record) : first;
     }
 
     private static SseItem<ChangeNotice> Item(ChangeNotice notice) => new(notice);

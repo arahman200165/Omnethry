@@ -130,7 +130,19 @@ public sealed class PairingService
                 .AsNoTracking()
                 .ToListAsync(cancel)).SingleOrDefault();
             var now = clock.GetCurrentInstant();
-            if (device is null || DeviceRegistry.IsIdle(device, now))
+            if (device is null)
+            {
+                // Said only to the holder of the key that was unpaired.
+                var revoked = await database.RevokedDevices.AsNoTracking()
+                    .SingleOrDefaultAsync(d => d.DeviceId == deviceId, cancel);
+                throw new RequestRefusedException(
+                    revoked is not null && Verify(revoked.PublicKey, RenewMessage(deviceId, refreshToken), signature)
+                        ? "device.revoked"
+                        : "device.unpaired",
+                    FailureKind.Unauthenticated);
+            }
+
+            if (DeviceRegistry.IsIdle(device, now))
             {
                 throw new RequestRefusedException("device.unpaired", FailureKind.Unauthenticated);
             }

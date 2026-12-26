@@ -127,6 +127,24 @@ internal sealed class Device
     public required byte[] AccessTokenHash { get; set; }
 
     public required Instant AccessExpiresAt { get; set; }
+
+    /// <summary>How many captures the device last said it had not sent.</summary>
+    public int? PendingCaptures { get; set; }
+
+    public Instant? PendingReportedAt { get; set; }
+}
+
+/// <summary>
+/// A device the owner unpaired from elsewhere. Its key is kept so that the host can tell it so, and
+/// only it: a device that is told this deletes what it had not sent.
+/// </summary>
+internal sealed class RevokedDevice
+{
+    public required Guid DeviceId { get; init; }
+
+    public required byte[] PublicKey { get; init; }
+
+    public required Instant RevokedAt { get; init; }
 }
 
 /// <summary>

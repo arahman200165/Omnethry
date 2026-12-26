@@ -65,6 +65,7 @@ public static class IdentityModule
         services.AddScoped<ISecurityAudit>(provider => provider.GetRequiredService<SecurityLog>());
         services.AddScoped<PreferencesQuery>();
         services.AddScoped<PreferencesWriter>();
+        services.AddScoped<IOwnerCalendar, OwnerCalendar>();
         services.AddScoped<HostCodes>();
         services.AddScoped<Throttle>();
         services.AddScoped(provider => new OwnerService(

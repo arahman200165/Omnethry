@@ -324,6 +324,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/device/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportDeviceStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices": {
         parameters: {
             query?: never;
@@ -364,6 +380,102 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getNetwork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getArchivedRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/trashed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTrashedRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inbox/deferred": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeferredInbox"];
         put?: never;
         post?: never;
         delete?: never;
@@ -443,6 +555,18 @@ export interface components {
             /** Format: uuid */
             deviceId?: null | string;
         };
+        CaptureInfo: {
+            text: string;
+            source: components["schemas"]["CaptureSource"];
+            /** Format: date-time */
+            capturedAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+            sourceTitle?: null | string;
+            sourceApp?: null | string;
+        };
+        /** @enum {unknown} */
+        CaptureSource: "web" | "android" | "androidShare";
         ChangeNotice: {
             topic: string;
             /** Format: uuid */
@@ -477,6 +601,15 @@ export interface components {
             occurredAt?: null | string;
             payload?: unknown;
         };
+        CommandItem: {
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["ItemOutcome"];
+            /** Format: int64 */
+            revision?: null | number;
+            /** Format: date */
+            previousUntil?: null | string;
+        };
         CommandReceipt: {
             /** Format: uuid */
             commandId: string;
@@ -488,9 +621,14 @@ export interface components {
             eventIds: string[];
             /** Format: date-time */
             recordedAt: string;
+            items?: null | components["schemas"]["CommandItem"][];
         };
         ConfirmPasswordRequest: {
             password: string;
+        };
+        DeviceStatusReport: {
+            /** Format: int32 */
+            pendingCaptures: number;
         };
         DeviceSummary: {
             /** Format: uuid */
@@ -501,6 +639,10 @@ export interface components {
             /** Format: date-time */
             lastContactAt: string;
             current: boolean;
+            /** Format: int32 */
+            pendingCaptures?: null | number;
+            /** Format: date-time */
+            pendingReportedAt?: null | string;
         };
         DeviceTokenReply: {
             refreshToken: string;
@@ -519,6 +661,15 @@ export interface components {
         };
         /** @enum {unknown} */
         HealthStatus: "ok" | "unavailable";
+        InboxInfo: {
+            state: components["schemas"]["InboxState"];
+            /** Format: date */
+            until?: null | string;
+        };
+        /** @enum {unknown} */
+        InboxState: "open" | "deferred" | "filed";
+        /** @enum {unknown} */
+        ItemOutcome: "changed" | "unchanged" | "conflict" | "missing";
         JobView: {
             /** Format: uuid */
             id: string;
@@ -579,6 +730,46 @@ export interface components {
             address: string;
             adapter: string;
         };
+        RecordDetail: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            sensitivity: components["schemas"]["Sensitivity"];
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt?: null | string;
+            /** Format: date-time */
+            trashedAt?: null | string;
+            inbox?: null | components["schemas"]["InboxInfo"];
+            capture?: null | components["schemas"]["CaptureInfo"];
+        };
+        RecordPage: {
+            items: components["schemas"]["RecordSummary"][];
+            nextCursor?: null | string;
+        };
+        RecordSummary: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            at: string;
+            preview?: null | string;
+            source?: null | components["schemas"]["CaptureSource"];
+            inbox?: null | components["schemas"]["InboxInfo"];
+            /** Format: date-time */
+            archivedAt?: null | string;
+            /** Format: date-time */
+            trashedAt?: null | string;
+        };
         RecoverRequest: {
             code: string;
             newPassword: string;
@@ -616,6 +807,8 @@ export interface components {
             occurredAt: string;
             client: null | string;
         };
+        /** @enum {unknown} */
+        Sensitivity: "ordinary" | "private" | "restricted";
         SessionReport: {
             status: components["schemas"]["SessionStatus"];
             passwordResetRequired: boolean;
@@ -1103,6 +1296,28 @@ export interface operations {
             };
         };
     };
+    reportDeviceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceStatusReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getDevices: {
         parameters: {
             query?: never;
@@ -1159,6 +1374,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NetworkReport"];
+                };
+            };
+        };
+    };
+    getRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordDetail"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRecords: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+        };
+    };
+    getArchivedRecords: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+        };
+    };
+    getTrashedRecords: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+        };
+    };
+    getInbox: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+        };
+    };
+    getDeferredInbox: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
                 };
             };
         };

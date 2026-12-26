@@ -162,7 +162,7 @@ public sealed class PairingTests(PostgresFixture postgres)
         Assert.Contains("\"topic\":\"session\"", rest, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.Unauthorized, (await phone.GetAsync("/api/v1/capabilities")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await phone.CommandAsync("preferences.update")).StatusCode);
-        await (await phone.RenewAsync()).AssertAsync(HttpStatusCode.Unauthorized, "device.unpaired");
+        await (await phone.RenewAsync()).AssertAsync(HttpStatusCode.Unauthorized, "device.revoked");
     }
 
     [Fact]

@@ -494,6 +494,29 @@
         }
       }
     },
+    "/api/v1/device/status": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "operationId": "reportDeviceStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceStatusReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/devices": {
       "get": {
         "tags": [
@@ -550,6 +573,225 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NetworkReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/{id}": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getRecord",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordDetail"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          }
+        }
+      }
+    },
+    "/api/v1/records": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getRecords",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/archived": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getArchivedRecords",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/trashed": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getTrashedRecords",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbox": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getInbox",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbox/deferred": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getDeferredInbox",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPage"
                 }
               }
             }
@@ -684,6 +926,50 @@
           }
         }
       },
+      "CaptureInfo": {
+        "required": [
+          "text",
+          "source",
+          "capturedAt",
+          "receivedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CaptureSource"
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceApp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CaptureSource": {
+        "enum": [
+          "web",
+          "android",
+          "androidShare"
+        ]
+      },
       "ChangeNotice": {
         "required": [
           "topic"
@@ -799,6 +1085,36 @@
           "payload": { }
         }
       },
+      "CommandItem": {
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ItemOutcome"
+          },
+          "revision": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "previousUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "CommandReceipt": {
         "required": [
           "commandId",
@@ -838,6 +1154,15 @@
           "recordedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CommandItem"
+            }
           }
         }
       },
@@ -849,6 +1174,18 @@
         "properties": {
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "DeviceStatusReport": {
+        "required": [
+          "pendingCaptures"
+        ],
+        "type": "object",
+        "properties": {
+          "pendingCaptures": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -879,6 +1216,20 @@
           },
           "current": {
             "type": "boolean"
+          },
+          "pendingCaptures": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "pendingReportedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -937,6 +1288,39 @@
         "enum": [
           "ok",
           "unavailable"
+        ]
+      },
+      "InboxInfo": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/InboxState"
+          },
+          "until": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "InboxState": {
+        "enum": [
+          "open",
+          "deferred",
+          "filed"
+        ]
+      },
+      "ItemOutcome": {
+        "enum": [
+          "changed",
+          "unchanged",
+          "conflict",
+          "missing"
         ]
       },
       "JobView": {
@@ -1173,6 +1557,169 @@
           }
         }
       },
+      "RecordDetail": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "sensitivity",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "trashedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "inbox": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InboxInfo"
+              }
+            ]
+          },
+          "capture": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CaptureInfo"
+              }
+            ]
+          }
+        }
+      },
+      "RecordPage": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecordSummary": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "revision",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "preview": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CaptureSource"
+              }
+            ]
+          },
+          "inbox": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InboxInfo"
+              }
+            ]
+          },
+          "archivedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "trashedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "RecoverRequest": {
         "required": [
           "code",
@@ -1302,6 +1849,13 @@
             ]
           }
         }
+      },
+      "Sensitivity": {
+        "enum": [
+          "ordinary",
+          "private",
+          "restricted"
+        ]
       },
       "SessionReport": {
         "required": [
@@ -1476,6 +2030,9 @@
     },
     {
       "name": "Devices"
+    },
+    {
+      "name": "Records"
     },
     {
       "name": "Changes"

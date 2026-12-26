@@ -171,7 +171,7 @@ internal sealed class RevokeAllSessions(Sessions sessions, DeviceRegistry device
             SecurityEventTypes.AllSessionsRevoked, SecurityLog.Owner, context.SessionId, null, cancellationToken);
         await sessions.RevokeAllAsync(null, cancellationToken);
         if (command.Payload is not null && command.PayloadAs<SignOutEverywhere>().UnpairDevices
-            && await devices.RevokeAllAsync(cancellationToken))
+            && await devices.RevokeAllAsync(context.DeviceId, cancellationToken))
         {
             await log.RecordAsync(
                 SecurityEventTypes.DevicesUnpaired, SecurityLog.Owner, context.SessionId, null, cancellationToken);

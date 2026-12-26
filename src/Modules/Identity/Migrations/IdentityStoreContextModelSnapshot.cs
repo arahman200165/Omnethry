@@ -98,6 +98,14 @@ namespace Omnethry.Modules.Identity.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paired_at");
 
+                    b.Property<int?>("PendingCaptures")
+                        .HasColumnType("integer")
+                        .HasColumnName("pending_captures");
+
+                    b.Property<Instant?>("PendingReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pending_reported_at");
+
                     b.Property<byte[]>("PreviousRefreshTokenHash")
                         .HasColumnType("bytea")
                         .HasColumnName("previous_refresh_token_hash");
@@ -275,6 +283,27 @@ namespace Omnethry.Modules.Identity.Migrations
                         .HasDatabaseName("ix_recovery_code_owner_id");
 
                     b.ToTable("recovery_code", "identity_secrets");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Identity.RevokedDevice", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("public_key");
+
+                    b.Property<Instant>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.HasKey("DeviceId")
+                        .HasName("pk_revoked_device");
+
+                    b.ToTable("revoked_device", "identity_secrets");
                 });
 
             modelBuilder.Entity("Omnethry.Modules.Identity.SecurityEvent", b =>

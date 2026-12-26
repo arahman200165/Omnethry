@@ -24,6 +24,87 @@ namespace Omnethry.Modules.Records.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Omnethry.Modules.Records.InboxEntry", b =>
+                {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<bool>("ClosedByConversion")
+                        .HasColumnType("boolean")
+                        .HasColumnName("closed_by_conversion");
+
+                    b.Property<LocalDate?>("DeferUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("defer_until");
+
+                    b.Property<Instant?>("FiledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("filed_at");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Instant>("SurfacedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("surfaced_at");
+
+                    b.HasKey("EntityId")
+                        .HasName("pk_inbox_entry");
+
+                    b.HasIndex("OwnerId", "SurfacedAt", "EntityId")
+                        .HasDatabaseName("ix_inbox_entry_owner_id_surfaced_at_entity_id")
+                        .HasFilter("filed_at IS NULL");
+
+                    b.ToTable("inbox_entry", "records");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredCapture", b =>
+                {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<Instant>("CapturedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captured_at");
+
+                    b.Property<Instant>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceApp")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("source_app");
+
+                    b.Property<string>("SourceTitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("source_title");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(50000)
+                        .HasColumnType("character varying(50000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("EntityId")
+                        .HasName("pk_capture");
+
+                    b.ToTable("capture", "records", t =>
+                        {
+                            t.HasCheckConstraint("ck_capture_source", "source IN ('web', 'android', 'androidshare')");
+                        });
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Records.StoredRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -82,10 +163,33 @@ namespace Omnethry.Modules.Records.Migrations
                     b.HasIndex("OwnerId", "Kind")
                         .HasDatabaseName("ix_entity_owner_id_kind");
 
+                    b.HasIndex("OwnerId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_entity_owner_id_created_at_id");
+
                     b.ToTable("entity", "records", t =>
                         {
                             t.HasCheckConstraint("ck_entity_sensitivity", "sensitivity IN ('ordinary', 'private', 'restricted')");
                         });
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Records.InboxEntry", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Records.StoredRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Omnethry.Modules.Records.InboxEntry", "EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_inbox_entry_entity_entity_id");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredCapture", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Records.StoredRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Omnethry.Modules.Records.StoredCapture", "EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_capture_entity_entity_id");
                 });
 #pragma warning restore 612, 618
         }

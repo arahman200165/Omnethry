@@ -241,6 +241,7 @@
           "Omnethry.Infrastructure": "[1.0.0, )",
           "Omnethry.Modules.Identity": "[1.0.0, )",
           "Omnethry.Modules.Operations": "[1.0.0, )",
+          "Omnethry.Modules.Planning": "[1.0.0, )",
           "Omnethry.Modules.Records": "[1.0.0, )"
         }
       },
@@ -268,6 +269,12 @@
         }
       },
       "omnethry.modules.operations": {
+        "type": "Project",
+        "dependencies": {
+          "Omnethry.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "omnethry.modules.planning": {
         "type": "Project",
         "dependencies": {
           "Omnethry.Infrastructure": "[1.0.0, )"

@@ -6,13 +6,19 @@ namespace Omnethry.Modules.Records;
 
 public static class RecordsModule
 {
+    public const string CaptureKind = "capture";
+    public const string NoteKind = "note";
+
     public static readonly ModuleManifest Manifest = new("records")
     {
         DependsOn = [new("operations")],
         Schema = RecordsDbContext.Schema,
+        RecordKinds = [new(CaptureKind, Sensitivity.Ordinary), new(NoteKind, Sensitivity.Ordinary)],
         Commands =
         [
             ArchiveRecord.Name, UnarchiveRecord.Name, TrashRecord.Name, RestoreRecord.Name, SetRecordSensitivity.Name,
+            CreateCapture.Name, FileInboxEntry.Name, ReopenInboxEntry.Name, DeferInboxEntry.Name, ConvertRecord.Name,
+            RenameRecord.Name, BulkRecords.Name,
         ],
         Events = RecordEvents.All,
     };
@@ -28,6 +34,15 @@ public static class RecordsModule
         services.AddScoped<ICommandHandler, TrashRecord>();
         services.AddScoped<ICommandHandler, RestoreRecord>();
         services.AddScoped<ICommandHandler, SetRecordSensitivity>();
+        services.AddScoped<Inbox>();
+        services.AddScoped<RecordQueries>();
+        services.AddScoped<ICommandHandler, CreateCapture>();
+        services.AddScoped<ICommandHandler, FileInboxEntry>();
+        services.AddScoped<ICommandHandler, ReopenInboxEntry>();
+        services.AddScoped<ICommandHandler, DeferInboxEntry>();
+        services.AddScoped<ICommandHandler, ConvertRecord>();
+        services.AddScoped<ICommandHandler, RenameRecord>();
+        services.AddScoped<ICommandHandler, BulkRecords>();
         return services;
     }
 }

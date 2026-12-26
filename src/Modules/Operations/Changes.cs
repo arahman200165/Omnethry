@@ -8,7 +8,8 @@ namespace Omnethry.Modules.Operations;
 /// <summary>Hands notices to the clients connected to this process. It keeps none.</summary>
 public sealed class ChangeHub
 {
-    private const int Backlog = 256;
+    /// <summary>A bulk command publishes up to one notice per record at once.</summary>
+    private const int Backlog = 1024;
 
     private readonly ConcurrentDictionary<Guid, Channel<ChangeNotice>> listeners = new();
 

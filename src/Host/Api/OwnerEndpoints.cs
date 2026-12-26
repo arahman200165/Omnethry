@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
 using Omnethry.Host.Security;
 using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
@@ -28,7 +29,8 @@ internal static class OwnerEndpoints
     public static void MapOwner(this IEndpointRouteBuilder api)
     {
         api.MapPost("/commands", Command).WithName("runCommand").WithTags("Commands")
-            .RequireAuthorization(Policies.AnySession);
+            .RequireAuthorization(Policies.AnySession)
+            .WithMetadata(new RequestSizeLimitAttribute(DeviceEndpoints.MaximumCommandBytes));
         api.MapGet("/commands/{id:guid}", Receipt).WithName("getCommandReceipt").WithTags("Commands")
             .RequireAuthorization().RequireEpoch();
         api.MapGet("/jobs/{id:guid}", (Guid id, JobQuery jobs, CancellationToken cancel) => jobs.GetAsync(id, cancel))

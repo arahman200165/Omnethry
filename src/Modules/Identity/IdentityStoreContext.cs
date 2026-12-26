@@ -28,6 +28,8 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
 
     internal DbSet<AttemptThrottle> Throttles => Set<AttemptThrottle>();
 
+    internal DbSet<RevokedDevice> RevokedDevices => Set<RevokedDevice>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -80,6 +82,12 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
             entity.Property(d => d.Label).HasMaxLength(DeviceRegistry.LongestLabel);
             entity.HasIndex(d => d.AccessTokenHash).IsUnique();
             entity.HasOne<Owner>().WithMany().HasForeignKey(d => d.OwnerId);
+        });
+        modelBuilder.Entity<RevokedDevice>(entity =>
+        {
+            entity.ToTable("revoked_device", SecretsSchema);
+            entity.HasKey(d => d.DeviceId);
+            entity.Property(d => d.DeviceId).ValueGeneratedNever();
         });
         modelBuilder.Entity<HostCode>(entity =>
         {

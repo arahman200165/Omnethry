@@ -40,6 +40,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             entity.ToTable("command_receipt");
             entity.HasKey(r => new { r.Epoch, r.OwnerId, r.DeviceId, r.CommandId });
             entity.HasIndex(r => r.RecordedAt);
+            entity.Property(r => r.Items).HasColumnType("jsonb");
         });
         modelBuilder.Entity<StoredEvent>(entity =>
         {

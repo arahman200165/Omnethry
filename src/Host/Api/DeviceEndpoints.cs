@@ -23,6 +23,8 @@ public sealed record RedeemReply(
 
 public sealed record DeviceTokenRequest(Guid DeviceId, string RefreshToken, string Signature);
 
+public sealed record DeviceStatusReport(int PendingCaptures);
+
 public sealed record DeviceTokenReply(string RefreshToken, string AccessToken, DateTimeOffset AccessExpiresAt);
 
 /// <param name="ContractVersion">The API contract this host speaks.</param>
@@ -43,6 +45,9 @@ internal static class DeviceEndpoints
 {
     public const long MaximumRequestBytes = 64 * 1024;
 
+    /// <summary>A command can carry a long capture, whose characters may each be escaped.</summary>
+    public const long MaximumCommandBytes = 384 * 1024;
+
     private const int ContractVersion = 1;
 
     /// <summary>Marks a QR code as ours. Not a web address, so nothing outside the app can open it.</summary>
@@ -54,6 +59,8 @@ internal static class DeviceEndpoints
             .RequireAuthorization(Policies.WebSession).RequireEpoch().RequireLocal();
         api.MapPost("/pairings/redeem", Redeem).WithName("redeemPairing").WithTags("Devices");
         api.MapPost("/device/token", Renew).WithName("renewDeviceToken").WithTags("Devices");
+        api.MapPost("/device/status", ReportStatus).WithName("reportDeviceStatus").WithTags("Devices")
+            .RequireAuthorization().RequireEpoch();
         api.MapGet("/devices",
                 (HttpContext http, DeviceRegistry devices, CancellationToken cancel) =>
                     devices.ListAsync(http.Features.Get<DeviceState>()?.DeviceId, cancel))
@@ -113,12 +120,22 @@ internal static class DeviceEndpoints
         return new DeviceTokenReply(grant.RefreshToken, grant.AccessToken, grant.AccessExpiresAt);
     }
 
+    private static async Task<IResult> ReportStatus(
+        DeviceStatusReport report, HttpContext http, DeviceRegistry devices, CancellationToken cancel)
+    {
+        // Only a paired device has anything to report about itself.
+        var device = http.Features.Get<DeviceState>()
+            ?? throw new RequestRefusedException("auth.forbidden", FailureKind.Forbidden);
+        await devices.ReportPendingAsync(device.DeviceId, report.PendingCaptures, cancel);
+        return TypedResults.NoContent();
+    }
+
     private static async Task<Capabilities> GetCapabilities(
         HttpContext http, HostEpoch epoch, LanListener listener, CancellationToken cancel)
     {
         var installation = await epoch.InstallationAsync(cancel);
         return new Capabilities(
-            installation.InstallationId, installation.Epoch, ContractVersion, ContractVersion, MaximumRequestBytes,
+            installation.InstallationId, installation.Epoch, ContractVersion, ContractVersion, MaximumCommandBytes,
             [], Addresses(listener), http.Features.Get<DeviceState>()?.DeviceId);
     }
 

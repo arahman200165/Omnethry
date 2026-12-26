@@ -128,6 +128,33 @@ public sealed class ChangeStreamTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task A_bulk_change_is_heard_as_one_notice_that_names_no_record()
+    {
+        await using var host = await StartAsync();
+        var browser = await host.ClaimAsync();
+        var other = await host.SignInAsync();
+        var items = new List<object>();
+        for (var i = 0; i < 20; i++)
+        {
+            items.Add(new { id = await CreateItemAsync(other), revision = 1 });
+        }
+
+        // Past the notices for the creations.
+        using var listener = await Listener.OpenAsync(browser);
+        await CommandAsync(other, "preferences.update", Values("EUR"), revision: 1);
+        await listener.UntilAsync("preferences");
+
+        await CommandAsync(other, "record.bulk", new { action = "archive", items });
+        var notice = (await listener.NextAsync())!.Value;
+        while (notice.GetProperty("topic").GetString() != "record")
+        {
+            notice = (await listener.NextAsync())!.Value;
+        }
+
+        Assert.Equal(JsonValueKind.Null, notice.GetProperty("id").ValueKind);
+    }
+
+    [Fact]
     public async Task A_locked_session_hears_only_about_sessions()
     {
         await using var host = await StartAsync();

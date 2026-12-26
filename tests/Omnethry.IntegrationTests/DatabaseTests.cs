@@ -6,7 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Omnethry.Infrastructure.Database;
 using Omnethry.Kernel;
+using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
+using Omnethry.Modules.Records;
 
 namespace Omnethry.IntegrationTests;
 
@@ -83,6 +85,45 @@ public sealed class DatabaseTests(PostgresFixture postgres)
             .Receipts.SingleAsync(Cancel);
         Assert.Equal((command, owner, Devices.Browser), (receipt.CommandId, receipt.OwnerId, receipt.DeviceId));
         Assert.Empty(receipt.EventIds);
+    }
+
+    [Fact]
+    public async Task Upgrading_from_the_fourth_milestone_keeps_records_and_devices()
+    {
+        var database = await postgres.CreateDatabaseAsync(Cancel);
+        await using var host = HostFactory.Create(database.Runtime, database.Migrator);
+        foreach (var (type, last) in new[]
+        {
+            (typeof(OperationsDbContext), "LanListenerAndEventDevice"),
+            (typeof(RecordsDbContext), "InitialRecords"),
+            (typeof(IdentityStoreContext), "PairedDevices"),
+        })
+        {
+            var module = host.Services.GetServices<ModuleDatabase>().Single(m => m.ContextType == type);
+            await using var context = module.Connect(database.Migrator);
+            await context.GetService<IMigrator>().MigrateAsync(last, Cancel);
+        }
+
+        var owner = Guid.CreateVersion7();
+        var record = Guid.CreateVersion7();
+        await database.ExecuteAsMigratorAsync(
+            $"""
+            INSERT INTO records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at)
+            VALUES ('{record}', '{owner}', 'test.item', 'Synthetic', 'private', 3, now(), now());
+            INSERT INTO operations.command_receipt
+                (epoch, owner_id, device_id, command_id, type, digest, event_ids, recorded_at)
+            VALUES (gen_random_uuid(), '{owner}', gen_random_uuid(), gen_random_uuid(), 'record.archive', '\x01',
+                    ARRAY[]::uuid[], now())
+            """, Cancel);
+
+        await host.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var kept = await scope.ServiceProvider.GetRequiredService<RecordsDbContext>().Records.SingleAsync(Cancel);
+        var receipt = await scope.ServiceProvider.GetRequiredService<OperationsDbContext>()
+            .Receipts.SingleAsync(Cancel);
+        Assert.Equal((record, 3L), (kept.Id, kept.Revision));
+        Assert.Null(receipt.Items);
     }
 
     [Fact]

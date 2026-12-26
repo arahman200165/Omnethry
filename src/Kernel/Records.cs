@@ -1,3 +1,5 @@
+using NodaTime;
+
 namespace Omnethry.Kernel;
 
 /// <summary>
@@ -21,6 +23,26 @@ public sealed record NewRecord(
 /// <param name="Title">The new title, or null to leave it.</param>
 /// <param name="ChangedFields">Names of the module's own fields that changed.</param>
 public sealed record RecordChange(string? Title, IReadOnlyList<string> ChangedFields);
+
+/// <summary>
+/// A module's part of a record kind that another record can be turned into. It runs inside the
+/// conversion's transaction and writes only the module's own rows.
+/// </summary>
+public interface IRecordKindExtension
+{
+    string Kind { get; }
+
+    Task AttachAsync(Guid recordId, CommandContext context, CancellationToken cancellationToken);
+
+    /// <summary>For undoing a conversion.</summary>
+    Task DetachAsync(Guid recordId, CancellationToken cancellationToken);
+}
+
+/// <summary>Where the owner's days begin and end, for dates that have no time of day.</summary>
+public interface IOwnerCalendar
+{
+    Task<DateTimeZone> ZoneAsync(CancellationToken cancellationToken);
+}
 
 /// <summary>
 /// The shared spine of every record. A module creates and revises its records here, inside the

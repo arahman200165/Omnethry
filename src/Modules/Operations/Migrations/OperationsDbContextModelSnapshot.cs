@@ -271,6 +271,10 @@ namespace Omnethry.Modules.Operations.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("event_ids");
 
+                    b.Property<string>("Items")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("items");
+
                     b.Property<Instant>("RecordedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("recorded_at");

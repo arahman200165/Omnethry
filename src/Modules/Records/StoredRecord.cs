@@ -12,7 +12,8 @@ public sealed class StoredRecord
 
     public required Guid OwnerId { get; init; }
 
-    public required string Kind { get; init; }
+    /// <summary>Changes only when a record is converted.</summary>
+    public required string Kind { get; set; }
 
     public required string Title { get; set; }
 

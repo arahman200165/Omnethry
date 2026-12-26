@@ -220,7 +220,7 @@ public sealed class OwnerService
 
             Require(await users.AddPasswordAsync(account, newPassword), "newPassword");
             await sessions.RevokeAllAsync(null, cancel);
-            await devices.RevokeAllAsync(cancel);
+            await devices.UnpairAllAsync(cancel);
             await throttle.ResetAsync(Throttle.Password, cancel);
             await throttle.ResetAsync(Throttle.NetworkPassword, cancel);
 
@@ -250,7 +250,7 @@ public sealed class OwnerService
             await sessions.RevokeAllAsync(session.SessionId, cancel);
             await log.RecordAsync(
                 SecurityEventTypes.PasswordChanged, SecurityLog.Owner, session.SessionId, null, cancel);
-            if (unpairDevices && await devices.RevokeAllAsync(cancel))
+            if (unpairDevices && await devices.RevokeAllAsync(Devices.Browser, cancel))
             {
                 await log.RecordAsync(
                     SecurityEventTypes.DevicesUnpaired, SecurityLog.Owner, session.SessionId, null, cancel);
@@ -317,7 +317,7 @@ public sealed class OwnerService
                 ?? throw new RequestRefusedException("setup.required", FailureKind.Conflict);
             var code = await hostCodes.IssueAsync(HostCodes.Reset, cancel);
             await sessions.RevokeAllAsync(null, cancel);
-            await devices.RevokeAllAsync(cancel);
+            await devices.UnpairAllAsync(cancel);
             await throttle.ResetAsync(Throttle.Recovery, cancel);
             await log.RecordAsync(
                 SecurityEventTypes.ResetCodeIssued, SecurityLog.HostConsole, null, null, cancel);

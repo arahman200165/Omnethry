@@ -4,6 +4,7 @@ using Omnethry.Infrastructure.Database;
 using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
+using Omnethry.Modules.Planning;
 using Omnethry.Modules.Records;
 
 namespace Omnethry.Tests;
@@ -36,7 +37,10 @@ public sealed class ArchitectureTests
         var operations = ReferencesOf(typeof(OperationsDbContext).Assembly);
         var identity = ReferencesOf(typeof(IdentityStoreContext).Assembly);
         var records = ReferencesOf(typeof(RecordsDbContext).Assembly);
+        var planning = ReferencesOf(typeof(PlanningDbContext).Assembly);
 
+        Assert.DoesNotContain(planning, name => name.StartsWith("Omnethry.Modules", StringComparison.Ordinal)
+            || name == "Omnethry.Host");
         Assert.DoesNotContain(records, name => name.StartsWith("Omnethry.Modules", StringComparison.Ordinal)
             || name == "Omnethry.Host");
         Assert.DoesNotContain("Omnethry.Modules.Records", operations);
@@ -55,7 +59,7 @@ public sealed class ArchitectureTests
         var schemas = context.Model.GetEntityTypes().ToDictionary(e => e.GetTableName()!, e => e.GetSchema());
 
         Assert.Equal(
-            ["credential", "device", "host_code", "recovery_code", "session", "throttle"],
+            ["credential", "device", "host_code", "recovery_code", "revoked_device", "session", "throttle"],
             schemas.Where(t => t.Value == IdentityStoreContext.SecretsSchema).Select(t => t.Key).Order());
         Assert.Equal(
             ["owner", "preferences", "security_event"],
@@ -82,7 +86,9 @@ public sealed class ArchitectureTests
         using var operations = OperationsContext();
         using var identity = IdentityContext();
         using var records = RecordsContext();
+        using var planning = PlanningContext();
 
+        Assert.False(planning.Database.HasPendingModelChanges());
         Assert.False(records.Database.HasPendingModelChanges());
         Assert.False(operations.Database.HasPendingModelChanges());
         Assert.False(identity.Database.HasPendingModelChanges());
@@ -93,6 +99,13 @@ public sealed class ArchitectureTests
         var options = new DbContextOptionsBuilder<RecordsDbContext>();
         options.UseModuleDatabase("Host=unused", RecordsDbContext.Schema);
         return new RecordsDbContext(options.Options);
+    }
+
+    private static PlanningDbContext PlanningContext()
+    {
+        var options = new DbContextOptionsBuilder<PlanningDbContext>();
+        options.UseModuleDatabase("Host=unused", PlanningDbContext.Schema);
+        return new PlanningDbContext(options.Options);
     }
 
     private static IdentityStoreContext IdentityContext()

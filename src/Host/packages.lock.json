@@ -75,6 +75,12 @@
           "Omnethry.Infrastructure": "[1.0.0, )"
         }
       },
+      "omnethry.modules.planning": {
+        "type": "Project",
+        "dependencies": {
+          "Omnethry.Infrastructure": "[1.0.0, )"
+        }
+      },
       "omnethry.modules.records": {
         "type": "Project",
         "dependencies": {

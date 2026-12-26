@@ -46,7 +46,7 @@ internal sealed class RevokeDevice(DeviceRegistry devices, SecurityLog log) : IC
             subject == context.DeviceId ? SecurityEventTypes.DeviceUnpairedItself : SecurityEventTypes.DeviceRevoked,
             SecurityLog.Owner, context.SessionId, await devices.LabelAsync(subject, cancellationToken),
             cancellationToken);
-        return await devices.RevokeAsync(subject, cancellationToken)
+        return await devices.RevokeAsync(subject, context.DeviceId, cancellationToken)
             ? new CommandResult()
             : throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
     }

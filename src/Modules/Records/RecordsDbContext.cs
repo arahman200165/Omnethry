@@ -11,6 +11,10 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
 
     public DbSet<StoredRecord> Records => Set<StoredRecord>();
 
+    public DbSet<StoredCapture> Captures => Set<StoredCapture>();
+
+    public DbSet<InboxEntry> InboxEntries => Set<InboxEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -26,6 +30,31 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
                 value => value.ToString().ToLowerInvariant(),
                 stored => Enum.Parse<Sensitivity>(stored, true));
             entity.HasIndex(r => new { r.OwnerId, r.Kind });
+            entity.HasIndex(r => new { r.OwnerId, r.CreatedAt, r.Id });
+        });
+        modelBuilder.Entity<StoredCapture>(entity =>
+        {
+            entity.ToTable("capture", table => table.HasCheckConstraint(
+                "ck_capture_source", "source IN ('web', 'android', 'androidshare')"));
+            entity.HasKey(c => c.EntityId);
+            entity.Property(c => c.EntityId).ValueGeneratedNever();
+            entity.Property(c => c.Text).HasMaxLength(StoredCapture.TextLength);
+            entity.Property(c => c.Source).HasMaxLength(20).HasConversion(
+                value => value.ToString().ToLowerInvariant(),
+                stored => Enum.Parse<CaptureSource>(stored, true));
+            entity.Property(c => c.SourceTitle).HasMaxLength(StoredRecord.TitleLength);
+            entity.Property(c => c.SourceApp).HasMaxLength(StoredCapture.SourceAppLength);
+            entity.HasOne<StoredRecord>().WithOne().HasForeignKey<StoredCapture>(c => c.EntityId);
+        });
+        modelBuilder.Entity<InboxEntry>(entity =>
+        {
+            entity.ToTable("inbox_entry");
+            entity.HasKey(e => e.EntityId);
+            entity.Property(e => e.EntityId).ValueGeneratedNever();
+            entity.HasOne<StoredRecord>().WithOne().HasForeignKey<InboxEntry>(e => e.EntityId);
+
+            // Only open entries are listed, however much has been filed.
+            entity.HasIndex(e => new { e.OwnerId, e.SurfacedAt, e.EntityId }).HasFilter("filed_at IS NULL");
         });
     }
 }

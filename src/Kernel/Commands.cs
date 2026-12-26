@@ -58,8 +58,27 @@ public static class Devices
     public static readonly Guid Browser = new("0193f000-0000-7000-8000-000000000001");
 }
 
+/// <summary>What became of one record in a command that covers several. It never holds content.</summary>
+/// <param name="Revision">The record's revision now, where it exists.</param>
+/// <param name="PreviousUntil">The defer date it had before, so that the change can be undone.</param>
+public sealed record CommandItem(Guid Id, ItemOutcome Outcome, long? Revision = null, DateOnly? PreviousUntil = null);
+
+public enum ItemOutcome
+{
+    Changed,
+
+    /// <summary>It was already as asked.</summary>
+    Unchanged,
+
+    /// <summary>It changed elsewhere since it was chosen, so it was left alone.</summary>
+    Conflict,
+
+    Missing,
+}
+
 /// <param name="Revision">The subject's revision after the change, where it has one.</param>
-public sealed record CommandResult(long? Revision = null);
+/// <param name="Items">One per record, for a command that covers several.</param>
+public sealed record CommandResult(long? Revision = null, IReadOnlyList<CommandItem>? Items = null);
 
 /// <summary>Implemented by the module that owns the rows a command changes.</summary>
 public interface ICommandHandler

@@ -9,6 +9,7 @@
     <ProjectReference Include="..\Modules\Identity\Omnethry.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\Operations\Omnethry.Modules.Operations.csproj" />
     <ProjectReference Include="..\Modules\Records\Omnethry.Modules.Records.csproj" />
+    <ProjectReference Include="..\Modules\Planning\Omnethry.Modules.Planning.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

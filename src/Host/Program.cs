@@ -13,6 +13,7 @@ using Omnethry.Infrastructure.Database;
 using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
+using Omnethry.Modules.Planning;
 using Omnethry.Modules.Records;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,6 +48,7 @@ builder.Services.AddSingleton<DatabaseMigrator>();
 builder.Services.AddSingleton<DatabaseReadiness>();
 builder.Services.AddOperationsModule();
 builder.Services.AddRecordsModule();
+builder.Services.AddPlanningModule();
 builder.Services.AddIdentityModule();
 builder.Services.AddApiErrors();
 builder.Services.AddWebSecurity();
@@ -131,6 +133,7 @@ var api = app.MapGroup("/api/v1");
 api.MapAuth();
 api.MapOwner();
 api.MapDevices();
+api.MapRecords();
 api.MapChanges();
 app.MapWebClientFallback();
 

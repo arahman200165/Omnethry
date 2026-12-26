@@ -25,6 +25,9 @@ public sealed class StoredReceipt
 
     public required List<Guid> EventIds { get; init; }
 
+    /// <summary>For a command that covers several records: what became of each, as JSON.</summary>
+    public string? Items { get; init; }
+
     public required Instant RecordedAt { get; init; }
 }
 
