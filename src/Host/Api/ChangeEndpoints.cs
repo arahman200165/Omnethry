@@ -14,7 +14,7 @@ namespace Omnethry.Host.Api;
 /// Server-sent notices that something changed. Listening never counts as activity, so it cannot
 /// hold off the idle lock.
 /// </summary>
-internal static class ChangeEndpoints
+internal static partial class ChangeEndpoints
 {
     private const double DefaultHeartbeatSeconds = 20;
 
@@ -23,8 +23,8 @@ internal static class ChangeEndpoints
         // the notice that each event's data holds.
         api.MapGet("/changes", IResult (
                     HttpContext http, ChangeHub hub, IServiceScopeFactory scopes,
-                    IHostApplicationLifetime lifetime, IConfiguration configuration) =>
-                Changes(http, hub, scopes, lifetime, configuration))
+                    IHostApplicationLifetime lifetime, IConfiguration configuration, ILoggerFactory logs) =>
+                Changes(http, hub, scopes, lifetime, configuration, logs.CreateLogger("Omnethry.Host.Changes")))
             .WithName("getChanges").WithTags("Changes")
             .RequireAuthorization(Policies.AnySession)
             .Produces<ChangeNotice>(StatusCodes.Status200OK, "text/event-stream");
@@ -34,7 +34,8 @@ internal static class ChangeEndpoints
         ChangeHub hub,
         IServiceScopeFactory scopes,
         IHostApplicationLifetime lifetime,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ILogger logger)
     {
         http.Response.Headers.CacheControl = "no-store";
         var heartbeat = TimeSpan.FromSeconds(
@@ -42,11 +43,25 @@ internal static class ChangeEndpoints
         var token = http.Request.Cookies[SessionCookie.Name(http.Request)]!;
         var locked = http.Features.GetRequiredFeature<SessionState>().Locked;
 
-        async Task<SessionState?> ResolveAsync(CancellationToken cancellationToken)
+        // Once the stream has started, an exception would be logged whole by the server, so none
+        // leaves here. A stream that cannot check its session ends, and the client connects again.
+        async Task<(bool Known, SessionState? Session)> ResolveAsync(CancellationToken cancellationToken)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            return await scope.ServiceProvider.GetRequiredService<Sessions>()
-                .ResolveAsync(token, cancellationToken);
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                return (true, await scope.ServiceProvider.GetRequiredService<Sessions>()
+                    .ResolveAsync(token, cancellationToken));
+            }
+            catch (Exception exception)
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    LogCheckFailed(logger, exception.GetType().Name);
+                }
+
+                return (false, null);
+            }
         }
 
         return TypedResults.ServerSentEvents(StreamAsync(
@@ -55,7 +70,7 @@ internal static class ChangeEndpoints
 
     private static async IAsyncEnumerable<SseItem<ChangeNotice>> StreamAsync(
         ChangeHub hub,
-        Func<CancellationToken, Task<SessionState?>> resolveAsync,
+        Func<CancellationToken, Task<(bool Known, SessionState? Session)>> resolveAsync,
         bool locked,
         TimeSpan heartbeat,
         CancellationToken stopping,
@@ -76,7 +91,13 @@ internal static class ChangeEndpoints
             }
 
             // Checked before anything is sent: a session that has ended hears nothing more.
-            if (await resolveAsync(stop.Token) is not { } session)
+            var (known, session) = await resolveAsync(stop.Token);
+            if (!known)
+            {
+                yield break;
+            }
+
+            if (session is null)
             {
                 yield return Item(new ChangeNotice(ChangeTopics.Session));
                 yield break;
@@ -101,6 +122,10 @@ internal static class ChangeEndpoints
     }
 
     private static SseItem<ChangeNotice> Item(ChangeNotice notice) => new(notice);
+
+    [LoggerMessage(EventId = 2005, Level = LogLevel.Warning,
+        Message = "Closing a change stream: its session could not be checked ({ExceptionType})")]
+    private static partial void LogCheckFailed(ILogger logger, string exceptionType);
 
     /// <summary>The next notice, or none when a heartbeat is due.</summary>
     private static async Task<(bool Open, ChangeNotice? Notice)> NextAsync(
