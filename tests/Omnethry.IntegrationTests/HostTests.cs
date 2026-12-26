@@ -56,6 +56,46 @@ public sealed class HostTests : IDisposable
     }
 
     [Fact]
+    public async Task The_page_gets_a_fresh_style_nonce_and_a_policy_that_names_it()
+    {
+        File.WriteAllText(Path.Combine(webRoot, "index.html"), "<app-root></app-root>");
+        await using var host = HostFactory.Create(NoDatabase, webRoot: webRoot);
+        using var client = host.CreateClient();
+
+        var first = await LoadAsync("/");
+        var second = await LoadAsync("/index.html");
+
+        Assert.NotEqual(first, second);
+
+        async Task<string> LoadAsync(string path)
+        {
+            var response = await client.GetAsync(path, Cancel);
+            var policy = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
+            var html = await response.Content.ReadAsStringAsync(Cancel);
+            var nonce = html.Split('"')[1];
+
+            Assert.Equal($"<app-root ngCspNonce=\"{nonce}\"></app-root>", html);
+            Assert.Contains($"style-src 'self' 'nonce-{nonce}'", policy, StringComparison.Ordinal);
+            Assert.Contains("default-src 'none'", policy, StringComparison.Ordinal);
+            Assert.DoesNotContain("unsafe", policy, StringComparison.Ordinal);
+            Assert.Equal("DENY", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
+            return nonce;
+        }
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1:5180", true)]
+    [InlineData("http://localhost:5180", true)]
+    [InlineData("http://[::1]:5180", true)]
+    [InlineData("http://0.0.0.0:5180", false)]
+    [InlineData("http://[::]:5180", false)]
+    [InlineData("http://*:80", false)]
+    [InlineData("http://192.168.1.20:5180", false)]
+    [InlineData("http://omnethry.example", false)]
+    public void Only_loopback_addresses_may_be_listened_on(string url, bool allowed) =>
+        Assert.Equal(allowed, Omnethry.Host.Security.WebSecurity.IsLoopbackAddress(url));
+
+    [Fact]
     public async Task Unexpected_host_names_are_refused()
     {
         await using var host = HostFactory.Create(NoDatabase);

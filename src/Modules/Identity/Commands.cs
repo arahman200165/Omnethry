@@ -1,0 +1,144 @@
+using Microsoft.EntityFrameworkCore;
+using NodaTime;
+using Omnethry.Kernel;
+
+namespace Omnethry.Modules.Identity;
+
+internal sealed class PreferencesWriter(IdentityStoreContext database, IClock clock)
+{
+    /// <summary>Refuses a change made against a revision that has since moved on.</summary>
+    public async Task<long> SaveAsync(CommandEnvelope command, CancellationToken cancellationToken)
+    {
+        var values = command.PayloadAs<PreferencesValues>();
+        values.Validate();
+        var expected = command.ExpectedRevision
+            ?? throw RequestRefusedException.Field("expectedRevision", "revision.required");
+
+        var current = (await database.Preferences
+            .FromSql($"SELECT * FROM identity.preferences FOR UPDATE")
+            .ToListAsync(cancellationToken)).Single();
+        if (current.Revision != expected)
+        {
+            throw new RequestRefusedException("revision_conflict", FailureKind.Conflict);
+        }
+
+        current.Language = values.Language;
+        current.Region = values.Region;
+        current.TimeZone = values.TimeZone;
+        current.WeekStart = values.WeekStart;
+        current.Currency = values.Currency;
+        current.Theme = values.Theme;
+        current.UpdatedAt = clock.GetCurrentInstant();
+        current.Revision++;
+        await database.SaveChangesAsync(cancellationToken);
+        return current.Revision;
+    }
+}
+
+internal sealed class UpdatePreferences(PreferencesWriter preferences) : ICommandHandler
+{
+    public string Type => "preferences.update";
+
+    public async Task<CommandResult> ExecuteAsync(
+        CommandEnvelope command, CommandContext context, CancellationToken cancellationToken) =>
+        new(await preferences.SaveAsync(command, cancellationToken));
+}
+
+/// <summary>The last first-run step: saves the preferences and closes setup.</summary>
+internal sealed class CompleteSetup(IdentityStoreContext database, PreferencesWriter preferences, IClock clock)
+    : ICommandHandler
+{
+    public string Type => "setup.complete";
+
+    public async Task<CommandResult> ExecuteAsync(
+        CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
+    {
+        var owner = await database.Owners.SingleAsync(cancellationToken);
+        if (owner.RecoveryCodesConfirmedAt is null)
+        {
+            throw new RequestRefusedException("setup.recovery_codes_required", FailureKind.Conflict);
+        }
+
+        owner.SetupCompletedAt ??= clock.GetCurrentInstant();
+        return new CommandResult(await preferences.SaveAsync(command, cancellationToken));
+    }
+}
+
+internal sealed class ConfirmRecoveryCodes(IdentityStoreContext database, IClock clock) : ICommandHandler
+{
+    public string Type => "recovery_codes.confirm";
+
+    public async Task<CommandResult> ExecuteAsync(
+        CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
+    {
+        if (!await database.RecoveryCodes.AnyAsync(cancellationToken))
+        {
+            throw new RequestRefusedException("setup.recovery_codes_required", FailureKind.Conflict);
+        }
+
+        var owner = await database.Owners.SingleAsync(cancellationToken);
+        owner.RecoveryCodesConfirmedAt = clock.GetCurrentInstant();
+        await database.SaveChangesAsync(cancellationToken);
+        return new CommandResult();
+    }
+}
+
+internal sealed class LockSession(Sessions sessions, SecurityLog log) : ICommandHandler
+{
+    public string Type => "session.lock";
+
+    public async Task<CommandResult> ExecuteAsync(
+        CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
+    {
+        if (command.SubjectId != context.SessionId)
+        {
+            throw RequestRefusedException.Field("subjectId", "session.not_current");
+        }
+
+        await sessions.LockAsync(context.SessionId, cancellationToken);
+        await log.RecordAsync(
+            SecurityEventTypes.SessionLocked, SecurityLog.Owner, context.SessionId, null, cancellationToken);
+        return new CommandResult();
+    }
+}
+
+internal sealed class RevokeSession(Sessions sessions, SecurityLog log) : ICommandHandler
+{
+    public string Type => "session.revoke";
+
+    /// <summary>Signing yourself out must work from the lock screen.</summary>
+    public bool AllowedWhileLocked(CommandEnvelope command, CommandContext context) =>
+        command.SubjectId == context.SessionId;
+
+    public async Task<CommandResult> ExecuteAsync(
+        CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
+    {
+        var subject = command.SubjectId ?? throw RequestRefusedException.Field("subjectId", "session.required");
+
+        // Before the row goes, while its client label can still be read.
+        await log.RecordAsync(
+            subject == context.SessionId ? SecurityEventTypes.SignedOut : SecurityEventTypes.SessionRevoked,
+            SecurityLog.Owner, subject, null, cancellationToken);
+        if (!await sessions.RevokeAsync(subject, cancellationToken))
+        {
+            throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
+        }
+
+        return new CommandResult();
+    }
+}
+
+/// <summary>Sign out everywhere, this session included.</summary>
+internal sealed class RevokeAllSessions(Sessions sessions, SecurityLog log) : ICommandHandler
+{
+    public string Type => "session.revoke_all";
+
+    public async Task<CommandResult> ExecuteAsync(
+        CommandEnvelope command, CommandContext context, CancellationToken cancellationToken)
+    {
+        await log.RecordAsync(
+            SecurityEventTypes.AllSessionsRevoked, SecurityLog.Owner, context.SessionId, null, cancellationToken);
+        await sessions.RevokeAllAsync(null, cancellationToken);
+        return new CommandResult();
+    }
+}

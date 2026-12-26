@@ -1,0 +1,58 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Omnethry.Kernel;
+
+/// <summary>One requested mutation, as the client sent it.</summary>
+public sealed record CommandEnvelope(
+    string Type,
+    int Version,
+    Guid? CommandId = null,
+    Guid? Epoch = null,
+    Guid? SubjectId = null,
+    long? ExpectedRevision = null,
+    DateTimeOffset? OccurredAt = null,
+    JsonElement? Payload = null)
+{
+    private static readonly JsonSerializerOptions PayloadOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+    };
+
+    public T PayloadAs<T>()
+        where T : class
+    {
+        try
+        {
+            return Payload is { ValueKind: JsonValueKind.Object } payload
+                ? payload.Deserialize<T>(PayloadOptions)!
+                : throw RequestRefusedException.Field("payload", "payload.required");
+        }
+        catch (JsonException)
+        {
+            throw RequestRefusedException.Field("payload", "payload.invalid");
+        }
+    }
+}
+
+/// <summary>Who is asking. It comes from the credential, never from the request body.</summary>
+public sealed record CommandContext(Guid ActorId, Guid SessionId, bool SessionLocked);
+
+/// <param name="Revision">The subject's revision after the change, where it has one.</param>
+public sealed record CommandResult(long? Revision = null);
+
+/// <summary>Implemented by the module that owns the rows a command changes.</summary>
+public interface ICommandHandler
+{
+    string Type { get; }
+
+    int Version => 1;
+
+    /// <summary>Few commands may run from a locked session; most may not.</summary>
+    bool AllowedWhileLocked(CommandEnvelope command, CommandContext context) => false;
+
+    /// <summary>Runs inside the dispatcher's transaction.</summary>
+    Task<CommandResult> ExecuteAsync(CommandEnvelope command, CommandContext context, CancellationToken cancellationToken);
+}

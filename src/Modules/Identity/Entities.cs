@@ -1,0 +1,123 @@
+using NodaTime;
+
+namespace Omnethry.Modules.Identity;
+
+// Two schemas. `identity` is part of a backup. `identity_secrets` holds what a restore must not
+// bring back: password and code verifiers, sessions and attempt counters.
+
+/// <summary>The one owner. Enrollment stays closed as long as this row exists.</summary>
+internal sealed class Owner
+{
+    public required Guid Id { get; init; }
+
+    public bool Singleton { get; private set; } = true;
+
+    public required string UserName { get; set; }
+
+    public required string NormalizedUserName { get; set; }
+
+    public required Instant ClaimedAt { get; init; }
+
+    public Instant? RecoveryCodesConfirmedAt { get; set; }
+
+    public Instant? SetupCompletedAt { get; set; }
+}
+
+internal sealed class OwnerPreferences
+{
+    public required Guid OwnerId { get; init; }
+
+    public required string Language { get; set; }
+
+    public required string Region { get; set; }
+
+    public required string TimeZone { get; set; }
+
+    public required WeekDay WeekStart { get; set; }
+
+    public required string Currency { get; set; }
+
+    public required ThemeChoice Theme { get; set; }
+
+    public long Revision { get; set; } = 1;
+
+    public required Instant UpdatedAt { get; set; }
+}
+
+/// <summary>Identifiers only, so that the log can never leak content.</summary>
+internal sealed class SecurityEvent
+{
+    public required Guid Id { get; init; }
+
+    public required Instant OccurredAt { get; init; }
+
+    public required string Type { get; init; }
+
+    public required string Actor { get; init; }
+
+    public Guid? SessionId { get; init; }
+
+    public string? ClientLabel { get; init; }
+}
+
+internal sealed class Credential
+{
+    public required Guid OwnerId { get; init; }
+
+    public required string PasswordHash { get; set; }
+}
+
+internal sealed class RecoveryCode
+{
+    public required Guid Id { get; init; }
+
+    public required Guid OwnerId { get; init; }
+
+    public required byte[] CodeHash { get; init; }
+
+    public required Instant CreatedAt { get; init; }
+
+    public Instant? UsedAt { get; set; }
+}
+
+internal sealed class Session
+{
+    public required Guid Id { get; init; }
+
+    public required Guid OwnerId { get; init; }
+
+    public required byte[] TokenHash { get; init; }
+
+    public required string ClientLabel { get; init; }
+
+    public required Instant CreatedAt { get; init; }
+
+    public required Instant AuthenticatedAt { get; set; }
+
+    public required Instant LastActiveAt { get; set; }
+
+    public Instant? LockedAt { get; set; }
+
+    public required Instant ExpiresAt { get; init; }
+}
+
+/// <summary>A one-use code issued at the host console: to claim it, or to reset the password.</summary>
+internal sealed class HostCode
+{
+    public required string Purpose { get; init; }
+
+    public required byte[] CodeHash { get; set; }
+
+    public required Instant ExpiresAt { get; set; }
+
+    public int FailedAttempts { get; set; }
+}
+
+internal sealed class AttemptThrottle
+{
+    public required string Scope { get; init; }
+
+    public int Failures { get; set; }
+
+    public Instant? BlockedUntil { get; set; }
+}

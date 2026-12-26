@@ -1,0 +1,143 @@
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Omnethry.Host.Security;
+using Omnethry.Modules.Identity;
+using Omnethry.Modules.Operations;
+
+namespace Omnethry.Host.Api;
+
+public enum SessionStatus
+{
+    Unclaimed,
+    SignedOut,
+    Locked,
+    Active,
+}
+
+/// <summary>Where this browser stands, which decides the screen it shows.</summary>
+public sealed record SessionReport(
+    SessionStatus Status,
+    bool PasswordResetRequired,
+    SetupStep? SetupStep = null,
+    string? UserName = null,
+    Guid? SessionId = null,
+    Guid? Epoch = null,
+    int? RecoveryCodesRemaining = null);
+
+public sealed record AntiforgeryToken(string Token);
+
+public sealed record ClaimRequest(string SetupCode, string UserName, string Password);
+
+public sealed record SignInRequest(string UserName, string Password);
+
+/// <param name="Code">A recovery code, or a reset code issued at the host.</param>
+public sealed record RecoverRequest(string Code, string NewPassword);
+
+public sealed record UnlockRequest(string Password);
+
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+/// <param name="Password">Needed except while first-run setup is still making the first codes.</param>
+public sealed record RecoveryCodesRequest(string? Password = null);
+
+public sealed record RecoveryCodesReply(IReadOnlyList<string> Codes);
+
+/// <summary>
+/// The ceremonies that carry secrets, and session bookkeeping. Everything else that changes data
+/// is a command.
+/// </summary>
+internal static class AuthEndpoints
+{
+    public static void MapAuth(this IEndpointRouteBuilder api)
+    {
+        var auth = api.MapGroup("/auth").WithTags("Authentication");
+
+        auth.MapGet("/session", GetSession).WithName("getSession");
+        auth.MapGet("/antiforgery", GetAntiforgeryToken).WithName("getAntiforgeryToken");
+
+        api.MapPost("/setup/claim", Claim).WithName("claim").WithTags("Setup");
+        auth.MapPost("/sign-in", SignIn).WithName("signIn");
+        auth.MapPost("/recover", Recover).WithName("recover");
+
+        auth.MapPost("/unlock", Unlock).WithName("unlock")
+            .RequireAuthorization(Policies.AnySession).RequireEpoch();
+        auth.MapPost("/activity", Activity).WithName("reportActivity").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/password", ChangePassword).WithName("changePassword").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/recovery-codes", GenerateRecoveryCodes).WithName("generateRecoveryCodes")
+            .RequireAuthorization().RequireEpoch();
+    }
+
+    private static async Task<SessionReport> GetSession(
+        HttpContext http, OwnerService owner, HostEpoch epoch, CancellationToken cancel)
+    {
+        if (http.Features.Get<SessionState>() is not { } session)
+        {
+            var state = await owner.GetStateAsync(cancel);
+            return new SessionReport(
+                state.Claimed ? SessionStatus.SignedOut : SessionStatus.Unclaimed, state.PasswordResetRequired);
+        }
+
+        var profile = await owner.GetProfileAsync(cancel);
+        var current = await epoch.CurrentAsync(cancel);
+        return session.Locked
+            ? new SessionReport(SessionStatus.Locked, false, UserName: profile.UserName,
+                SessionId: session.SessionId, Epoch: current)
+            : new SessionReport(SessionStatus.Active, false, profile.SetupStep, profile.UserName,
+                session.SessionId, current, profile.RecoveryCodesRemaining);
+    }
+
+    private static AntiforgeryToken GetAntiforgeryToken(HttpContext http, IAntiforgery antiforgery) =>
+        new(antiforgery.GetAndStoreTokens(http).RequestToken!);
+
+    private static async Task<NoContent> Claim(
+        ClaimRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        SessionCookie.Set(http, await owner.ClaimAsync(
+            request.SetupCode, request.UserName, request.Password, ClientLabel.From(http.Request), cancel));
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> SignIn(
+        SignInRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        SessionCookie.Set(http, await owner.SignInAsync(
+            request.UserName, request.Password, ClientLabel.From(http.Request),
+            http.Features.Get<SessionState>()?.SessionId, cancel));
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> Recover(
+        RecoverRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        SessionCookie.Set(http, await owner.RecoverAsync(
+            request.Code, request.NewPassword, ClientLabel.From(http.Request), cancel));
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> Unlock(
+        UnlockRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        await owner.UnlockAsync(Session(http), request.Password, cancel);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> Activity(HttpContext http, Sessions sessions, CancellationToken cancel)
+    {
+        await sessions.ActivityAsync(Session(http).SessionId, cancel);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> ChangePassword(
+        ChangePasswordRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        await owner.ChangePasswordAsync(Session(http), request.CurrentPassword, request.NewPassword, cancel);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<RecoveryCodesReply> GenerateRecoveryCodes(
+        RecoveryCodesRequest request, HttpContext http, OwnerService owner, CancellationToken cancel) =>
+        new(await owner.GenerateRecoveryCodesAsync(Session(http), request.Password, cancel));
+
+    private static SessionState Session(HttpContext http) => http.Features.GetRequiredFeature<SessionState>();
+}

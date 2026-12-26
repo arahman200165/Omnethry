@@ -1,0 +1,62 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Omnethry.Kernel;
+
+namespace Omnethry.Infrastructure.Database;
+
+/// <summary>
+/// Every module context in a request uses the same connection, so one transaction can span
+/// schemas without any module writing another's tables.
+/// </summary>
+internal sealed class UnitOfWork(
+    NpgsqlConnection connection,
+    IServiceProvider services,
+    IEnumerable<ModuleDatabase> modules) : IUnitOfWork
+{
+    private bool active;
+
+    public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+    {
+        if (active)
+        {
+            return await work(cancellationToken);
+        }
+
+        var contexts = modules.Select(m => (DbContext)services.GetRequiredService(m.ContextType)).ToList();
+        // EF may still hold the connection open from an earlier call. The request scope closes it.
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        foreach (var context in contexts)
+        {
+            await context.Database.UseTransactionAsync(transaction, cancellationToken);
+        }
+
+        active = true;
+        try
+        {
+            var result = await work(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return result;
+        }
+        catch
+        {
+            // Tracked entities would otherwise claim to be saved.
+            contexts.ForEach(context => context.ChangeTracker.Clear());
+            throw;
+        }
+        finally
+        {
+            active = false;
+            foreach (var context in contexts)
+            {
+                await context.Database.UseTransactionAsync(null, CancellationToken.None);
+            }
+        }
+    }
+}

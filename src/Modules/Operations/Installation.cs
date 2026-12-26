@@ -9,5 +9,11 @@ public sealed class Installation
 
     public required Instant CreatedAt { get; init; }
 
+    /// <summary>
+    /// One continuous history of this installation. A restore or rollback gets a new one, so that
+    /// nothing prepared against the old history is applied to it.
+    /// </summary>
+    public required Guid Epoch { get; set; }
+
     public bool Singleton { get; private set; } = true;
 }

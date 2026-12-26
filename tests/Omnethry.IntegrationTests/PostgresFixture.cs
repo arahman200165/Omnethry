@@ -4,6 +4,13 @@ using Testcontainers.PostgreSql;
 
 namespace Omnethry.IntegrationTests;
 
+/// <summary>One server for all database tests; they run in turn.</summary>
+[CollectionDefinition(Name)]
+public sealed class SharedDatabase : ICollectionFixture<PostgresFixture>
+{
+    public const string Name = "Database";
+}
+
 public sealed partial class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer container = new PostgreSqlBuilder(PinnedImage())
@@ -13,20 +20,41 @@ public sealed partial class PostgresFixture : IAsyncLifetime
             new DirectoryInfo("/docker-entrypoint-initdb.d/"))
         .Build();
 
-    public string Runtime => ConnectionString("omnethry_app");
-
-    public string Migrator => ConnectionString("omnethry_migrator");
-
     public async ValueTask InitializeAsync() => await container.StartAsync();
 
     public async ValueTask DisposeAsync() => await container.DisposeAsync();
 
-    private string ConnectionString(string role) =>
+    /// <summary>A blank database with the same role grants as development.</summary>
+    public async Task<TestDatabase> CreateDatabaseAsync(CancellationToken cancellationToken)
+    {
+        var name = $"test_{Guid.NewGuid():N}";
+        await ExecuteAsync(container.GetConnectionString(),
+            $"CREATE DATABASE {name} OWNER omnethry_migrator", cancellationToken);
+
+        var grants = (await File.ReadAllLinesAsync(Path.Combine(AppContext.BaseDirectory, "init.sql"), cancellationToken))
+            .Where(line => line.StartsWith("ALTER DEFAULT PRIVILEGES", StringComparison.Ordinal));
+        var owner = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name };
+        await ExecuteAsync(owner.ConnectionString, string.Join('\n', grants), cancellationToken);
+
+        return new TestDatabase(ConnectionString("omnethry_app", name), ConnectionString("omnethry_migrator", name));
+    }
+
+    public static async Task ExecuteAsync(string connectionString, string sql, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private string ConnectionString(string role, string database) =>
         new NpgsqlConnectionStringBuilder(container.GetConnectionString())
         {
-            Database = "omnethry",
+            Database = database,
             Username = role,
             Password = null,
+            // Each test has its own database, so idle pooled connections only pile up.
+            Pooling = false,
         }.ConnectionString;
 
     private static string PinnedImage() =>
@@ -35,4 +63,10 @@ public sealed partial class PostgresFixture : IAsyncLifetime
 
     [GeneratedRegex(@"image:\s*(\S+)")]
     private static partial Regex ImageLine();
+}
+
+public sealed record TestDatabase(string Runtime, string Migrator)
+{
+    public Task ExecuteAsMigratorAsync(string sql, CancellationToken cancellationToken) =>
+        PostgresFixture.ExecuteAsync(Migrator, sql, cancellationToken);
 }

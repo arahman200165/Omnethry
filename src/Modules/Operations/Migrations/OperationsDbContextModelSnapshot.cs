@@ -34,6 +34,10 @@ namespace Omnethry.Modules.Operations.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid>("Epoch")
+                        .HasColumnType("uuid")
+                        .HasColumnName("epoch");
+
                     b.Property<bool>("Singleton")
                         .HasColumnType("boolean")
                         .HasColumnName("singleton");
@@ -49,6 +53,47 @@ namespace Omnethry.Modules.Operations.Migrations
                         {
                             t.HasCheckConstraint("ck_installation_singleton", "singleton");
                         });
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Operations.StoredReceipt", b =>
+                {
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<byte[]>("Digest")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("digest");
+
+                    b.Property<Guid>("Epoch")
+                        .HasColumnType("uuid")
+                        .HasColumnName("epoch");
+
+                    b.Property<Instant>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<long?>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.HasKey("CommandId")
+                        .HasName("pk_command_receipt");
+
+                    b.HasIndex("RecordedAt")
+                        .HasDatabaseName("ix_command_receipt_recorded_at");
+
+                    b.ToTable("command_receipt", "operations");
                 });
 #pragma warning restore 612, 618
         }

@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Infrastructure\Omnethry.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Omnethry.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\Operations\Omnethry.Modules.Operations.csproj" />
   </ItemGroup>
   <ItemGroup>

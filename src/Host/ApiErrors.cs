@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Npgsql;
+using Omnethry.Kernel;
 
 namespace Omnethry.Host;
 
@@ -23,8 +26,14 @@ public static class ApiErrors
     private static string CodeFor(int? status) => status switch
     {
         400 => "request.invalid",
+        401 => "auth.required",
+        403 => "auth.forbidden",
         404 => "resource.not_found",
         405 => "request.method_not_allowed",
+        413 => "request.too_large",
+        415 => "request.unsupported_media_type",
+        423 => "session.locked",
+        503 => "service.unavailable",
         _ => "server.error",
     };
 }
@@ -36,17 +45,56 @@ internal sealed partial class UnhandledErrorHandler(
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        // Exception messages can quote record content, so only the type and origin are logged.
-        LogUnhandled(exception.GetType().FullName, exception.TargetSite?.DeclaringType?.FullName,
-            Activity.Current?.Id ?? httpContext.TraceIdentifier);
-
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        await problems.WriteAsync(new ProblemDetailsContext
+        var problem = new ProblemDetails();
+        switch (exception)
         {
-            HttpContext = httpContext,
-            ProblemDetails = new ProblemDetails { Status = StatusCodes.Status500InternalServerError },
-        });
+            case RequestRefusedException refusal:
+                Describe(problem, refusal, httpContext.Response);
+                break;
+            case BadHttpRequestException bad:
+                problem.Status = bad.StatusCode;
+                break;
+            default:
+                // Exception messages can quote record content, so only the type and origin are logged.
+                LogUnhandled(exception.GetType().FullName, exception.TargetSite?.DeclaringType?.FullName,
+                    Activity.Current?.Id ?? httpContext.TraceIdentifier);
+                problem.Status = exception is NpgsqlException { IsTransient: true }
+                    ? StatusCodes.Status503ServiceUnavailable
+                    : StatusCodes.Status500InternalServerError;
+                break;
+        }
+
+        httpContext.Response.StatusCode = problem.Status!.Value;
+        await problems.WriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem });
         return true;
+    }
+
+    private static void Describe(ProblemDetails problem, RequestRefusedException refusal, HttpResponse response)
+    {
+        problem.Status = refusal.Kind switch
+        {
+            FailureKind.Invalid => StatusCodes.Status422UnprocessableEntity,
+            FailureKind.Unauthenticated => StatusCodes.Status401Unauthorized,
+            FailureKind.Forbidden => StatusCodes.Status403Forbidden,
+            FailureKind.NotFound => StatusCodes.Status404NotFound,
+            FailureKind.Conflict => StatusCodes.Status409Conflict,
+            FailureKind.Locked => StatusCodes.Status423Locked,
+            FailureKind.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
+            FailureKind.Throttled => StatusCodes.Status429TooManyRequests,
+            _ => StatusCodes.Status500InternalServerError,
+        };
+        problem.Extensions["code"] = refusal.Code;
+        if (refusal.Errors is not null)
+        {
+            problem.Extensions["errors"] = refusal.Errors;
+        }
+
+        if (refusal.RetryAfter is { } retry)
+        {
+            var seconds = (int)Math.Ceiling(retry.TotalSeconds);
+            response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+            problem.Extensions["retryAfterSeconds"] = seconds;
+        }
     }
 
     [LoggerMessage(EventId = 2001, Level = LogLevel.Error,

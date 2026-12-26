@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Omnethry.Infrastructure.Database;
 using Omnethry.Kernel;
+using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
 
 namespace Omnethry.Tests;
@@ -29,9 +30,30 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
-    public void Modules_do_not_depend_on_the_host()
+    public void Modules_depend_neither_on_the_host_nor_on_each_other()
     {
-        Assert.DoesNotContain("Omnethry.Host", ReferencesOf(typeof(OperationsDbContext).Assembly));
+        var operations = ReferencesOf(typeof(OperationsDbContext).Assembly);
+        var identity = ReferencesOf(typeof(IdentityStoreContext).Assembly);
+
+        Assert.DoesNotContain("Omnethry.Host", operations);
+        Assert.DoesNotContain("Omnethry.Host", identity);
+        Assert.DoesNotContain("Omnethry.Modules.Identity", operations);
+        Assert.DoesNotContain("Omnethry.Modules.Operations", identity);
+    }
+
+    [Fact]
+    public void Identity_keeps_secrets_in_their_own_schema()
+    {
+        using var context = IdentityContext();
+
+        var schemas = context.Model.GetEntityTypes().ToDictionary(e => e.GetTableName()!, e => e.GetSchema());
+
+        Assert.Equal(
+            ["credential", "host_code", "recovery_code", "session", "throttle"],
+            schemas.Where(t => t.Value == IdentityStoreContext.SecretsSchema).Select(t => t.Key).Order());
+        Assert.Equal(
+            ["owner", "preferences", "security_event"],
+            schemas.Where(t => t.Value == IdentityStoreContext.Schema).Select(t => t.Key).Order());
     }
 
     [Fact]
@@ -49,11 +71,20 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
-    public void Operations_model_has_a_migration_for_every_change()
+    public void Every_module_model_has_a_migration_for_every_change()
     {
-        using var context = OperationsContext();
+        using var operations = OperationsContext();
+        using var identity = IdentityContext();
 
-        Assert.False(context.Database.HasPendingModelChanges());
+        Assert.False(operations.Database.HasPendingModelChanges());
+        Assert.False(identity.Database.HasPendingModelChanges());
+    }
+
+    private static IdentityStoreContext IdentityContext()
+    {
+        var options = new DbContextOptionsBuilder<IdentityStoreContext>();
+        options.UseModuleDatabase("Host=unused", IdentityStoreContext.Schema);
+        return new IdentityStoreContext(options.Options);
     }
 
     [Fact]

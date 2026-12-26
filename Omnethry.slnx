@@ -10,6 +10,9 @@
     <Project Path="src/Kernel/Omnethry.Kernel.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Omnethry.Modules.Identity.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Operations/">
     <Project Path="src/Modules/Operations/Omnethry.Modules.Operations.csproj" />
   </Folder>

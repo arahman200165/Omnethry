@@ -10,6 +10,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
 
     public DbSet<Installation> Installations => Set<Installation>();
 
+    public DbSet<StoredReceipt> Receipts => Set<StoredReceipt>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -19,6 +21,13 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             entity.Property(i => i.Id).ValueGeneratedNever();
             entity.Property(i => i.Singleton);
             entity.HasIndex(i => i.Singleton).IsUnique();
+        });
+        modelBuilder.Entity<StoredReceipt>(entity =>
+        {
+            entity.ToTable("command_receipt");
+            entity.HasKey(r => r.CommandId);
+            entity.Property(r => r.CommandId).ValueGeneratedNever();
+            entity.HasIndex(r => r.RecordedAt);
         });
     }
 }

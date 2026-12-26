@@ -12,6 +12,9 @@ public static class OperationsModule
     {
         services.AddModuleDbContext<OperationsDbContext>(OperationsDbContext.Schema);
         services.AddScoped<IModuleSeeder, InstallationSeeder>();
+        services.AddScoped<HostEpoch>();
+        services.AddScoped<CommandDispatcher>();
+        services.AddScoped<IRetentionTask, ReceiptRetention>();
         return services;
     }
 }
@@ -28,7 +31,12 @@ internal sealed class InstallationSeeder(IClock clock) : IModuleSeeder
             return;
         }
 
-        installations.Add(new Installation { Id = OpaqueId.New(), CreatedAt = clock.GetCurrentInstant() });
+        installations.Add(new Installation
+        {
+            Id = OpaqueId.New(),
+            CreatedAt = clock.GetCurrentInstant(),
+            Epoch = Guid.NewGuid(),
+        });
         await context.SaveChangesAsync(cancellationToken);
     }
 }

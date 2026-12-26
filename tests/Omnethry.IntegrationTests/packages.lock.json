@@ -592,6 +592,7 @@
         "dependencies": {
           "Microsoft.AspNetCore.OpenApi": "[10.0.16, )",
           "Omnethry.Infrastructure": "[1.0.0, )",
+          "Omnethry.Modules.Identity": "[1.0.0, )",
           "Omnethry.Modules.Operations": "[1.0.0, )"
         }
       },
@@ -610,6 +611,12 @@
         "type": "Project",
         "dependencies": {
           "NodaTime": "[3.3.7, )"
+        }
+      },
+      "omnethry.modules.identity": {
+        "type": "Project",
+        "dependencies": {
+          "Omnethry.Infrastructure": "[1.0.0, )"
         }
       },
       "omnethry.modules.operations": {

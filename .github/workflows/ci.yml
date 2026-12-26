@@ -48,7 +48,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           dotnet test --project tests/Omnethry.Tests --no-build
-          dotnet test --project tests/Omnethry.IntegrationTests --no-build --filter-not-class Omnethry.IntegrationTests.DatabaseTests
+          dotnet test --project tests/Omnethry.IntegrationTests --no-build --filter-not-trait "Category=Database"
 
   javascript:
     name: Web, shared packages and Android checks

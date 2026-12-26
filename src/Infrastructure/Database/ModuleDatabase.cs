@@ -1,5 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
+using Omnethry.Kernel;
 
 namespace Omnethry.Infrastructure.Database;
 
@@ -23,8 +27,18 @@ public static class ModuleDatabaseRegistration
     public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, string schema)
         where TContext : DbContext
     {
-        services.AddDbContext<TContext>((provider, options) =>
-            options.UseModuleDatabase(provider.GetRequiredService<DatabaseOptions>().RuntimeConnectionString, schema));
+        services.TryAddSingleton(provider =>
+        {
+            var builder = new NpgsqlDataSourceBuilder(
+                provider.GetRequiredService<DatabaseOptions>().RuntimeConnectionString);
+            builder.UseNodaTime();
+            return builder.Build();
+        });
+        services.TryAddScoped(provider => provider.GetRequiredService<NpgsqlDataSource>().CreateConnection());
+        services.TryAddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddDbContext<TContext>((provider, options) => options
+            .UseNpgsql(provider.GetRequiredService<NpgsqlConnection>(), npgsql => npgsql.Configure(schema))
+            .UseSnakeCaseNamingConvention());
         services.AddSingleton(new ModuleDatabase(typeof(TContext), schema, connectionString =>
         {
             var options = new DbContextOptionsBuilder<TContext>();
@@ -38,8 +52,9 @@ public static class ModuleDatabaseRegistration
     public static DbContextOptionsBuilder UseModuleDatabase(
         this DbContextOptionsBuilder options, string connectionString, string schema) =>
         options
-            .UseNpgsql(connectionString, npgsql => npgsql
-                .UseNodaTime()
-                .MigrationsHistoryTable("__ef_migrations_history", schema))
+            .UseNpgsql(connectionString, npgsql => npgsql.Configure(schema))
             .UseSnakeCaseNamingConvention();
+
+    private static void Configure(this NpgsqlDbContextOptionsBuilder npgsql, string schema) =>
+        npgsql.UseNodaTime().MigrationsHistoryTable("__ef_migrations_history", schema);
 }

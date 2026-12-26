@@ -63,6 +63,12 @@
           "NodaTime": "[3.3.7, )"
         }
       },
+      "omnethry.modules.identity": {
+        "type": "Project",
+        "dependencies": {
+          "Omnethry.Infrastructure": "[1.0.0, )"
+        }
+      },
       "omnethry.modules.operations": {
         "type": "Project",
         "dependencies": {
