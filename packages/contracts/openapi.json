@@ -403,7 +403,7 @@
             "content": {
               "text/event-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/SseItemOfChangeNotice"
+                  "$ref": "#/components/schemas/ChangeNotice"
                 }
               }
             }
@@ -954,33 +954,6 @@
           },
           "password": {
             "type": "string"
-          }
-        }
-      },
-      "SseItemOfChangeNotice": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/ChangeNotice"
-          },
-          "eventType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "eventId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "reconnectionInterval": {
-            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },

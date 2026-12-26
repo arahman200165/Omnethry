@@ -2,6 +2,7 @@ using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Omnethry.Host.Security;
 using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
@@ -18,12 +19,17 @@ internal static class ChangeEndpoints
     private const double DefaultHeartbeatSeconds = 20;
 
     public static void MapChanges(this IEndpointRouteBuilder api) =>
-        api.MapGet("/changes", Changes).WithName("getChanges").WithTags("Changes")
+        // Declared as a plain result, or the description would show the stream's envelope rather than
+        // the notice that each event's data holds.
+        api.MapGet("/changes", IResult (
+                    HttpContext http, ChangeHub hub, IServiceScopeFactory scopes,
+                    IHostApplicationLifetime lifetime, IConfiguration configuration) =>
+                Changes(http, hub, scopes, lifetime, configuration))
+            .WithName("getChanges").WithTags("Changes")
             .RequireAuthorization(Policies.AnySession)
-            // Each event's data is one notice.
             .Produces<ChangeNotice>(StatusCodes.Status200OK, "text/event-stream");
 
-    private static IResult Changes(
+    private static ServerSentEventsResult<ChangeNotice> Changes(
         HttpContext http,
         ChangeHub hub,
         IServiceScopeFactory scopes,

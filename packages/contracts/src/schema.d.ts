@@ -449,12 +449,6 @@ export interface components {
             userName: string;
             password: string;
         };
-        SseItemOfChangeNotice: {
-            data?: components["schemas"]["ChangeNotice"];
-            eventType?: null | string;
-            eventId?: null | string;
-            reconnectionInterval?: null | string;
-        };
         /** @enum {unknown} */
         ThemeChoice: "system" | "dark" | "light";
         UnlockRequest: {
@@ -835,7 +829,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["SseItemOfChangeNotice"];
+                    "text/event-stream": components["schemas"]["ChangeNotice"];
                 };
             };
         };
