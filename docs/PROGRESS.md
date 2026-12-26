@@ -2,9 +2,27 @@
 
 ## Current milestone
 
-**M05 Capture and Inbox:** done on 2026-12-26. CI passes.
+**M06 Notes, links, tags and revisions:** built and verified on 2026-12-26; waiting for CI.
 
-Next: M06 Notes, links, tags and revisions, which needs the owner's approval of its plan.
+Next: M07 Search, command palette and history, which needs the owner's approval of its plan.
+
+## M06 delivered
+
+- Markdown notes on web and Android: toolbar, safe preview, autosave, **Save version**, history with compare and restore, and a collision view that keeps both texts.
+- Links by ID that follow renames, the `[[` picker that can create a note, backlinks, nine relation types, placeholders for trashed or hidden targets.
+- Nested tags, a tag and lens screen, Work and Personal lenses, bulk add and remove tag with preview and undo.
+- Drafts that survive outages: opt-in and encrypted on the web, encrypted on the phone.
+- Fixed: a title being typed, and the phone's detail screen, were reset by a change made elsewhere.
+- New dependencies: `markdown-it` (MIT), `diff` (BSD-3-Clause), `Markdig` (BSD-2-Clause). M18's third-party notices must include them.
+- Decisions 0018 to 0020.
+
+**Done when** was checked by browser tests (rename keeps links; two tabs, outage and trash lose nothing) and on an emulator (pairing, autosave, `[[` link, an offline draft across a restart, collision, merge and history).
+
+## Not verified (M06)
+
+- On the phone: lock and unlock with unsaved text, unpair and revoke with drafts waiting, tags and lenses screens, bulk tagging, right-to-left, TalkBack, a tablet and a physical phone. Draft endings and the screens' logic are covered by Jest.
+- Typing speed near the 100,000-character limit, on either client.
+- Firefox and Safari.
 
 ## Phase A wrap-up (2026-12-26)
 
@@ -110,7 +128,6 @@ Owner decisions are in decisions 0009 to 0011. No record kind exists until M05, 
 ## Open items for later milestones
 
 - M14: check that remote access does not buffer `GET /api/v1/changes`.
-- M06: add tag and untag to the bulk action.
 - Android: if the activity is rebuilt while the app is locked, the first unlock can leave the lock screen up; Unlock works the second time (since M04).
 - Android: text fields show the system's underline inside their border (since M04).
 - M15 or earlier: configuring Kestrel in code replaces its `Kestrel` settings section (decision 0012).

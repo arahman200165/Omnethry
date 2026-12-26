@@ -147,6 +147,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Purge across search, previews, caches, queues and derived data, including offline devices on reconnect.
 - Sensitivity classes and propagation, restricted areas with fresh verification.
 - From M03: purge covers events, jobs and receipts and leaves a tombstone that stops an identifier being reused. Opening or lowering a Restricted record needs recent authentication.
+- From M06: remove unpinned note versions older than 90 days and show the oldest recoverable one. Purge covers note text, history, links, tag memberships and drafts.
 - **Done when:** canary content cannot be found anywhere after purge or from a locked client.
 
 ## Phase C — Public alpha
