@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M05 Capture and Inbox:** built and checked on 2026-12-26. Waiting for CI.
+**M05 Capture and Inbox:** done on 2026-12-26. CI passes.
 
 Next: M06 Notes, links, tags and revisions, which needs the owner's approval of its plan.
 
