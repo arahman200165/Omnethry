@@ -8,6 +8,9 @@ export type MessageValues = Record<string, string | number>;
 const catalogs = { en } satisfies Record<string, Record<MessageKey, string>>;
 export type Locale = keyof typeof catalogs;
 
+/** For keys built from what the host sent, which may be newer than this client. */
+export const isMessageKey = (key: string): key is MessageKey => Object.hasOwn(en, key);
+
 /** ICU message formatting, shared so both clients word things identically. */
 export function createTranslator(locale: Locale = 'en') {
   const cache = new Map<MessageKey, IntlMessageFormat>();

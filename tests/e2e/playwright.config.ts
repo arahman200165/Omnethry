@@ -1,14 +1,21 @@
 import { defineConfig } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { hostEnvironment } from './environment.ts';
+import { signedIn } from './owner.ts';
 
 const origin = 'http://127.0.0.1:5180';
 
+mkdirSync(new URL('.state', import.meta.url), { recursive: true });
+
 /**
- * Runs against the real host serving the built web client, so build the web
- * client and start the development database first.
+ * Runs against the real host serving the built web client, on a database created for the run. Build
+ * the web client and start the development database first.
  */
 export default defineConfig({
   testDir: './specs',
   forbidOnly: !!process.env['CI'],
+  // There is one owner and one host, so tests take turns.
+  workers: 1,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: origin,
@@ -16,15 +23,16 @@ export default defineConfig({
     channel: process.env['CI'] ? undefined : 'msedge',
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'first-run', testMatch: 'first-run.setup.ts' },
+    { name: 'shell', testMatch: 'shell.spec.ts', dependencies: ['first-run'], use: { storageState: signedIn } },
+    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['shell'] },
+  ],
   webServer: {
-    command: 'dotnet run --project ../../src/Host',
+    command: 'node prepare-database.ts && dotnet run --project ../../src/Host',
     url: `${origin}/health/ready`,
     reuseExistingServer: false,
     timeout: 180_000,
-    env: {
-      ASPNETCORE_ENVIRONMENT: 'Development',
-      // Relative to the host project.
-      Web__RootPath: '../../clients/web/dist/web/browser',
-    },
+    env: hostEnvironment,
   },
 });

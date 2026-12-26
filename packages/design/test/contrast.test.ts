@@ -18,7 +18,7 @@ function contrast(a: string, b: string): number {
 const surfaces: ColorToken[] = ['canvas', 'surface', 'surfaceRaised', 'surfaceHover'];
 
 // WCAG 2.2 AA: 4.5:1 for text, 3:1 for essential graphics such as icons, focus rings and control edges.
-const text: ColorToken[] = ['text', 'textMuted', 'accentText'];
+const text: ColorToken[] = ['text', 'textMuted', 'accentText', 'danger'];
 const graphics: ColorToken[] = ['focus', 'success', 'warning', 'danger', 'today', 'inbox', 'library', 'more'];
 
 for (const [theme, palette] of Object.entries(palettes)) {

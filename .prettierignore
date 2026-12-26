@@ -6,6 +6,7 @@ package-lock.json
 **/packages.lock.json
 playwright-report
 test-results
+tests/e2e/.state
 # Generated code and documents
 packages/contracts/openapi.json
 packages/contracts/src/schema.d.ts

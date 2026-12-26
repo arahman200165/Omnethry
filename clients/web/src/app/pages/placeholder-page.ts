@@ -8,6 +8,9 @@ import { PageTitle } from '../core/page-title';
   imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (page().noticeKey; as noticeKey) {
+      <p class="notice">{{ noticeKey | t }}</p>
+    }
     @if (page().messageKey; as messageKey) {
       <p class="panel">{{ messageKey | t }}</p>
     }

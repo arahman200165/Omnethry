@@ -1,72 +1,74 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Dialog, DialogRef } from '@angular/cdk/dialog';
-import { Overlay } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { breakpoints, IconName, MessageKey } from '@omnethry/design';
-import { map } from 'rxjs';
+import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
+import { MessageKey } from '@omnethry/design';
+import { LockPage } from './auth/lock-page';
+import { SignInPage } from './auth/sign-in-page';
 import { TranslatePipe } from './core/i18n';
+import { IdleLock } from './core/idle-lock';
 import { PageTitle } from './core/page-title';
+import { Preferences } from './core/preferences';
+import { Session, View } from './core/session';
 import { Theme } from './core/theme';
-import { HostIndicator } from './shell/host-indicator';
-import { Icon } from './shell/icon';
-import { Inspector } from './shell/inspector';
+import { SetupPage } from './setup/setup-page';
+import { Shell } from './shell/shell';
 
+const gateTitles: Partial<Record<View, MessageKey>> = {
+  setup: 'setup.title',
+  signIn: 'signIn.title',
+  locked: 'lock.title',
+};
+
+/**
+ * Chooses which screen the host's answer calls for. Anything private lives inside one of them, so
+ * leaving it removes it from the page, whatever the address bar or the Back button say.
+ */
 @Component({
   selector: 'app-root',
-  imports: [HostIndicator, Icon, Inspector, RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [LockPage, SetupPage, Shell, SignInPage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './app.html',
-  styleUrl: './app.css',
+  template: `
+    @switch (session.view()) {
+      @case ('shell') {
+        <app-shell />
+      }
+      @case ('setup') {
+        <app-setup-page />
+      }
+      @case ('signIn') {
+        <app-sign-in-page />
+      }
+      @case ('locked') {
+        <app-lock-page />
+      }
+      @case ('unreachable') {
+        <main class="card">
+          <h1>{{ 'app.name' | t }}</h1>
+          <p role="alert">{{ 'session.unreachable' | t }}</p>
+          <button type="button" class="button primary" (click)="session.refresh()">{{ 'common.retry' | t }}</button>
+        </main>
+      }
+      @default {
+        <main class="card">
+          <p role="status">{{ 'common.loading' | t }}</p>
+        </main>
+      }
+    }
+  `,
 })
 export class App {
-  private readonly dialog = inject(Dialog);
-  private readonly overlay = inject(Overlay);
-  private readonly document = inject(DOCUMENT);
-  private drawer: DialogRef<unknown, Inspector> | undefined;
-
-  protected readonly page = inject(PageTitle).page;
-  protected readonly items: readonly { path: string; label: MessageKey; icon: IconName }[] = [
-    { path: '/today', label: 'nav.today', icon: 'today' },
-    { path: '/inbox', label: 'nav.inbox', icon: 'inbox' },
-    { path: '/library', label: 'nav.library', icon: 'library' },
-    { path: '/more', label: 'nav.more', icon: 'more' },
-  ];
-
-  private readonly wide = toSignal(
-    inject(BreakpointObserver)
-      .observe(`(min-width: ${breakpoints.wide}px)`)
-      .pipe(map((state) => state.matches)),
-    { initialValue: false },
-  );
-  protected readonly showPane = computed(() => this.page().inspector === true && this.wide());
-  protected readonly showOpener = computed(() => this.page().inspector === true && !this.wide());
+  protected readonly session = inject(Session);
 
   constructor() {
     // Applies the stored theme before the first view renders.
     inject(Theme);
+    inject(IdleLock);
+    const title = inject(PageTitle);
+    const preferences = inject(Preferences);
+
     effect(() => {
-      // A drawer left open would duplicate the pane, or describe a view that is gone.
-      this.page();
-      this.wide();
-      this.drawer?.close();
+      const view = this.session.view();
+      title.gate(gateTitles[view] ?? null);
+      // Brings the owner's theme and formats to this browser.
+      if (view === 'shell') untracked(() => preferences.load().catch(() => undefined));
     });
-  }
-
-  protected openDrawer(): void {
-    this.drawer = this.dialog.open(Inspector, {
-      ariaLabelledBy: 'inspector-title',
-      ariaModal: true,
-      direction: this.document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
-      hasBackdrop: true,
-      panelClass: 'drawer-panel',
-      positionStrategy: this.overlay.position().global().end('0').top('0'),
-    });
-  }
-
-  protected skipToContent(event: Event, content: HTMLElement): void {
-    event.preventDefault();
-    content.focus();
   }
 }

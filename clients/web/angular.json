@@ -70,7 +70,10 @@
           },
           "defaultConfiguration": "development",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "proxyConfig": "proxy.conf.json",
+            "prebundle": {
+              "exclude": ["@omnethry/contracts", "@omnethry/design"]
+            }
           }
         },
         "test": {

@@ -1,9 +1,18 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const views = ['/today', '/inbox', '/library', '/more', '/more/review', '/more/system'];
+const views = [
+  '/today',
+  '/inbox',
+  '/library',
+  '/more',
+  '/more/preferences',
+  '/more/security',
+  '/more/review',
+  '/more/system',
+];
 
-const hostStatus = (page: Page) => page.getByRole('status');
+const hostStatus = (page: Page) => page.locator('app-host-indicator').getByRole('status');
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 
 test('walks the skeleton from browser to database', async ({ page }) => {

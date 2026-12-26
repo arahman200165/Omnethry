@@ -1,6 +1,7 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { MessageKey } from '@omnethry/design';
 import { translate } from './i18n';
 import { PageData } from './page-data';
 
@@ -9,7 +10,21 @@ import { PageData } from './page-data';
 export class PageTitle extends TitleStrategy {
   private readonly title = inject(Title);
   private readonly data = signal<PageData>({ titleKey: 'app.name' });
+  private readonly gated = signal<MessageKey | null>(null);
   readonly page = this.data.asReadonly();
+
+  constructor() {
+    super();
+    effect(() => {
+      const key = this.gated() ?? this.data().titleKey;
+      this.title.setTitle(`${translate(key)} · ${translate('app.name')}`);
+    });
+  }
+
+  /** Names the screen that stands in front of the shell, or clears it. */
+  gate(key: MessageKey | null): void {
+    this.gated.set(key);
+  }
 
   override updateTitle(state: RouterStateSnapshot): void {
     let route: ActivatedRouteSnapshot = state.root;
@@ -17,8 +32,6 @@ export class PageTitle extends TitleStrategy {
       route = route.firstChild;
     }
 
-    const data = route.data as PageData;
-    this.data.set(data);
-    this.title.setTitle(`${translate(data.titleKey)} · ${translate('app.name')}`);
+    this.data.set(route.data as PageData);
   }
 }

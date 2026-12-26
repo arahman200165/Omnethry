@@ -24,6 +24,7 @@
     <header>
       <h1>{{ page().titleKey | t }}</h1>
       <app-host-indicator />
+      <button type="button" class="button" (click)="session.lock()">{{ 'lock.now' | t }}</button>
       @if (showOpener()) {
       <button type="button" class="button" aria-haspopup="dialog" (click)="openDrawer()">
         {{ 'inspector.open' | t }}

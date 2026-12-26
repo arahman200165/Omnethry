@@ -12,6 +12,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
+tests/e2e/.state/
 clients/android/android/
 clients/android/ios/
 *.tsbuildinfo

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { MessageKey, ThemePreference, themePreferences } from '@omnethry/design';
+import { MessageKey } from '@omnethry/design';
 import { TranslatePipe } from '../core/i18n';
-import { Theme } from '../core/theme';
+import { DeviceTheme, deviceThemes, Theme } from '../core/theme';
 
 @Component({
   selector: 'app-more-page',
@@ -10,6 +10,12 @@ import { Theme } from '../core/theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul class="panel">
+      <li>
+        <a routerLink="preferences" queryParamsHandling="preserve">{{ 'nav.preferences' | t }}</a>
+      </li>
+      <li>
+        <a routerLink="security" queryParamsHandling="preserve">{{ 'nav.security' | t }}</a>
+      </li>
       <li>
         <a routerLink="review" queryParamsHandling="preserve">{{ 'nav.review' | t }}</a>
       </li>
@@ -38,10 +44,11 @@ import { Theme } from '../core/theme';
 })
 export class MorePage {
   protected readonly theme = inject(Theme);
-  protected readonly preferences = themePreferences;
+  protected readonly preferences = deviceThemes;
   protected readonly labels = {
+    host: 'theme.host',
     system: 'theme.system',
     dark: 'theme.dark',
     light: 'theme.light',
-  } as const satisfies Record<ThemePreference, MessageKey>;
+  } as const satisfies Record<DeviceTheme, MessageKey>;
 }
