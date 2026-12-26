@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drafts/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["getDraftKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions": {
         parameters: {
             query?: never;
@@ -484,6 +500,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/{id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNoteRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/{id}/revisions/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNoteRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["lookupRecords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/changes": {
         parameters: {
             query?: never;
@@ -622,6 +718,8 @@ export interface components {
             /** Format: date-time */
             recordedAt: string;
             items?: null | components["schemas"]["CommandItem"][];
+            /** Format: int64 */
+            contentVersion?: null | number;
         };
         ConfirmPasswordRequest: {
             password: string;
@@ -656,6 +754,9 @@ export interface components {
             refreshToken: string;
             signature: string;
         };
+        DraftKeyReply: {
+            key: string;
+        };
         HealthReport: {
             status: components["schemas"]["HealthStatus"];
         };
@@ -689,6 +790,42 @@ export interface components {
         };
         /** @enum {unknown} */
         LanState: "off" | "listening" | "failed";
+        /** @enum {unknown} */
+        Lens: "work" | "personal";
+        LensInfo: {
+            lens: components["schemas"]["Lens"];
+            tags: string[];
+        };
+        LensList: {
+            items: components["schemas"]["LensInfo"][];
+        };
+        LinkInfo: {
+            /** Format: uuid */
+            id: string;
+            predicate: string;
+            origin: components["schemas"]["RelationOrigin"];
+            state: components["schemas"]["LinkState"];
+            lenses: components["schemas"]["Lens"][];
+            title?: null | string;
+            kind?: null | string;
+        };
+        /** @enum {unknown} */
+        LinkState: "active" | "trashed" | "hidden" | "missing";
+        LookupItem: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: string;
+        };
+        LookupRequest: {
+            query: string;
+            /** Format: uuid */
+            exclude?: null | string;
+            lens?: null | components["schemas"]["Lens"];
+        };
+        LookupResult: {
+            items: components["schemas"]["LookupItem"][];
+        };
         NetworkReport: {
             state: components["schemas"]["LanState"];
             hostName: string;
@@ -699,6 +836,40 @@ export interface components {
             port?: null | number;
             fingerprint?: null | string;
             problem?: null | string;
+        };
+        NoteInfo: {
+            body: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            editedAt: string;
+        };
+        NoteRevisionDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            at: string;
+            title: string;
+            body: string;
+            pinned: boolean;
+            name?: null | string;
+        };
+        NoteRevisionPage: {
+            items: components["schemas"]["NoteRevisionSummary"][];
+            nextCursor?: null | string;
+        };
+        NoteRevisionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            at: string;
+            title: string;
+            pinned: boolean;
+            name?: null | string;
         };
         PairingReply: {
             payload: string;
@@ -742,12 +913,19 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            tags: string[];
+            links: components["schemas"]["RecordLinks"];
             /** Format: date-time */
             archivedAt?: null | string;
             /** Format: date-time */
             trashedAt?: null | string;
             inbox?: null | components["schemas"]["InboxInfo"];
             capture?: null | components["schemas"]["CaptureInfo"];
+            note?: null | components["schemas"]["NoteInfo"];
+        };
+        RecordLinks: {
+            outgoing: components["schemas"]["LinkInfo"][];
+            incoming: components["schemas"]["LinkInfo"][];
         };
         RecordPage: {
             items: components["schemas"]["RecordSummary"][];
@@ -769,6 +947,7 @@ export interface components {
             archivedAt?: null | string;
             /** Format: date-time */
             trashedAt?: null | string;
+            tags?: null | string[];
         };
         RecoverRequest: {
             code: string;
@@ -798,6 +977,8 @@ export interface components {
             signature: string;
             label: string;
         };
+        /** @enum {unknown} */
+        RelationOrigin: "manual" | "text";
         SecurityEventView: {
             /** Format: uuid */
             id: string;
@@ -840,6 +1021,16 @@ export interface components {
         SignInRequest: {
             userName: string;
             password: string;
+        };
+        TagInfo: {
+            /** Format: uuid */
+            id: string;
+            path: string;
+            /** Format: int32 */
+            count: number;
+        };
+        TagList: {
+            items: components["schemas"]["TagInfo"][];
         };
         /** @enum {unknown} */
         ThemeChoice: "system" | "dark" | "light";
@@ -1188,6 +1379,26 @@ export interface operations {
             };
         };
     };
+    getDraftKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftKeyReply"];
+                };
+            };
+        };
+    };
     getSessions: {
         parameters: {
             query?: never;
@@ -1412,6 +1623,7 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
+                lens?: string;
             };
             header?: never;
             path?: never;
@@ -1435,6 +1647,7 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
+                lens?: string;
             };
             header?: never;
             path?: never;
@@ -1458,6 +1671,7 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
+                lens?: string;
             };
             header?: never;
             path?: never;
@@ -1518,6 +1732,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+        };
+    };
+    getNoteRevisions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRevisionPage"];
+                };
+            };
+        };
+    };
+    getNoteRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRevisionDetail"];
+                };
+            };
+        };
+    };
+    lookupRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupResult"];
+                };
+            };
+        };
+    };
+    getTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
+                };
+            };
+        };
+    };
+    getLenses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LensList"];
                 };
             };
         };
