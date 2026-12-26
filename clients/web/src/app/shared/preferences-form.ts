@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
-import { MessageKey, ThemePreference, themePreferences } from '@omnethry/design';
+import { MessageKey, regionChoices, ThemePreference, themePreferences, weekDays } from '@omnethry/design';
 import { Message } from '../core/api';
 import { translate, TranslatePipe } from '../core/i18n';
 import { PreferenceOptions, PreferencesValues } from '../core/preferences';
-import { regionChoices, weekDays } from './preference-choices';
 import { FormMessage } from './form-message';
 
 const themeLabels = {

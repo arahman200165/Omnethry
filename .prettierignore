@@ -2,6 +2,7 @@
 **/.angular
 **/.expo
 clients/android/android
+clients/android/modules/*/android/build
 package-lock.json
 **/packages.lock.json
 playwright-report

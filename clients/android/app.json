@@ -35,7 +35,14 @@
           }
         }
       ],
-      "./plugins/short-native-build-dir"
+      "./plugins/short-native-build-dir",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store"
     ]
   }
 }

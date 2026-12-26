@@ -1,56 +1,5 @@
+import { weekDays } from '@omnethry/design';
 import { PreferencesValues } from '../core/preferences';
-
-export const weekDays: PreferencesValues['weekStart'][] = [
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-  'sunday',
-];
-
-/** Common choices. The host accepts any specific region, so the current one is added if missing. */
-const regions = [
-  'ar-AE',
-  'ar-SA',
-  'bn-BD',
-  'de-AT',
-  'de-CH',
-  'de-DE',
-  'en-AE',
-  'en-AU',
-  'en-CA',
-  'en-GB',
-  'en-IE',
-  'en-IN',
-  'en-NZ',
-  'en-PK',
-  'en-SG',
-  'en-US',
-  'en-ZA',
-  'es-AR',
-  'es-ES',
-  'es-MX',
-  'fr-CA',
-  'fr-FR',
-  'hi-IN',
-  'id-ID',
-  'it-IT',
-  'ja-JP',
-  'ko-KR',
-  'ms-MY',
-  'nl-NL',
-  'pl-PL',
-  'pt-BR',
-  'pt-PT',
-  'ru-RU',
-  'sv-SE',
-  'tr-TR',
-  'ur-PK',
-  'zh-CN',
-  'zh-TW',
-];
 
 const currencies: Partial<Record<string, string>> = {
   AE: 'AED',
@@ -88,13 +37,6 @@ const currencies: Partial<Record<string, string>> = {
   US: 'USD',
   ZA: 'ZAR',
 };
-
-export function regionChoices(current: string): { value: string; label: string }[] {
-  const names = new Intl.DisplayNames(['en'], { type: 'language', languageDisplay: 'standard' });
-  return [...new Set([...regions, current])]
-    .map((value) => ({ value, label: names.of(value) ?? value }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-}
 
 /** A first guess for setup, from what the browser already knows. */
 export function browserDefaults(timeZones: string[]): PreferencesValues {

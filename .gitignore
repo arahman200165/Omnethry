@@ -15,6 +15,7 @@ test-results/
 tests/e2e/.state/
 clients/android/android/
 clients/android/ios/
+clients/android/modules/*/android/build/
 *.tsbuildinfo
 
 # Local configuration and secrets

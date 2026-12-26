@@ -1,55 +1,52 @@
 import { configure, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-
-jest.mock('@react-native-async-storage/async-storage', () =>
-  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
+import { host } from '../test-support/fakes';
 
 configure({ asyncUtilTimeout: 5_000 });
 
-const respond = (status: number, body: unknown) => () =>
-  Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
-
 describe('Android shell', () => {
-  // The API client keeps the fetch it was built with, so tests change what that one function answers.
-  let answer: () => Promise<Response>;
+  beforeEach(() => host.paired());
 
-  beforeEach(() => {
-    answer = respond(200, { status: 'ok' });
-    globalThis.fetch = jest.fn(() => answer());
-  });
+  const open = async (options?: { initialUrl: string }) => {
+    await renderRouter('./src/app', options);
+  };
 
   it('opens on Today with the four tabs and the host status', async () => {
-    await renderRouter('./src/app');
+    await open();
+    await waitFor(() => expect(screen.getByText('Nothing is planned yet.')).toBeTruthy());
 
     for (const label of ['Today', 'Inbox', 'Library', 'More']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
-    expect(screen.getByText('Nothing is planned yet.')).toBeTruthy();
     await waitFor(() => expect(screen.getByText('Host ready')).toBeTruthy());
   });
 
   it.each([
-    ['Host cannot reach its database', respond(503, { status: 'unavailable' })],
-    ['Host unreachable', () => Promise.reject(new TypeError('offline'))],
-  ])('reports "%s" with a retry that recovers', async (message, failing) => {
-    answer = failing;
-    await renderRouter('./src/app');
+    ['Host cannot reach its database', () => (host.routes['GET /api/v1/capabilities'] = () => [503, {}])],
+    ['Host unreachable', () => (host.failure = 'unreachable')],
+    ['Different computer', () => (host.failure = 'certificate_mismatch')],
+  ])('reports "%s" with a retry that recovers', async (message, fail) => {
+    const working = host.routes['GET /api/v1/capabilities'];
+    fail();
+    await open();
     await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
 
-    answer = respond(200, { status: 'ok' });
+    host.failure = null;
+    host.routes['GET /api/v1/capabilities'] = working;
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
 
     await waitFor(() => expect(screen.getByText('Host ready')).toBeTruthy());
   });
 
-  it('lets the theme be chosen under More, beside Review and System', async () => {
-    await renderRouter('./src/app', { initialUrl: '/more' });
+  it('lets the theme be chosen under More, beside the other views', async () => {
+    await open({ initialUrl: '/more' });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Light' })).toBeTruthy());
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Light' }));
 
     expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked();
-    expect(screen.getByText('Review')).toBeTruthy();
-    expect(screen.getByText('System')).toBeTruthy();
+    for (const view of ['Connection', 'Devices and sessions', 'Preferences', 'Review', 'System']) {
+      expect(screen.getByText(view)).toBeTruthy();
+    }
   });
 });

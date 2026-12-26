@@ -1,49 +1,7 @@
+import { ApiError } from '@omnethry/contracts';
 import { MessageKey, MessageValues } from '@omnethry/design';
 
-/** A refusal from the host, or the client's own observation that it could not be reached. */
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly fields: Record<string, string[]> = {},
-    readonly retryAfterSeconds = 0,
-  ) {
-    super(code);
-  }
-}
-
-interface Problem {
-  code?: string;
-  errors?: Record<string, string[]>;
-  retryAfterSeconds?: number;
-}
-
-interface Outcome<T> {
-  data?: T;
-  error?: unknown;
-  response: Response;
-}
-
-/** The reply's body, or an {@link ApiError}. */
-export async function call<T>(request: Promise<Outcome<T>>): Promise<T> {
-  let outcome: Outcome<T>;
-  try {
-    outcome = await request;
-  } catch {
-    throw new ApiError(0, 'host.unreachable');
-  }
-
-  const { data, error, response } = outcome;
-  if (response.ok) return data as T;
-
-  const problem = (typeof error === 'object' && error !== null ? error : {}) as Problem;
-  throw new ApiError(
-    response.status,
-    problem.code ?? 'server.error',
-    problem.errors,
-    problem.retryAfterSeconds ?? undefined,
-  );
-}
+export { ApiError, call } from '@omnethry/contracts';
 
 export interface Message {
   key: MessageKey;

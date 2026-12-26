@@ -2,18 +2,45 @@ import { fontSize, radius, spacing, themePreferences, touchTarget, type MessageK
 import { Link, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { t } from './i18n';
+import { useLock } from './lock';
 import { useTheme } from './theme';
 
 const links: { href: Href; label: MessageKey }[] = [
+  { href: '/more/connection', label: 'phone.connection' },
+  { href: '/more/security', label: 'phone.security' },
+  { href: '/more/preferences', label: 'nav.preferences' },
   { href: '/more/review', label: 'nav.review' },
   { href: '/more/system', label: 'nav.system' },
 ];
 
 const themeLabels = { system: 'theme.system', dark: 'theme.dark', light: 'theme.light' } as const;
 
+const delays: { seconds: number; label: MessageKey }[] = [
+  { seconds: 0, label: 'phone.lock.now' },
+  { seconds: 60, label: 'phone.lock.minute' },
+  { seconds: 300, label: 'phone.lock.five' },
+  { seconds: 900, label: 'phone.lock.fifteen' },
+];
+
 export function MoreScreen() {
   const { colors, preference, choose } = useTheme();
+  const lock = useLock();
   const panel = [styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }];
+
+  const radio = (key: string, label: string, checked: boolean, onPress: () => void) => (
+    <Pressable
+      key={key}
+      accessibilityRole="radio"
+      accessibilityState={{ checked }}
+      onPress={onPress}
+      style={styles.row}
+    >
+      <View style={[styles.radio, { borderColor: checked ? colors.focus : colors.borderStrong }]}>
+        {checked && <View style={[styles.radioDot, { backgroundColor: colors.focus }]} />}
+      </View>
+      <Text style={[styles.text, { color: colors.text }]}>{label}</Text>
+    </Pressable>
+  );
 
   return (
     <ScrollView style={{ backgroundColor: colors.canvas }} contentContainerStyle={styles.content}>
@@ -29,23 +56,38 @@ export function MoreScreen() {
 
       <View style={panel} accessibilityRole="radiogroup" accessibilityLabel={t('theme.label')}>
         <Text style={[styles.heading, { color: colors.textMuted }]}>{t('theme.label')}</Text>
-        {themePreferences.map((value) => {
-          const checked = preference === value;
-          return (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ checked }}
-              onPress={() => choose(value)}
-              style={styles.row}
-            >
-              <View style={[styles.radio, { borderColor: checked ? colors.focus : colors.borderStrong }]}>
-                {checked && <View style={[styles.radioDot, { backgroundColor: colors.focus }]} />}
-              </View>
-              <Text style={[styles.text, { color: colors.text }]}>{t(themeLabels[value])}</Text>
-            </Pressable>
-          );
-        })}
+        {themePreferences.map((value) =>
+          radio(value, t(themeLabels[value]), preference === value, () => choose(value)),
+        )}
+      </View>
+
+      <View style={panel} accessibilityRole="radiogroup" accessibilityLabel={t('phone.lock')}>
+        <Text style={[styles.heading, { color: colors.textMuted }]}>{t('phone.lock')}</Text>
+        {!lock.available ? (
+          <Text style={[styles.text, styles.note, { color: colors.text }]}>{t('phone.lock.unavailable')}</Text>
+        ) : (
+          <>
+            {radio(
+              'off',
+              t('phone.lock.off'),
+              !lock.settings.enabled,
+              () => void lock.change({ ...lock.settings, enabled: false }),
+            )}
+            {delays.map(({ seconds, label }) =>
+              radio(
+                label,
+                t(label),
+                lock.settings.enabled && lock.settings.afterSeconds === seconds,
+                () => void lock.change({ enabled: true, afterSeconds: seconds }),
+              ),
+            )}
+            {lock.settings.enabled && (
+              <Pressable accessibilityRole="button" onPress={lock.lockNow} style={styles.row}>
+                <Text style={[styles.text, { color: colors.accentText }]}>{t('lock.now')}</Text>
+              </Pressable>
+            )}
+          </>
+        )}
       </View>
     </ScrollView>
   );
@@ -57,6 +99,7 @@ const styles = StyleSheet.create({
   heading: { fontSize: fontSize.small, paddingTop: spacing.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, minHeight: touchTarget },
   text: { fontSize: fontSize.body },
+  note: { paddingVertical: spacing.s },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
 });
