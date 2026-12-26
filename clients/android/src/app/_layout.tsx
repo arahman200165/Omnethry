@@ -1,15 +1,19 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
+import { ShareReceiver } from '../capture/share';
 import { DeviceProvider, useDevice } from '../device/context';
 import { t } from '../i18n';
 import { LockProvider } from '../lock';
+import { TriageProvider } from '../records/triage';
 import { ThemeProvider, useTheme } from '../theme';
 import { Body, Button, Panel, Screen, styles } from '../ui';
+import { useHeader } from '../use-header';
 
 function Navigation() {
   const { name, colors } = useTheme();
   const { phase, resetStore } = useDevice();
+  const header = useHeader();
   const base = name === 'dark' ? DarkTheme : DefaultTheme;
   const navigationTheme = {
     ...base,
@@ -41,6 +45,8 @@ function Navigation() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={phase === 'paired'}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="record/[id]" options={{ ...header, headerShown: true, title: t('inspector.title') }} />
+          <Stack.Screen name="queue" options={{ ...header, headerShown: true, title: t('phone.queue.title') }} />
         </Stack.Protected>
         <Stack.Protected guard={phase === 'unpaired'}>
           <Stack.Screen name="pair" />
@@ -55,7 +61,10 @@ export default function RootLayout() {
     <ThemeProvider>
       <DeviceProvider>
         <LockProvider>
-          <Navigation />
+          <TriageProvider>
+            <Navigation />
+            <ShareReceiver />
+          </TriageProvider>
         </LockProvider>
       </DeviceProvider>
     </ThemeProvider>

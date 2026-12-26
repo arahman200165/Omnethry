@@ -2,9 +2,9 @@
 
 ## Current milestone
 
-**M04 Android pairing and device trust:** done on 2026-12-26. CI passes.
+**M05 Capture and Inbox:** built and checked on 2026-12-26. Waiting for CI.
 
-Next: M05 Capture and Inbox, which needs the owner's approval of its plan.
+Next: M06 Notes, links, tags and revisions, which needs the owner's approval of its plan.
 
 ## Phase A wrap-up (2026-12-26)
 
@@ -22,6 +22,29 @@ Checks carried out of Phase A, with where each is now scheduled:
 | Change stream through a remote-access relay | M14 |
 | Android tablet layout | M19 |
 | NVDA, Orca and TalkBack | M84 (M18 has an earlier accessibility pass) |
+
+## M05 delivered
+
+- Captures (line, several lines, link, shared text) with their source kept; Inbox with file, defer, convert to note or task, archive and trash, each with undo; bulk archive and defer of up to 100 items with a preview.
+- `GET /records/{id}`, Inbox and Library lists with cursors, live updates, and one change notice for a burst. New `planning` module for tasks.
+- Web: Capture on every page (Alt+Shift+N), Inbox, Library, detail pane or drawer, and each phone's waiting count with a warning before unpairing.
+- Android: offline create-only queue with visible states, receipt check, backoff, retry, copy and discard; share from other apps; Inbox, triage and Library; background sending.
+- Pairing endings: revoking from the computer deletes unsent captures and says so, also if the app was closed; every other ending keeps them; unpairing on the phone asks.
+- Fixed a fault from M04: live-update streams left open by a rebuilt activity could fill OkHttp's per-host limit, after which every request from the phone waited forever.
+- New dependencies, all MIT: `expo-background-task`, `expo-task-manager`, `expo-clipboard`, `unimodules-app-loader` (transitive). M18's third-party notices must include them.
+- Decisions 0015 to 0017.
+
+**Done when** was checked on an emulator: captures made in airplane mode arrived exactly once after reconnecting, with the app open, and with it closed by forcing Android's background job.
+
+Measured on a debug build: phone save 9 ms p95 (budget 150), web save 104 ms p95 (budget 300), 100 queued captures sent in 6.1 s (budget 10).
+
+## Not verified (M05)
+
+- A share that starts the app from nothing. The development launcher drops it, and a build without the launcher exceeds Windows' path limit. A share into a new activity of the running app works.
+- Background sending on Android's own 15-minute schedule, and in a release build.
+- Updating a paired M04 phone in place. The emulator was unpaired when M05 was installed.
+- On a device: a lost reply, an expired or old-history capture, biometric unlock and clipboard paste elsewhere. The first two are covered by tests.
+- Android right-to-left layout, TalkBack, a tablet layout, a physical phone, Firefox and Safari.
 
 ## M04 delivered
 
@@ -87,7 +110,9 @@ Owner decisions are in decisions 0009 to 0011. No record kind exists until M05, 
 ## Open items for later milestones
 
 - M14: check that remote access does not buffer `GET /api/v1/changes`.
-- M05: show pending state on the device list, and keep unsent captures when a pairing ends.
+- M06: add tag and untag to the bulk action.
+- Android: if the activity is rebuilt while the app is locked, the first unlock can leave the lock screen up; Unlock works the second time (since M04).
+- Android: text fields show the system's underline inside their border (since M04).
 - M15 or earlier: configuring Kestrel in code replaces its `Kestrel` settings section (decision 0012).
 - M18: a release APK cannot be built on Windows, where native paths exceed the limit. CI builds on Linux.
 - M12: leave `identity_secrets` data out of backups (decision 0006).

@@ -20,7 +20,7 @@ export function Screen({ children }: { children: ReactNode }) {
   return (
     <ScrollView
       style={{ backgroundColor: colors.canvas }}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, styles.clear]}
       keyboardShouldPersistTaps="handled"
     >
       {children}
@@ -106,8 +106,13 @@ export function Field({ label, error, ...input }: { label: string; error?: strin
         accessibilityLabel={label}
         autoCapitalize="none"
         autoCorrect={false}
+        placeholderTextColor={colors.textMuted}
         {...input}
-        style={[styles.input, { color: colors.text, borderColor: error ? colors.danger : colors.borderStrong }]}
+        style={[
+          styles.input,
+          input.multiline && styles.multiline,
+          { color: colors.text, borderColor: error ? colors.danger : colors.borderStrong },
+        ]}
       />
       {error ? <Body error>{error}</Body> : null}
     </View>
@@ -206,9 +211,71 @@ export function Select({
   );
 }
 
+/** A few views of one screen, one shown at a time. */
+export function Segments<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={label} style={styles.segments}>
+      {options.map((option) => (
+        <Pressable
+          key={option.value}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: option.value === value }}
+          onPress={() => onChange(option.value)}
+          style={[
+            styles.segment,
+            {
+              borderColor: option.value === value ? colors.focus : colors.border,
+              backgroundColor: option.value === value ? colors.surfaceRaised : colors.surface,
+            },
+          ]}
+        >
+          <Text style={[styles.body, { color: colors.text }]}>{option.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** A screen of its own over the current one, closed by its buttons or the back gesture. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]}>
+        <Screen>
+          <Panel title={title}>{children}</Panel>
+        </Screen>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
 export const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { padding: spacing.l, gap: spacing.l },
+  // Room for the capture button, which floats over the bottom of a tab.
+  clear: { paddingBottom: touchTarget * 2 },
+  multiline: { minHeight: touchTarget * 3, paddingVertical: spacing.s, textAlignVertical: 'top' },
+  segments: { flexDirection: 'row', gap: spacing.s },
+  segment: {
+    flex: 1,
+    minHeight: touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: radius.control,
+  },
   panel: { padding: spacing.l, gap: spacing.m, borderWidth: 1, borderRadius: radius.panel },
   title: { fontSize: fontSize.title },
   body: { fontSize: fontSize.body },

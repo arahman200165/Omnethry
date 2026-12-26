@@ -1,5 +1,5 @@
-import { PlaceholderScreen } from '../../placeholder-screen';
+import { LibraryScreen } from '../../records/library-screen';
 
 export default function Library() {
-  return <PlaceholderScreen message="library.empty" />;
+  return <LibraryScreen />;
 }

@@ -35,6 +35,8 @@ export const vault = {
   lock: async () => (await read<LockSettings>(keys.lock)) ?? defaultLock,
   saveLock: (settings: LockSettings) => write(keys.lock, settings),
   forgetStoreKey: () => SecureStore.deleteItemAsync(keys.store),
+  /** Forgets the sign-in, and keeps the database key and lock for what has not been sent. */
+  forgetPairing: () => SecureStore.deleteItemAsync(keys.pairing),
   async clear(): Promise<void> {
     await Promise.all(Object.values(keys).map((key) => SecureStore.deleteItemAsync(key)));
   },

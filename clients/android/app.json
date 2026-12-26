@@ -11,6 +11,13 @@
     "android": {
       "package": "app.omnethry.android",
       "allowBackup": false,
+      "intentFilters": [
+        {
+          "action": "SEND",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "text/plain" }]
+        }
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#101216",
         "foregroundImage": "./assets/adaptive-foreground.png",

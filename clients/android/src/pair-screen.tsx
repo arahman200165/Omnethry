@@ -6,6 +6,7 @@ import { normalizeCode, parseAddress, readInvitation, shortFingerprint, type Inv
 import { native } from './device/native';
 import { describe } from './errors';
 import { t } from './i18n';
+import { QueueList } from './queue/queue-list';
 import { useTheme } from './theme';
 import { Body, Button, Code, Field, Panel, Screen, styles } from './ui';
 
@@ -15,7 +16,7 @@ type Step = { name: 'start' } | { name: 'manual' } | { name: 'confirm'; invitati
 
 export function PairScreen() {
   const { colors } = useTheme();
-  const { pair, unpairedByHost } = useDevice();
+  const { pair, ended, held } = useDevice();
   const [step, setStep] = useState<Step>({ name: 'start' });
   const [address, setAddress] = useState('');
   const [code, setCode] = useState('');
@@ -64,9 +65,14 @@ export function PairScreen() {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]}>
       <Screen>
-        {unpairedByHost && step.name === 'start' && (
+        {step.name === 'start' && ended?.how === 'revoked' && (
           <Panel>
-            <Body>{t('phone.pair.ended')}</Body>
+            <Body>{t('phone.pair.revoked')}</Body>
+          </Panel>
+        )}
+        {step.name === 'start' && ended?.how === 'ended' && (
+          <Panel>
+            <Body>{t(ended.held > 0 ? 'phone.pair.endedHeld' : 'phone.pair.ended')}</Body>
           </Panel>
         )}
 
@@ -110,6 +116,15 @@ export function PairScreen() {
 
         {busy && <Body muted>{t('common.loading')}</Body>}
         {error ? <Body error>{error}</Body> : null}
+
+        {step.name === 'start' && held > 0 && (
+          <>
+            <Panel title={t('phone.queue.kept')}>
+              <Body muted>{t('phone.queue.kept.intro')}</Body>
+            </Panel>
+            <QueueList />
+          </>
+        )}
       </Screen>
     </SafeAreaView>
   );

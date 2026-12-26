@@ -14,11 +14,29 @@ const accessMs = 9 * 60_000;
 
 const unpairedCodes = ['device.unpaired', 'device.grant_invalid'];
 
+export type CommandReceipt = components['schemas']['CommandReceipt'];
+
+/**
+ * A refresh token works once. The app and the background task must not use one at the same time, or
+ * the computer would take the second for a stolen one.
+ */
+let renewals: Promise<unknown> = Promise.resolve();
+
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const next = renewals.then(work, work);
+  renewals = next.catch(() => undefined);
+  return next;
+}
+
 export interface LinkEvents {
+  /** The pairing as last saved, which another link may have renewed since. */
+  load?(): Promise<Pairing | null>;
   /** The pairing changed and must be kept: a new refresh token, epoch or set of addresses. */
   save(pairing: Pairing): Promise<void>;
-  /** The host no longer knows this phone. */
-  unpaired(): void;
+  /** The host no longer knows this phone, and did not say it was unpaired on purpose. */
+  unpaired(): void | Promise<void>;
+  /** This phone was unpaired on purpose, from somewhere else. */
+  revoked?(): void | Promise<void>;
   /** Asks the owner for the password. Answers whether the host accepted it. */
   askPassword(): Promise<boolean>;
 }
@@ -28,6 +46,8 @@ export interface CommandOptions {
   expectedRevision?: number;
   commandId?: string;
   occurredAt?: string;
+  /** For a change made earlier, the history it was made in. */
+  epoch?: string;
 }
 
 async function exchange(
@@ -96,7 +116,7 @@ export class HostLink {
   private access: { token: string; until: number } | null = null;
   private renewing: Promise<string> | null = null;
   private working: string | null = null;
-  private closed = false;
+  private ended = false;
 
   constructor(
     private readonly native: OmnethryNative,
@@ -108,6 +128,11 @@ export class HostLink {
 
   get pairing(): Pairing {
     return this.current;
+  }
+
+  /** The pairing this link served is over. */
+  get closed(): boolean {
+    return this.ended;
   }
 
   private get addresses(): string[] {
@@ -152,11 +177,14 @@ export class HostLink {
   /** An access token that is still good, renewing it if not. Only one renewal runs at a time. */
   private token(): Promise<string> {
     if (this.access && Date.now() < this.access.until) return Promise.resolve(this.access.token);
-    this.renewing ??= this.renew().finally(() => (this.renewing = null));
+    this.renewing ??= oneAtATime(() => this.renew()).finally(() => (this.renewing = null));
     return this.renewing;
   }
 
   private async renew(): Promise<string> {
+    if (this.ended) throw new ApiError(401, 'device.unpaired');
+    const saved = await this.events.load?.();
+    if (saved && saved.deviceId === this.current.deviceId) this.current = saved;
     const { deviceId, refreshToken } = this.current;
     const signature = await this.native.sign(`omnethry-renew-v1\n${deviceId}\n${refreshToken}`);
     const reply = await this.exchange(
@@ -169,8 +197,10 @@ export class HostLink {
     try {
       grant = parse(reply.status, reply.body);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401 && unpairedCodes.includes(error.code)) {
-        this.events.unpaired();
+      // Once this link is closed, the pairing has already been dealt with.
+      if (!this.ended && error instanceof ApiError && error.status === 401) {
+        if (error.code === 'device.revoked') await this.events.revoked?.();
+        else if (unpairedCodes.includes(error.code)) await this.events.unpaired();
       }
       throw error;
     }
@@ -183,12 +213,12 @@ export class HostLink {
 
   /** Called before this pairing is wiped, so that a request still on its way cannot write it back. */
   close(): void {
-    this.closed = true;
+    this.ended = true;
     this.access = null;
   }
 
   private async save(pairing: Pairing): Promise<void> {
-    if (this.closed) return;
+    if (this.ended) return;
     this.current = pairing;
     await this.events.save(pairing);
   }
@@ -230,13 +260,38 @@ export class HostLink {
     );
   }
 
+  /** Whether a command sent earlier, and never answered, was applied. */
+  async hasReceipt(commandId: string, epoch: string): Promise<boolean> {
+    try {
+      await call(
+        this.client.GET('/api/v1/commands/{id}', {
+          params: { path: { id: commandId } },
+          headers: { 'If-Omnethry-Epoch': epoch },
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'receipt.unavailable') return false;
+      throw error;
+    }
+  }
+
+  async reportPending(pendingCaptures: number): Promise<void> {
+    await call(
+      this.client.POST('/api/v1/device/status', {
+        body: { pendingCaptures },
+        headers: { 'If-Omnethry-Epoch': this.current.epoch },
+      }),
+    );
+  }
+
   /** A change. Where the host wants the password first, it asks and sends the same change again. */
-  async command(type: string, payload: unknown, options: CommandOptions = {}): Promise<void> {
+  async command(type: string, payload: unknown, options: CommandOptions = {}): Promise<CommandReceipt> {
     const body = {
       type,
       version: 1,
       commandId: options.commandId ?? this.native.randomUuid(),
-      epoch: this.current.epoch,
+      epoch: options.epoch ?? this.current.epoch,
       subjectId: options.subjectId,
       expectedRevision: options.expectedRevision,
       occurredAt: options.occurredAt ?? new Date().toISOString(),
@@ -244,11 +299,11 @@ export class HostLink {
     };
     const run = () => call(this.client.POST('/api/v1/commands', { body }));
     try {
-      await run();
+      return await run();
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== 'auth.password_required') throw error;
       if (!(await this.events.askPassword())) throw new ApiError(403, 'auth.cancelled');
-      await run();
+      return run();
     }
   }
 

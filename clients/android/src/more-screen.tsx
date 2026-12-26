@@ -6,6 +6,7 @@ import { useLock } from './lock';
 import { useTheme } from './theme';
 
 const links: { href: Href; label: MessageKey }[] = [
+  { href: '/queue', label: 'phone.queue.title' },
   { href: '/more/connection', label: 'phone.connection' },
   { href: '/more/security', label: 'phone.security' },
   { href: '/more/preferences', label: 'nav.preferences' },
@@ -43,7 +44,10 @@ export function MoreScreen() {
   );
 
   return (
-    <ScrollView style={{ backgroundColor: colors.canvas }} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={{ backgroundColor: colors.canvas }}
+      contentContainerStyle={[styles.content, { paddingBottom: touchTarget * 2 }]}
+    >
       <View style={panel}>
         {links.map(({ href, label }) => (
           <Link key={label} href={href} asChild>

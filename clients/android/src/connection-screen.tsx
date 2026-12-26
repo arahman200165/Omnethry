@@ -4,6 +4,7 @@ import { useDevice } from './device/context';
 import { parseAddress, shortFingerprint } from './device/invitation';
 import { describe } from './errors';
 import { t } from './i18n';
+import { useQueue } from './queue/use-queue';
 import { Body, Button, Code, Field, Panel, Screen, styles } from './ui';
 
 export function ConnectionScreen() {
@@ -12,6 +13,9 @@ export function ConnectionScreen() {
   const [error, setError] = useState('');
   const [leaving, setLeaving] = useState<'no' | 'asking' | 'unreachable'>('no');
   const [busy, setBusy] = useState(false);
+  // Kept from the attempt to tell the computer, for letting go without it.
+  const [keeping, setKeeping] = useState(true);
+  const waiting = useQueue().items.length;
   if (!link || !pairing) return null;
 
   const add = async () => {
@@ -27,11 +31,13 @@ export function ConnectionScreen() {
     retry();
   };
 
-  const unpair = async () => {
+  // Without an answer from the owner, what has not been sent is kept.
+  const unpair = async (keep: boolean) => {
     setBusy(true);
     setError('');
+    setKeeping(keep);
     try {
-      await leave();
+      await leave(keep);
     } catch (failure) {
       setBusy(false);
       setError(describe(failure));
@@ -71,13 +77,20 @@ export function ConnectionScreen() {
         {leaving !== 'no' && (
           <>
             <Body>{t(leaving === 'asking' ? 'phone.unpair.confirm' : 'phone.unpair.unreachable')}</Body>
+            {leaving === 'asking' && waiting > 0 && <Body>{t('phone.unpair.waiting', { count: waiting })}</Body>}
             <View style={styles.actions}>
-              <Button
-                label={t(leaving === 'asking' ? 'phone.unpair' : 'phone.unpair.anyway')}
-                primary
-                disabled={busy}
-                onPress={() => void (leaving === 'asking' ? unpair() : forget())}
-              />
+              {leaving === 'asking' && waiting === 0 && (
+                <Button label={t('phone.unpair')} primary disabled={busy} onPress={() => void unpair(true)} />
+              )}
+              {leaving === 'asking' && waiting > 0 && (
+                <>
+                  <Button label={t('phone.unpair.keep')} primary disabled={busy} onPress={() => void unpair(true)} />
+                  <Button label={t('phone.unpair.delete')} disabled={busy} onPress={() => void unpair(false)} />
+                </>
+              )}
+              {leaving === 'unreachable' && (
+                <Button label={t('phone.unpair.anyway')} primary disabled={busy} onPress={() => void forget(keeping)} />
+              )}
               <Button label={t('common.cancel')} onPress={() => setLeaving('no')} />
             </View>
           </>

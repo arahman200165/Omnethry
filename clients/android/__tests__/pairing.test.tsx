@@ -83,10 +83,10 @@ describe('pairing', () => {
   it('forgets everything once the computer has unpaired it', async () => {
     host.paired();
     host.cache.set('preferences', '{}');
-    host.routes['POST /api/v1/device/token'] = () => [401, { code: 'device.unpaired' }];
+    host.routes['POST /api/v1/device/token'] = () => [401, { code: 'device.revoked' }];
     await start();
 
-    await see(/no longer paired/);
+    await see(/was unpaired from your computer/);
     expect(host.secrets.size).toBe(0);
     expect(host.cache.size).toBe(0);
     expect(native.deleteDeviceKey).toHaveBeenCalled();

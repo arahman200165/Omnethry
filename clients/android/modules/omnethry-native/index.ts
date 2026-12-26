@@ -6,6 +6,13 @@ export interface NativeReply {
   body: string;
 }
 
+/** Text another app shared to this one, and which app, where Android says. */
+export interface SharedText {
+  text: string;
+  title: string | null;
+  app: string | null;
+}
+
 /** One thing that happened on a stream: it opened, sent a line, or closed with an HTTP status. */
 export interface StreamEvent {
   id: string;
@@ -28,6 +35,11 @@ export interface OmnethryNative {
   openStream(id: string, url: string, headers: Record<string, string>, pin: string): void;
   closeStream(id: string): void;
   addListener(event: 'onStream', listener: (event: StreamEvent) => void): EventSubscription;
+  addListener(event: 'onShare', listener: () => void): EventSubscription;
+  /** What was shared to this app and not yet taken. */
+  takeSharedText(): SharedText | null;
+  /** Puts this app behind the one the owner came from. */
+  leave(): void;
   /** A new signing key in the Android Keystore. Returns the public half. */
   createDeviceKey(): Promise<string>;
   sign(message: string): Promise<string>;

@@ -7,9 +7,37 @@ const name = 'omnethry.db';
 /** The encrypted database cannot be opened: its key is gone or it is not ours. */
 export class StoreUnreadable extends Error {}
 
+/** One entry for each version of the schema, applied in order and never changed. */
+const migrations = [
+  'CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT NOT NULL);',
+  `CREATE TABLE capture (
+     id TEXT PRIMARY KEY,
+     command_id TEXT NOT NULL,
+     occurred_at TEXT NOT NULL,
+     installation_id TEXT NOT NULL,
+     epoch TEXT NOT NULL,
+     payload TEXT NOT NULL,
+     state TEXT NOT NULL,
+     reason TEXT,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_try_at INTEGER NOT NULL DEFAULT 0,
+     uncertain INTEGER NOT NULL DEFAULT 0,
+     queued_at INTEGER NOT NULL
+   );`,
+];
+
 let opened: Promise<SQLite.SQLiteDatabase> | null = null;
 // Set once the data is destroyed, so that nothing still on its way brings it back.
 let destroyed = false;
+// Set once a pairing has ended but captures are kept: nothing of the computer's is cached again.
+let sealed = false;
+
+async function migrate(database: SQLite.SQLiteDatabase): Promise<void> {
+  const row = await database.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  for (let version = row?.user_version ?? 0; version < migrations.length; version++) {
+    await database.execAsync(`BEGIN; ${migrations[version]} PRAGMA user_version = ${version + 1}; COMMIT;`);
+  }
+}
 
 async function open(): Promise<SQLite.SQLiteDatabase> {
   let key = await vault.storeKey();
@@ -24,7 +52,7 @@ async function open(): Promise<SQLite.SQLiteDatabase> {
     await database.execAsync(`PRAGMA key = "x'${key}'"`);
     // Without SQLCipher this pragma says nothing, and the data would be written in the clear.
     if (!(await database.getFirstAsync('PRAGMA cipher_version'))) throw new StoreUnreadable();
-    await database.execAsync('CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    await migrate(database);
   } catch {
     await database.closeAsync();
     throw new StoreUnreadable();
@@ -45,29 +73,42 @@ export const store = {
   /** Opens the database, which fails closed if it cannot be read. */
   async check(): Promise<void> {
     destroyed = false;
+    sealed = false;
     await database();
   },
 
+  /** Runs against the database, or answers `gone` once it has been destroyed. */
+  async use<T>(work: (database: SQLite.SQLiteDatabase) => Promise<T>, gone: T): Promise<T> {
+    if (destroyed) return gone;
+    return work(await database());
+  },
+
   async read<T>(key: string): Promise<T | null> {
-    if (destroyed) return null;
-    const row = await (await database()).getFirstAsync<{ value: string }>('SELECT value FROM cache WHERE key = ?', key);
-    return row ? (JSON.parse(row.value) as T) : null;
+    return store.use(async (db) => {
+      const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM cache WHERE key = ?', key);
+      return row ? (JSON.parse(row.value) as T) : null;
+    }, null);
   },
 
   async write(key: string, value: unknown): Promise<void> {
-    if (destroyed) return;
-    await (
-      await database()
-    ).runAsync(
-      'INSERT INTO cache (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-      key,
-      JSON.stringify(value),
-    );
+    if (sealed) return;
+    await store.use(async (db) => {
+      await db.runAsync(
+        'INSERT INTO cache (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+        key,
+        JSON.stringify(value),
+      );
+    }, undefined);
   },
 
   async clearCache(): Promise<void> {
-    if (destroyed) return;
-    await (await database()).execAsync('DELETE FROM cache');
+    await store.use((db) => db.execAsync('DELETE FROM cache'), undefined);
+  },
+
+  /** Drops everything that came from the computer and keeps what has not reached it. */
+  async sealCache(): Promise<void> {
+    sealed = true;
+    await store.clearCache();
   },
 
   /** Removes the database and its key. */

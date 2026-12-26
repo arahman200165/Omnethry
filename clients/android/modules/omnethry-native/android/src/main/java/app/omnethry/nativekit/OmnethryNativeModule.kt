@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -21,15 +22,18 @@ import okhttp3.Response
 
 private const val SCAN_REQUEST = 0x4F4D
 private const val STREAM_EVENT = "onStream"
+private const val SHARE_EVENT = "onShare"
 
 /** What the app needs from Android and React Native does not give. */
 class OmnethryNativeModule : Module() {
   private val streams = ConcurrentHashMap<String, Call>()
   private var scanning: Promise? = null
+  // Shared while the app was already running, and not yet asked for.
+  private var shared: Map<String, String?>? = null
 
   override fun definition() = ModuleDefinition {
     Name("OmnethryNative")
-    Events(STREAM_EVENT)
+    Events(STREAM_EVENT, SHARE_EVENT)
 
     AsyncFunction("request") {
         url: String, method: String, headers: Map<String, String>, body: String?, pin: String, promise: Promise ->
@@ -66,10 +70,17 @@ class OmnethryNativeModule : Module() {
 
     // A line of a server-sent stream arrives as an event, until the stream is closed or ends.
     Function("openStream") { id: String, url: String, headers: Map<String, String>, pin: String ->
-      // The host sends something every 20 seconds, so a minute of silence means it has gone.
-      val client = PinnedHttps.client(pin).newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
+      // The host sends something every 20 seconds, so a minute of silence means it has gone. A stream
+      // stays open for as long as it is followed, so it waits in a queue of its own: in the shared one
+      // it would hold back ordinary requests to the same host, which only a few may have at once.
+      val client = PinnedHttps.client(pin).newBuilder()
+        .readTimeout(60, TimeUnit.SECONDS)
+        .dispatcher(Dispatcher())
+        .build()
       val call = client.newCall(build(url, "GET", headers, null))
-      streams.put(id, call)?.cancel()
+      // Only one is followed at a time. An activity that Android rebuilt can leave its old one open.
+      streams.keys.toList().forEach { streams.remove(it)?.cancel() }
+      streams[id] = call
       call.enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) = closed(id, 0)
 
@@ -143,6 +154,27 @@ class OmnethryNativeModule : Module() {
           waiting?.resolve(data?.getStringExtra(ScannerActivity.TEXT))
         }
       }
+    }
+
+    OnNewIntent { intent ->
+      SharedText.take(intent, appContext.currentActivity?.referrer?.host)?.let {
+        shared = it
+        sendEvent(SHARE_EVENT, emptyMap<String, Any?>())
+      }
+    }
+
+    // What was shared to this app, given once: at its start, or while it was running.
+    Function("takeSharedText") {
+      val activity = appContext.currentActivity
+      val taken = shared ?: SharedText.take(activity?.intent, activity?.referrer?.host)
+      shared = null
+      taken
+    }
+
+    // Back to the app the owner was in.
+    Function("leave") {
+      appContext.currentActivity?.moveTaskToBack(true)
+      Unit
     }
 
     OnDestroy {

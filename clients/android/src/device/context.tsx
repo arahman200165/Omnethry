@@ -1,6 +1,9 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { PasswordSheet } from '../password-sheet';
+import { queue } from '../queue/queue';
+import { schedule } from '../schedule';
+import { ending, lastEnding, type Ended } from './ending';
 import type { Invitation } from './invitation';
 import { HostLink, redeem, type ChangeNotice, type HostLinkState } from './link';
 import { native } from './native';
@@ -13,111 +16,165 @@ export type Phase = 'loading' | 'unpaired' | 'paired' | 'unreadable';
 
 interface Device {
   phase: Phase;
-  /** The computer ended this pairing, rather than the owner doing it here. */
-  unpairedByHost: boolean;
+  /** How the last pairing ended, if it did while the app was open. */
+  ended: Ended | null;
+  /** Captures kept on a phone that is not paired. */
+  held: number;
+  /** When the computer last answered. */
+  contact: string | null;
   link: HostLink | null;
   pairing: Pairing | null;
   host: HostLinkState;
   retry(): void;
+  /** Sends the waiting captures now, if the computer answers. */
+  send(): void;
   pair(invitation: Invitation, label: string): Promise<void>;
-  /** Tells the computer to unpair this phone, then forgets it here. */
-  unpair(): Promise<void>;
-  /** Removes the pairing and everything kept for it from this phone. */
-  forget(): Promise<void>;
+  /** Tells the computer to unpair this phone, then forgets it here, keeping unsent captures if asked. */
+  unpair(keep: boolean): Promise<void>;
+  /** The same without telling the computer. */
+  forget(keep: boolean): Promise<void>;
   resetStore(): Promise<void>;
   subscribe(listener: (notice: ChangeNotice) => void): () => void;
 }
 
 const DeviceContext = createContext<Device | null>(null);
 
-/** Removes every trace of a pairing: local data, its key, the tokens and the signing key. */
-async function wipe(): Promise<void> {
-  await store.destroy();
-  await vault.clear();
-  await native.deleteDeviceKey();
-}
-
 export function DeviceProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [link, setLink] = useState<HostLink | null>(null);
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [host, setHost] = useState<HostLinkState>('checking');
-  const [unpairedByHost, setUnpairedByHost] = useState(false);
+  const [ended, setEnded] = useState<Ended | null>(null);
+  const [held, setHeld] = useState(0);
+  const [contact, setContact] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const waiting = useRef<((confirmed: boolean) => void)[]>([]);
   const listeners = useRef(new Set<(notice: ChangeNotice) => void>());
   const current = useRef<HostLink | null>(null);
-  // While this phone is unpairing itself, the computer no longer knowing it is no news.
-  const leaving = useRef(false);
+  // The same function for good, so that following a topic does not start over with each render.
+  const subscribe = useCallback((listener: (notice: ChangeNotice) => void) => {
+    listeners.current.add(listener);
+    return () => void listeners.current.delete(listener);
+  }, []);
 
   const answer = useCallback((confirmed: boolean) => {
     setAsking(false);
     for (const resolve of waiting.current.splice(0)) resolve(confirmed);
   }, []);
 
-  const forget = useCallback(
-    async (byHost = false) => {
-      answer(false);
-      current.current?.close();
-      current.current = null;
-      setLink(null);
-      setPairing(null);
-      await wipe();
-      setUnpairedByHost(byHost);
-      setPhase('unpaired');
-    },
+  // The app and the background task can both find that a pairing has ended.
+  useEffect(
+    () =>
+      ending.subscribe({
+        // Closed first, so that nothing still on its way writes the pairing back.
+        starting() {
+          answer(false);
+          current.current?.close();
+          current.current = null;
+        },
+        ended(result) {
+          setLink(null);
+          setPairing(null);
+          setContact(null);
+          setHeld(result.held);
+          setEnded(result);
+          setPhase('unpaired');
+        },
+      }),
     [answer],
   );
 
-  const open = useCallback(
-    async (saved: Pairing) => {
-      const created: HostLink = new HostLink(native, saved, {
-        async save(next) {
-          await vault.savePairing(next);
-          setPairing(next);
-        },
-        unpaired: () => {
-          if (!leaving.current) void forget(true);
-        },
-        askPassword: () =>
-          new Promise((resolve) => {
-            waiting.current.push(resolve);
-            setAsking(true);
-          }),
-      });
-      try {
-        await store.check();
-      } catch (error) {
-        if (!(error instanceof StoreUnreadable)) throw error;
-        setPairing(saved);
-        setPhase('unreadable');
-        return;
-      }
-      leaving.current = false;
-      current.current = created;
-      setHost('checking');
-      setLink(created);
+  const open = useCallback(async (saved: Pairing) => {
+    const created: HostLink = new HostLink(native, saved, {
+      load: vault.pairing,
+      async save(next) {
+        await vault.savePairing(next);
+        setPairing(next);
+      },
+      unpaired: () => ending.byHost('ended'),
+      revoked: () => ending.byHost('revoked'),
+      askPassword: () =>
+        new Promise((resolve) => {
+          waiting.current.push(resolve);
+          setAsking(true);
+        }),
+    });
+    try {
+      await store.check();
+    } catch (error) {
+      if (!(error instanceof StoreUnreadable)) throw error;
       setPairing(saved);
-      setUnpairedByHost(false);
-      setPhase('paired');
-    },
-    [forget],
-  );
+      setPhase('unreadable');
+      return;
+    }
+    ending.setLeaving(false);
+    await lastEnding.forget();
+    current.current = created;
+    setContact(await store.read<string>('contact'));
+    setHost('checking');
+    setLink(created);
+    setPairing(saved);
+    setEnded(null);
+    setHeld(0);
+    setPhase('paired');
+    void schedule();
+  }, []);
 
   useEffect(() => {
     void (async () => {
       const saved = await vault.pairing().catch(() => null);
-      if (saved) await open(saved);
-      else setPhase('unpaired');
+      if (saved) return open(saved);
+      const how = await lastEnding.read().catch(() => null);
+      let held = 0;
+      // Captures may have been kept when an earlier pairing ended. Without a key there are none.
+      if (await vault.storeKey().catch(() => null)) {
+        try {
+          await store.check();
+        } catch (error) {
+          if (!(error instanceof StoreUnreadable)) throw error;
+          setPhase('unreadable');
+          return;
+        }
+        const kept = await queue.count();
+        if (kept === 0) await store.destroy();
+        held = kept;
+        setHeld(kept);
+      }
+      if (how) setEnded({ how, held });
+      setPhase('unpaired');
     })();
   }, [open]);
+
+  // Once the last kept capture is gone, so is the database that held it.
+  useEffect(() => {
+    if (phase !== 'unpaired' || held === 0) return;
+    return queue.subscribe(() => {
+      void queue.count().then(async (kept) => {
+        if (kept === 0) {
+          await store.destroy();
+          await vault.clear();
+        }
+        setHeld(kept);
+      });
+    });
+  }, [phase, held]);
 
   const check = useCallback(async () => {
     if (!link) return;
     const result = await link.check();
+    if (link.closed) return;
     // Data kept from before a restore may no longer be true.
     if (result.epochChanged) await store.clearCache();
     setHost(result.state);
+    if (result.state !== 'ready') return;
+    const now = new Date().toISOString();
+    setContact(now);
+    await store.write('contact', now);
+    // Not waited for: a long queue must not hold up following what changes.
+    void queue
+      .drain(link)
+      .then(() => queue.report(link))
+      .catch(() => undefined);
   }, [link]);
 
   // Only while the app is in front: Android would stop a connection held in the background anyway.
@@ -156,7 +213,9 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Device>(
     () => ({
       phase,
-      unpairedByHost,
+      ended,
+      held,
+      contact,
       link,
       pairing,
       host,
@@ -164,34 +223,40 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         setHost('checking');
         void check();
       },
+      send() {
+        void check();
+      },
       async pair(invitation, label) {
         const next = await redeem(native, invitation, label);
+        // Anything still queued from before waits for the owner to ask.
+        if (await vault.storeKey()) await queue.hold().catch(() => undefined);
         await vault.savePairing(next);
         await open(next);
       },
-      async unpair() {
+      async unpair(keep) {
         if (!link) return;
-        leaving.current = true;
+        // The computer forgetting this phone is what was asked, and no news.
+        ending.setLeaving(true);
         try {
           await link.command('device.revoke', {}, { subjectId: link.pairing.deviceId });
         } catch (error) {
-          leaving.current = false;
+          ending.setLeaving(false);
           throw error;
         }
-        await forget();
+        await ending.end(keep ? 'keep' : 'delete');
       },
-      forget: () => forget(),
+      forget: (keep) => ending.end(keep ? 'keep' : 'delete'),
       async resetStore() {
         await store.destroy();
         const saved = await vault.pairing();
-        if (saved) await open(saved);
+        if (saved) return open(saved);
+        await vault.clear();
+        setHeld(0);
+        setPhase('unpaired');
       },
-      subscribe(listener) {
-        listeners.current.add(listener);
-        return () => listeners.current.delete(listener);
-      },
+      subscribe,
     }),
-    [phase, unpairedByHost, link, pairing, host, check, open, forget],
+    [phase, ended, held, contact, link, pairing, host, check, open, subscribe],
   );
 
   return (
@@ -208,9 +273,12 @@ export function useDevice(): Device {
   return device;
 }
 
-/** Runs `reload` once, and again whenever the host says one of these topics changed. */
+/**
+ * Runs `reload` whenever the host says one of these topics changed, and at the start and again when
+ * the host comes or goes.
+ */
 export function useFollow(topics: string[], reload: () => void) {
-  const { subscribe } = useDevice();
+  const { subscribe, link, host } = useDevice();
   const latest = useRef(reload);
   const wanted = topics.join();
   useEffect(() => {
@@ -221,5 +289,5 @@ export function useFollow(topics: string[], reload: () => void) {
     return subscribe((notice) => {
       if (notice.topic === 'resync' || wanted.split(',').includes(notice.topic)) latest.current();
     });
-  }, [subscribe, wanted]);
+  }, [subscribe, wanted, link, host]);
 }

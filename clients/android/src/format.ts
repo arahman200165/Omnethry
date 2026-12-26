@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useDevice, useFollow } from './device/context';
 import { store } from './device/store';
 
-/** A date and time as the owner reads them: their time zone and region, or the last ones seen. */
-export function useFormat() {
+/** The owner's preferences: read from the computer, or the last ones seen. */
+export function useOwner(): PreferencesView['values'] | undefined {
   const { link } = useDevice();
   const [values, setValues] = useState<PreferencesView['values']>();
 
@@ -20,6 +20,13 @@ export function useFormat() {
       // Without either, the phone's own way of writing dates will do.
       .catch(() => undefined);
   });
+
+  return values;
+}
+
+/** A date and time as the owner reads them: their time zone and region. */
+export function useFormat() {
+  const values = useOwner();
 
   return (instant: string) => {
     const format = (timeZone?: string, region?: string) =>

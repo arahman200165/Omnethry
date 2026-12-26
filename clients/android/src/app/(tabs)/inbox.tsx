@@ -1,5 +1,5 @@
-import { PlaceholderScreen } from '../../placeholder-screen';
+import { InboxScreen } from '../../records/inbox-screen';
 
 export default function Inbox() {
-  return <PlaceholderScreen message="inbox.empty" />;
+  return <InboxScreen />;
 }

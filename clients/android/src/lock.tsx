@@ -9,6 +9,8 @@ import { useTheme } from './theme';
 import { Body, Button, Panel, styles } from './ui';
 
 interface Lock {
+  /** Whether the content is hidden just now. */
+  covered: boolean;
   settings: LockSettings;
   /** False where the phone itself has no screen lock to ask for. */
   available: boolean;
@@ -27,8 +29,9 @@ const hasScreenLock = async () =>
  * long enough away. What was on screen stays underneath, so nothing half typed is lost.
  */
 export function LockProvider({ children }: { children: ReactNode }) {
-  const { pairing } = useDevice();
-  const paired = pairing !== null;
+  const { pairing, held } = useDevice();
+  // Captures kept from an earlier pairing are as much the owner's as anything paired.
+  const paired = pairing !== null || held > 0;
   const [settings, setSettings] = useState<LockSettings>(defaultLock);
   const [available, setAvailable] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -63,8 +66,9 @@ export function LockProvider({ children }: { children: ReactNode }) {
       const [saved, screenLock] = await Promise.all([vault.lock().catch(() => defaultLock), hasScreenLock()]);
       setSettings(saved);
       setAvailable(screenLock);
-      // Only an app that opens already paired starts locked: pairing was just done by this person.
-      if (!started.current && saved.enabled && screenLock && (await vault.pairing().catch(() => null))) {
+      // Only an app that opens with something kept starts locked: pairing was just done by this person.
+      const kept = async () => (await vault.pairing()) ?? (await vault.storeKey());
+      if (!started.current && saved.enabled && screenLock && (await kept().catch(() => null))) {
         setLocked(true);
         void unlock();
       }
@@ -97,8 +101,11 @@ export function LockProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, [guarding, settings.afterSeconds, unlock]);
 
+  const covered = paired && (locked || (away && guarding));
+
   const value = useMemo<Lock>(
     () => ({
+      covered,
       settings,
       available,
       async change(next) {
@@ -110,14 +117,14 @@ export function LockProvider({ children }: { children: ReactNode }) {
         if (guarding) setLocked(true);
       },
     }),
-    [settings, available, unlock, guarding],
+    [covered, settings, available, unlock, guarding],
   );
 
   return (
     <LockContext value={value}>
       {/* Nothing is drawn before it is known whether to lock. */}
       {ready ? children : null}
-      {ready && paired && (locked || (away && guarding)) && <Cover locked={locked} onUnlock={() => void unlock()} />}
+      {ready && covered && <Cover locked={locked} onUnlock={() => void unlock()} />}
     </LockContext>
   );
 }
