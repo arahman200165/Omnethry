@@ -89,4 +89,45 @@ The owner knows some of this stack. Keep reports short and lead with the outcome
 
 ## Commands
 
-No code exists yet. During M01, add the exact build, run, test and lint commands for host, web and Android here, and keep them current.
+Needs the .NET SDK in `global.json`, Node 24 (`.nvmrc`) and Docker. Android also needs JDK 17 in `JAVA_HOME` (Android Studio's `jbr` works) and the Android SDK. Run from the repository root unless a command starts with `cd`.
+
+```sh
+npm ci                                                  # JavaScript dependencies
+dotnet tool restore                                     # dotnet-ef
+docker compose -f ops/compose.dev.yaml up -d --wait     # development database, loopback :54329
+
+# Run
+dotnet run --project src/Host                           # API on http://127.0.0.1:5180, applies migrations
+npm start -w @omnethry/web                              # web on http://localhost:4200, proxies to the host
+
+# Build
+dotnet build                                            # also rewrites packages/contracts/openapi.json
+npm run generate                                        # TypeScript bindings and tokens.css
+npm run build                                           # production web client
+
+# Test and lint
+dotnet test --solution Omnethry.slnx                    # needs Docker
+dotnet format                                           # CI runs it with --verify-no-changes
+npm test
+npm run lint                                            # ESLint, Stylelint, Prettier; `npm run format` fixes layout
+npm run typecheck
+npm run e2e                                             # after `npm run build`, database up, port 5180 free; uses Edge locally
+
+# New migration
+dotnet ef migrations add <Name> --project src/Modules/<Module> --output-dir Migrations
+```
+
+Add `?dir=rtl` to a web address to check the right-to-left layout.
+
+### Android
+
+Always name the emulator with `-s` (see `adb devices`). Do not run `gradlew installDebug` or `expo run:android`: they can install onto any connected phone.
+
+```sh
+cd clients/android && npx expo prebuild --platform android
+cd clients/android/android && ./gradlew assembleDebug
+adb -s emulator-5554 install -r clients/android/android/app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5554 reverse tcp:5180 tcp:5180          # the host
+adb -s emulator-5554 reverse tcp:8081 tcp:8081          # Metro
+npm start -w @omnethry/android                          # then open the app on the emulator
+```
