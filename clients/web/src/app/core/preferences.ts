@@ -13,10 +13,14 @@ export class Preferences {
   private readonly client = inject(API_CLIENT);
   private readonly theme = inject(Theme);
   private readonly current = signal<PreferencesView | undefined>(undefined);
+  private latest = 0;
   readonly view = this.current.asReadonly();
 
   async load(): Promise<PreferencesView> {
+    const attempt = ++this.latest;
     const view = await call(this.client.GET('/api/v1/preferences'));
+    // An older answer arriving late would undo a newer one.
+    if (attempt !== this.latest) return view;
     this.current.set(view);
     this.theme.followHost(view.values.theme);
     return view;

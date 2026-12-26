@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ApiError, describe, Message } from '../core/api';
 import { FormState } from '../core/form-state';
 import { TranslatePipe } from '../core/i18n';
@@ -44,8 +44,9 @@ import { PreferencesForm } from '../shared/preferences-form';
 export class PreferencesPage {
   private readonly session = inject(Session);
   private readonly preferences = inject(Preferences);
+  private readonly form = viewChild(PreferencesForm);
   // One ID for one change, so that pressing Save again after a lost reply cannot apply it twice.
-  private pending: { id: string; content: string } | undefined;
+  private pending: { id: string; at: string; content: string } | undefined;
 
   protected readonly state = new FormState();
   protected readonly loaded = signal<{ view: PreferencesView; options: PreferenceOptions } | undefined>(undefined);
@@ -55,6 +56,11 @@ export class PreferencesPage {
 
   constructor() {
     void this.load();
+    effect(() => {
+      const latest = this.preferences.view();
+      // A save in progress settles what is on screen itself.
+      if (!this.state.busy()) untracked(() => this.follow(latest));
+    });
   }
 
   protected async load(): Promise<void> {
@@ -71,13 +77,19 @@ export class PreferencesPage {
 
   protected async save(values: PreferencesValues, revision: number): Promise<void> {
     const content = JSON.stringify([values, revision]);
-    if (this.pending?.content !== content) this.pending = { id: crypto.randomUUID(), content };
-    const commandId = this.pending.id;
+    if (this.pending?.content !== content) {
+      this.pending = { id: crypto.randomUUID(), at: new Date().toISOString(), content };
+    }
+    const { id: commandId, at: occurredAt } = this.pending;
 
     this.saved.set(false);
     await this.state.run(async () => {
       try {
-        await this.session.command('preferences.update', values, { expectedRevision: revision, commandId });
+        await this.session.command('preferences.update', values, {
+          expectedRevision: revision,
+          commandId,
+          occurredAt,
+        });
       } catch (error) {
         if (error instanceof ApiError && error.code === 'revision_conflict') this.conflict.set(true);
         throw error;
@@ -90,4 +102,24 @@ export class PreferencesPage {
       this.saved.set(true);
     });
   }
+
+  /** Takes up a change made elsewhere, unless that would throw away an unsaved edit. */
+  private follow(latest: PreferencesView | undefined): void {
+    const loaded = this.loaded();
+    if (!latest || !loaded || latest.revision <= loaded.view.revision) return;
+
+    const draft = this.form()?.draft();
+    if (draft && !same(draft, loaded.view.values) && !same(draft, latest.values)) {
+      this.conflict.set(true);
+      return;
+    }
+
+    this.loaded.set({ ...loaded, view: latest });
+    this.conflict.set(false);
+    this.saved.set(false);
+  }
+}
+
+function same(a: PreferencesValues, b: PreferencesValues): boolean {
+  return (Object.keys(a) as (keyof PreferencesValues)[]).every((key) => a[key] === b[key]);
 }

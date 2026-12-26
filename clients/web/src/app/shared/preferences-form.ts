@@ -124,6 +124,11 @@ export class PreferencesForm {
     };
   });
 
+  /** The choices on screen, saved or not. */
+  draft(): PreferencesValues {
+    return this.values();
+  }
+
   protected edit(event: Event): void {
     const { name, value } = event.target as HTMLSelectElement;
     this.values.update((values) => ({ ...values, [name]: value }));

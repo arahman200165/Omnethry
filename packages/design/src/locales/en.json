@@ -126,6 +126,7 @@
   "error.alreadyClaimed": "This host already has an owner.",
   "error.recoveryCode": "That code is not valid or has already been used.",
   "error.hostChanged": "The host was restored or changed. Reload the page and try again.",
+  "error.commandExpired": "This change is more than 90 days old, or this device's clock is wrong. Check the clock and try again.",
   "error.required": "This is required.",
   "error.passwordTooShort": "Use at least 8 characters.",
   "error.passwordTooLong": "Use 128 characters or fewer.",

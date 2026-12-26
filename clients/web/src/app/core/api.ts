@@ -58,6 +58,7 @@ const messages: Partial<Record<string, MessageKey>> = {
   'setup.already_claimed': 'error.alreadyClaimed',
   'recovery.code_invalid': 'error.recoveryCode',
   epoch_mismatch: 'error.hostChanged',
+  'command.expired': 'error.commandExpired',
 };
 
 export function describe(error: unknown): Message {

@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageKey } from '@omnethry/design';
 import { LockPage } from './auth/lock-page';
 import { SignInPage } from './auth/sign-in-page';
+import { Changes } from './core/changes';
 import { TranslatePipe } from './core/i18n';
 import { IdleLock } from './core/idle-lock';
 import { PageTitle } from './core/page-title';
@@ -63,12 +65,21 @@ export class App {
     inject(IdleLock);
     const title = inject(PageTitle);
     const preferences = inject(Preferences);
+    const load = () => preferences.load().catch(() => undefined);
+
+    // What another window or device did.
+    inject(Changes)
+      .all.pipe(takeUntilDestroyed())
+      .subscribe(({ topic }) => {
+        if (topic === 'session' || topic === 'resync') void this.session.refresh();
+        if ((topic === 'preferences' || topic === 'resync') && this.session.view() === 'shell') void load();
+      });
 
     effect(() => {
       const view = this.session.view();
       title.gate(gateTitles[view] ?? null);
       // Brings the owner's theme and formats to this browser.
-      if (view === 'shell') untracked(() => preferences.load().catch(() => undefined));
+      if (view === 'shell') untracked(load);
     });
   }
 }

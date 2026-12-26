@@ -86,16 +86,60 @@ test('a change from a stale window is refused and nothing is lost', async ({ con
   await stale.goto('/more/preferences');
   await expect(stale.getByLabel('Currency')).toBeVisible();
 
+  // An edit in progress, made before the other window saves.
+  await stale.getByLabel('Currency').selectOption('JPY');
   await page.getByLabel('Currency').selectOption('EUR');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 
-  await stale.getByLabel('Currency').selectOption('JPY');
+  await expect(stale.getByText('changed in another window')).toBeVisible();
   await stale.getByRole('button', { name: 'Save' }).click();
   await expect(stale.getByText('changed in another window')).toBeVisible();
   await expect(stale.getByLabel('Currency')).toHaveValue('JPY');
   await stale.getByRole('button', { name: 'Load latest' }).click();
   await expect(stale.getByLabel('Currency')).toHaveValue('EUR');
+});
+
+test('open windows follow changes made elsewhere', async ({ browser, context, page }) => {
+  const problems = watchConsole(page);
+  await signIn(page);
+  await expect(heading(page)).toHaveText('Today');
+  await page.goto('/more/preferences');
+  // A second tab of this browser, and a browser with a session of its own.
+  const tab = await context.newPage();
+  await tab.goto('/more/preferences');
+  const elsewhere = await browser.newPage();
+  await signIn(elsewhere);
+  await expect(heading(elsewhere)).toHaveText('Today');
+  await elsewhere.goto('/more/preferences');
+
+  await elsewhere.getByLabel('Currency').selectOption('GBP');
+  await elsewhere.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByLabel('Currency')).toHaveValue('GBP');
+  await expect(tab.getByLabel('Currency')).toHaveValue('GBP');
+
+  // Closing the tab that holds the connection hands it to another.
+  await page.close();
+  await elsewhere.getByLabel('Currency').selectOption('CHF');
+  await elsewhere.getByRole('button', { name: 'Save' }).click();
+  await expect(tab.getByLabel('Currency')).toHaveValue('CHF');
+
+  await tab.getByRole('button', { name: 'Lock', exact: true }).click();
+  await expect(heading(tab)).toHaveText('Locked');
+  const second = await context.newPage();
+  await second.goto('/today');
+  await expect(heading(second)).toHaveText('Locked');
+  await unlock(tab);
+  await expect(heading(second)).toHaveText('Today');
+
+  // Signing out everywhere reaches this browser without waiting for the next poll.
+  await elsewhere.goto('/more/security');
+  await elsewhere.getByRole('button', { name: 'Sign out everywhere' }).click();
+  await expect(heading(elsewhere)).toHaveText('Sign in');
+  await expect(heading(tab)).toHaveText('Sign in');
+  await expect(heading(second)).toHaveText('Sign in');
+  expect(problems).toEqual([]);
+  await elsewhere.close();
 });
 
 test('the sign-in screen fits a phone, mirrors, and passes checks in both themes', async ({ page }) => {

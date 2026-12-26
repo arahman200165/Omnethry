@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { components } from '@omnethry/contracts';
 import { isMessageKey } from '@omnethry/design';
 import { API_CLIENT } from '../core/api-client';
 import { call, describe, Message } from '../core/api';
+import { Changes } from '../core/changes';
 import { checkFields, FormState, formValues } from '../core/form-state';
 import { translate, TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
@@ -148,6 +150,11 @@ export class SecurityPage {
 
   constructor() {
     void this.load();
+    inject(Changes)
+      .all.pipe(takeUntilDestroyed())
+      .subscribe(({ topic }) => {
+        if (topic === 'session' || topic === 'resync') void this.load();
+      });
   }
 
   protected async load(): Promise<void> {

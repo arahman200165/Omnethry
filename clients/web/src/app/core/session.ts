@@ -152,11 +152,14 @@ export class Session {
     await this.refresh();
   }
 
-  /** Sends one change. Repeating a `commandId` cannot apply it twice. */
+  /**
+   * Sends one change. Repeating a `commandId` cannot apply it twice; a repeat must also carry the
+   * first attempt's `occurredAt`, or the host takes it for a different request.
+   */
   async command(
     type: string,
     payload: object,
-    options: { subjectId?: string | null; expectedRevision?: number; commandId?: string } = {},
+    options: { subjectId?: string | null; expectedRevision?: number; commandId?: string; occurredAt?: string } = {},
   ): Promise<void> {
     await call(
       this.client.POST('/api/v1/commands', {
@@ -167,6 +170,7 @@ export class Session {
           epoch: this.current()?.epoch,
           subjectId: options.subjectId,
           expectedRevision: options.expectedRevision,
+          occurredAt: options.occurredAt ?? new Date().toISOString(),
           payload,
         },
       }),
