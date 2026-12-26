@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Host/">
+    <Project Path="src/Host/Omnethry.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/Infrastructure/">
+    <Project Path="src/Infrastructure/Omnethry.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Kernel/">
+    <Project Path="src/Kernel/Omnethry.Kernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Operations/">
+    <Project Path="src/Modules/Operations/Omnethry.Modules.Operations.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Omnethry.IntegrationTests/Omnethry.IntegrationTests.csproj" />
+    <Project Path="tests/Omnethry.Tests/Omnethry.Tests.csproj" />
+  </Folder>
+</Solution>

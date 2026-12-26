@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Host\Omnethry.Host.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The same database definition as development, so role grants are tested as used. -->
+    <None Include="..\..\ops\postgres\init.sql" Link="init.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\ops\compose.dev.yaml" Link="compose.dev.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

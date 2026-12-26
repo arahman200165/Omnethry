@@ -1,0 +1,20 @@
+# Development database. Dummy data only: it accepts any local connection without a password,
+# so it is published on loopback alone and no secret has to exist.
+name: omnethry-dev
+services:
+  postgres:
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - data:/var/lib/postgresql
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # Over TCP, so the temporary server used during initialisation does not count.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "omnethry", "-U", "omnethry_app"]
+      interval: 2s
+      retries: 30
+volumes:
+  data:
