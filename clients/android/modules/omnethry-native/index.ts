@@ -6,11 +6,22 @@ export interface NativeReply {
   body: string;
 }
 
-/** Text another app shared to this one, and which app, where Android says. */
+/** Text and files another app shared to this one, and which app, where Android says. */
 export interface SharedText {
   text: string;
   title: string | null;
   app: string | null;
+  /** Addresses of the shared files, readable while this app's screen lives. */
+  files?: string[];
+}
+
+/** A file kept encrypted on the phone, as it will be declared to the computer. */
+export interface StagedFile {
+  id: string;
+  name: string;
+  contentType: string;
+  bytes: number;
+  digest: string;
 }
 
 /** One thing that happened on a stream: it opened, sent a line, or closed with an HTTP status. */
@@ -36,6 +47,46 @@ export interface OmnethryNative {
   closeStream(id: string): void;
   addListener(event: 'onStream', listener: (event: StreamEvent) => void): EventSubscription;
   addListener(event: 'onShare', listener: () => void): EventSubscription;
+  addListener(event: 'onUpload', listener: (event: { id: string; sent: number }) => void): EventSubscription;
+  /** The addresses of the files the owner picked, none if they gave up. */
+  pickFiles(): Promise<string[]>;
+  /** A photo's address, or nothing if the owner gave up. Rejects with `camera_denied`. */
+  takePhoto(system: boolean, shutter: string, cancel: string): Promise<string | null>;
+  /** Rejects with `file.too_large`, `file.empty`, `file.type_unsupported` or `file.unreadable`. */
+  stageFile(uri: string, key: string): Promise<StagedFile>;
+  /** Takes the location out of a staged picture, and answers what it now is. */
+  removeLocation(id: string, key: string): Promise<{ bytes: number; digest: string }>;
+  removeStaged(id: string): Promise<void>;
+  /** Copies not touched for a day. */
+  stagedFiles(): Promise<string[]>;
+  clearStaged(): Promise<void>;
+  /** Sends the parts not in `have`. Answers the computer's status for the last part tried. */
+  uploadFile(
+    id: string,
+    key: string,
+    url: string,
+    headers: Record<string, string>,
+    partBytes: number,
+    have: number[],
+    pin: string,
+  ): Promise<{ status: number; body: string }>;
+  /** A notification that keeps the app running while files go up. */
+  startUploadNotice(title: string): void;
+  stopUploadNotice(): void;
+  /** Fetches a copy to look at, into the app's cache. */
+  download(
+    url: string,
+    headers: Record<string, string>,
+    pin: string,
+    name: string,
+    type: string,
+  ): Promise<{ status: number; uri: string | null }>;
+  pdfPageCount(uri: string): Promise<number>;
+  pdfPage(uri: string, page: number, width: number): Promise<{ uri: string; width: number; height: number }>;
+  openWith(uri: string, type: string): Promise<void>;
+  /** Writes a copy where the owner chooses. False if they gave up. */
+  saveCopy(uri: string, name: string, type: string): Promise<boolean>;
+  clearViewed(): Promise<void>;
   /** What was shared to this app and not yet taken. */
   takeSharedText(): SharedText | null;
   /** Puts this app behind the one the owner came from. */

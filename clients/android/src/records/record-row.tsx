@@ -1,5 +1,6 @@
 import { fontSize, radius, spacing, touchTarget, type MessageKey } from '@omnethry/design';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Thumbnail } from '../files/record-files';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
 import type { RecordSummary } from './api';
@@ -33,6 +34,7 @@ export function RecordRow({
     // A deferred item is placed by the day it returns, which is said below.
     until ? null : when,
     record.source ? t(`source.${record.source}`) : null,
+    record.fileCount ? t('phone.file.count', { count: Number(record.fileCount) }) : null,
     until ? t('record.deferredUntil', { date: day(until, region) }) : null,
   ]
     .filter(Boolean)
@@ -52,6 +54,7 @@ export function RecordRow({
           {selected && <View style={[own.tick, { backgroundColor: colors.focus }]} />}
         </View>
       )}
+      {record.thumbnail ? <Thumbnail id={record.thumbnail} /> : null}
       <View style={own.words}>
         <Text numberOfLines={2} style={[own.title, { color: colors.text }]}>
           {record.title}

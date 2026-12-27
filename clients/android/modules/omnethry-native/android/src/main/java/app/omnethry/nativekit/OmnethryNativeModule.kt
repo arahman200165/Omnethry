@@ -1,7 +1,9 @@
 package app.omnethry.nativekit
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
+import android.net.Uri
 import android.view.WindowManager
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -21,6 +23,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 private const val SCAN_REQUEST = 0x4F4D
+private const val PICK_REQUEST = 0x4F4E
+private const val CAMERA_REQUEST = 0x4F4F
+private const val SAVE_REQUEST = 0x4F50
+private const val UPLOAD_EVENT = "onUpload"
 private const val STREAM_EVENT = "onStream"
 private const val SHARE_EVENT = "onShare"
 
@@ -28,12 +34,132 @@ private const val SHARE_EVENT = "onShare"
 class OmnethryNativeModule : Module() {
   private val streams = ConcurrentHashMap<String, Call>()
   private var scanning: Promise? = null
+  private var picking: Promise? = null
+  private var photographing: Promise? = null
+  private var saving: Pair<String, Promise>? = null
   // Shared while the app was already running, and not yet asked for.
-  private var shared: Map<String, String?>? = null
+  private var shared: Map<String, Any?>? = null
+
+  private val context get() = requireNotNull(appContext.reactContext).applicationContext
 
   override fun definition() = ModuleDefinition {
     Name("OmnethryNative")
-    Events(STREAM_EVENT, SHARE_EVENT)
+    Events(STREAM_EVENT, SHARE_EVENT, UPLOAD_EVENT)
+
+    // Files the owner picks. Answers their addresses, none if they gave up.
+    AsyncFunction("pickFiles") { promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null || picking != null) {
+        promise.resolve(emptyList<String>())
+      } else {
+        picking = promise
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+          .addCategory(Intent.CATEGORY_OPENABLE)
+          .setType("*/*")
+          .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png", "application/pdf"))
+          .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        activity.startActivityForResult(intent, PICK_REQUEST)
+      }
+    }
+
+    AsyncFunction("takePhoto") { system: Boolean, shutter: String, cancel: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null || photographing != null) {
+        promise.resolve(null)
+      } else {
+        photographing = promise
+        val intent = Intent(activity, CameraActivity::class.java)
+          .putExtra(CameraActivity.SYSTEM, system)
+          .putExtra(CameraActivity.SHUTTER, shutter)
+          .putExtra(CameraActivity.CANCEL, cancel)
+        activity.startActivityForResult(intent, CAMERA_REQUEST)
+      }
+    }
+
+    AsyncFunction("stageFile") { uri: String, key: String, promise: Promise ->
+      thread {
+        try {
+          promise.resolve(StagedFiles.stage(context, Uri.parse(uri), key))
+        } catch (e: StagingRefused) {
+          promise.reject(e.code, e.code, null)
+        } catch (e: Exception) {
+          promise.reject("file.unreadable", "file.unreadable", null)
+        }
+      }
+    }
+
+    AsyncFunction("removeLocation") { id: String, key: String -> StagedFiles.removeLocation(context, id, key) }
+    AsyncFunction("removeStaged") { id: String -> StagedFiles.remove(context, id) }
+    AsyncFunction("stagedFiles") { -> StagedFiles.list(context) }
+    AsyncFunction("clearStaged") { -> StagedFiles.clear(context) }
+
+    // Sends the parts the host lacks, and answers its status for the last one tried.
+    AsyncFunction("uploadFile") {
+        id: String, key: String, url: String, headers: Map<String, String>, partBytes: Int, have: List<Int>, pin: String,
+        promise: Promise ->
+      thread {
+        val bytes = try {
+          StagedFiles.read(context, id, key)
+        } catch (e: Exception) {
+          promise.reject("file.unreadable", "file.unreadable", null)
+          return@thread
+        }
+        try {
+          val reply = Uploads.send(bytes, url, headers, partBytes, have.toSet(), pin) { sent ->
+            UploadService.progress(context, sent, bytes.size)
+            sendEvent(UPLOAD_EVENT, mapOf("id" to id, "sent" to sent))
+          }
+          promise.resolve(mapOf("status" to reply.status, "body" to reply.body))
+        } catch (e: Exception) {
+          fail(promise, e)
+        }
+      }
+    }
+
+    Function("startUploadNotice") { title: String -> UploadService.start(context, title) }
+    Function("stopUploadNotice") { UploadService.stop(context) }
+
+    AsyncFunction("download") {
+        url: String, headers: Map<String, String>, pin: String, name: String, type: String, promise: Promise ->
+      thread {
+        try {
+          val download = ViewedFiles.download(context, url, headers, pin, name, type)
+          promise.resolve(mapOf("status" to download.status, "uri" to download.uri))
+        } catch (e: Exception) {
+          fail(promise, e)
+        }
+      }
+    }
+
+    AsyncFunction("pdfPageCount") { uri: String -> ViewedFiles.pageCount(context, uri) }
+    AsyncFunction("pdfPage") { uri: String, page: Int, width: Int -> ViewedFiles.page(context, uri, page, width) }
+    AsyncFunction("clearViewed") { -> ViewedFiles.clear(context) }
+
+    // Lends the copy to whichever app the owner picks.
+    AsyncFunction("openWith") { uri: String, type: String ->
+      val activity = requireNotNull(appContext.currentActivity)
+      val shareable = ViewedFiles.shareable(activity, uri)
+      val view = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(shareable, type)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      view.clipData = ClipData.newRawUri(null, shareable)
+      activity.startActivity(Intent.createChooser(view, null))
+    }
+
+    // A copy where the owner says, outside the app's keeping.
+    AsyncFunction("saveCopy") { uri: String, name: String, type: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null || saving != null) {
+        promise.resolve(false)
+      } else {
+        saving = uri to promise
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+          .addCategory(Intent.CATEGORY_OPENABLE)
+          .setType(type)
+          .putExtra(Intent.EXTRA_TITLE, name)
+        activity.startActivityForResult(intent, SAVE_REQUEST)
+      }
+    }
 
     AsyncFunction("request") {
         url: String, method: String, headers: Map<String, String>, body: String?, pin: String, promise: Promise ->
@@ -145,6 +271,45 @@ class OmnethryNativeModule : Module() {
     }
 
     OnActivityResult { _, (requestCode, resultCode, data) ->
+      if (requestCode == PICK_REQUEST) {
+        val waiting = picking
+        picking = null
+        val clip = data?.clipData
+        val uris = if (resultCode != Activity.RESULT_OK) {
+          emptyList()
+        } else if (clip != null) {
+          (0 until clip.itemCount).map { clip.getItemAt(it).uri.toString() }
+        } else {
+          listOfNotNull(data?.data?.toString())
+        }
+        waiting?.resolve(uris)
+      }
+      if (requestCode == CAMERA_REQUEST) {
+        val waiting = photographing
+        photographing = null
+        if (resultCode == Activity.RESULT_FIRST_USER) {
+          waiting?.reject("camera_denied", "The camera was not allowed", null)
+        } else {
+          waiting?.resolve(data?.data?.toString())
+        }
+      }
+      if (requestCode == SAVE_REQUEST) {
+        val (source, waiting) = saving ?: return@OnActivityResult
+        saving = null
+        val destination = data?.data
+        if (resultCode != Activity.RESULT_OK || destination == null) {
+          waiting.resolve(false)
+        } else {
+          thread {
+            try {
+              ViewedFiles.copyTo(context, source, destination)
+              waiting.resolve(true)
+            } catch (e: Exception) {
+              waiting.reject("file.not_saved", "file.not_saved", null)
+            }
+          }
+        }
+      }
       if (requestCode == SCAN_REQUEST) {
         val waiting = scanning
         scanning = null

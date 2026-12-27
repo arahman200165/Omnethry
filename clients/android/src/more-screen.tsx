@@ -1,9 +1,12 @@
 import { fontSize, radius, spacing, themePreferences, touchTarget, type MessageKey } from '@omnethry/design';
 import { Link, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { defaultFileSettings, fileSettings, type FileSettings } from './files/settings';
 import { t } from './i18n';
 import { useLock } from './lock';
 import { useTheme } from './theme';
+import { Checkbox } from './ui';
 
 const links: { href: Href; label: MessageKey }[] = [
   { href: '/queue', label: 'phone.queue.title' },
@@ -29,6 +32,14 @@ const delays: { seconds: number; label: MessageKey }[] = [
 export function MoreScreen() {
   const { colors, preference, choose } = useTheme();
   const lock = useLock();
+  const [files, setFiles] = useState<FileSettings>(defaultFileSettings);
+  useEffect(() => {
+    void fileSettings.read().then(setFiles);
+  }, []);
+  const keep = (next: FileSettings) => {
+    setFiles(next);
+    void fileSettings.save(next);
+  };
   const panel = [styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }];
 
   const radio = (key: string, label: string, checked: boolean, onPress: () => void) => (
@@ -66,6 +77,18 @@ export function MoreScreen() {
         {themePreferences.map((value) =>
           radio(value, t(themeLabels[value]), preference === value, () => choose(value)),
         )}
+      </View>
+
+      <View style={panel} accessibilityRole="radiogroup" accessibilityLabel={t('phone.file.camera')}>
+        <Text style={[styles.heading, { color: colors.textMuted }]}>{t('phone.file.camera')}</Text>
+        {(['app', 'system'] as const).map((camera) =>
+          radio(camera, t(`phone.file.camera.${camera}`), files.camera === camera, () => keep({ ...files, camera })),
+        )}
+        <Checkbox
+          label={t('file.removeLocation')}
+          checked={files.removeLocation}
+          onChange={(removeLocation) => keep({ ...files, removeLocation })}
+        />
       </View>
 
       <View style={panel} accessibilityRole="radiogroup" accessibilityLabel={t('phone.lock')}>

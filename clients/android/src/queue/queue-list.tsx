@@ -3,11 +3,14 @@ import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useDevice } from '../device/context';
+import { size } from '../files/size';
+import { uploadStatus, uploadStopped } from '../files/status';
 import { useFormat } from '../format';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
 import { Body, Button, Panel, styles } from '../ui';
 import { queue, type QueuedCapture, type ReviewReason } from './queue';
+import { uploads, type QueuedUpload } from './uploads';
 import { useQueue } from './use-queue';
 
 const reasons: Record<ReviewReason, MessageKey> = {
@@ -34,12 +37,12 @@ function Item({ item, sending }: { item: QueuedCapture; sending: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { text, capturedAt } = item.payload;
+  const { text, capturedAt, title, files = [] } = item.payload;
   const long = text.length > 200 || text.split('\n').length > 4;
   const stopped = item.state === 'review' || item.state === 'held';
   const same = pairing?.installationId === item.installationId;
   // Enough to tell one button from another when read aloud.
-  const name = text.slice(0, 40);
+  const name = (text || title || '').slice(0, 40);
 
   const resubmit = async () => {
     if (pairing && (await queue.resubmit(item.id, pairing, item.reason === 'conflict'))) send();
@@ -50,8 +53,11 @@ function Item({ item, sending }: { item: QueuedCapture; sending: boolean }) {
       <Body>{status(item, sending)}</Body>
       <Body muted>{t('phone.queue.savedAt', { when: format(capturedAt) })}</Body>
       <Text selectable numberOfLines={expanded ? undefined : 4} style={[styles.body, { color: colors.text }]}>
-        {text}
+        {text || title}
       </Text>
+      {files.map((file) => (
+        <Body key={file.id} muted>{`${file.name} · ${size(file.bytes)}`}</Body>
+      ))}
       {long && (
         <Button
           label={t(expanded ? 'phone.queue.showLess' : 'phone.queue.showAll')}
@@ -85,11 +91,13 @@ function Item({ item, sending }: { item: QueuedCapture; sending: boolean }) {
               onPress={() => void resubmit()}
             />
           )}
-          <Button
-            label={t(copied ? 'codes.copied' : 'codes.copy')}
-            accessibilityLabel={t('phone.queue.copyOne', { item: name })}
-            onPress={() => void Clipboard.setStringAsync(text).then(() => setCopied(true))}
-          />
+          {text ? (
+            <Button
+              label={t(copied ? 'codes.copied' : 'codes.copy')}
+              accessibilityLabel={t('phone.queue.copyOne', { item: name })}
+              onPress={() => void Clipboard.setStringAsync(text).then(() => setCopied(true))}
+            />
+          ) : null}
           <Button
             label={t('capture.discard')}
             accessibilityLabel={t('phone.queue.discardOne', { item: name })}
@@ -102,15 +110,53 @@ function Item({ item, sending }: { item: QueuedCapture; sending: boolean }) {
   );
 }
 
+/** A file of a record the computer has, still to be sent. */
+function Waiting({ file }: { file: QueuedUpload }) {
+  const { pairing, send } = useDevice();
+  const [confirming, setConfirming] = useState(false);
+  const same = pairing?.installationId === file.installationId;
+
+  return (
+    <Panel>
+      <Body>{uploadStatus(file)}</Body>
+      <Body muted>{`${file.name} · ${size(file.bytes)}`}</Body>
+      {confirming ? (
+        <>
+          <Body>{t('phone.queue.discardConfirm')}</Body>
+          <View style={styles.actions}>
+            <Button label={t('capture.discard')} primary onPress={() => void uploads.remove(file.id)} />
+            <Button label={t('phone.queue.keep')} onPress={() => setConfirming(false)} />
+          </View>
+        </>
+      ) : (
+        <View style={styles.actions}>
+          {uploadStopped(file) && same && (
+            <Button
+              label={t('file.retry')}
+              accessibilityLabel={t('file.named', { action: t('file.retry'), name: file.name })}
+              onPress={() => void uploads.retry(file.id).then(send)}
+            />
+          )}
+          <Button
+            label={t('capture.discard')}
+            accessibilityLabel={t('phone.queue.discardOne', { item: file.name })}
+            onPress={() => setConfirming(true)}
+          />
+        </View>
+      )}
+    </Panel>
+  );
+}
+
 /** Everything still on this phone, with what can be done about each. */
 export function QueueList() {
   const { pairing, send } = useDevice();
-  const { items, sending, loaded, failed } = useQueue();
+  const { items, files, incomplete, waiting, sending, loaded, failed } = useQueue();
   const kept = items.filter((item) => item.state === 'held' && item.installationId === pairing?.installationId);
 
   if (failed) return <Body error>{t('error.unexpected')}</Body>;
   if (!loaded) return <Body muted>{t('common.loading')}</Body>;
-  if (items.length === 0) return <Body muted>{t('phone.queue.empty')}</Body>;
+  if (waiting === 0) return <Body muted>{t('phone.queue.empty')}</Body>;
 
   return (
     <>
@@ -128,6 +174,11 @@ export function QueueList() {
       {items.map((item) => (
         <Item key={item.id} item={item} sending={sending === item.id} />
       ))}
+      {files
+        .filter((file) => incomplete.includes(file.recordId))
+        .map((file) => (
+          <Waiting key={file.id} file={file} />
+        ))}
     </>
   );
 }

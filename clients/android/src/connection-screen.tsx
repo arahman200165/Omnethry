@@ -16,7 +16,7 @@ export function ConnectionScreen() {
   const [busy, setBusy] = useState(false);
   // Kept from the attempt to tell the computer, for letting go without it.
   const [keeping, setKeeping] = useState(true);
-  const waiting = useQueue().items.length;
+  const { waiting } = useQueue();
   const notes = useDrafts().length;
   // Whether the phone holds anything the computer does not.
   const unsent = waiting + notes;

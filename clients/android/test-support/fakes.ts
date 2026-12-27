@@ -58,13 +58,32 @@ export const host = {
     },
   },
   /** What was shared to the app and not yet taken. */
-  shared: null as null | { text: string; title: string | null; app: string | null },
+  shared: null as null | { text: string; title: string | null; app: string | null; files?: string[] },
+  /** The files on the fake phone, by address. */
+  files: {} as Record<string, { name: string; contentType: string; bytes: number }>,
+  /** What the picker answers, and the camera. */
+  picked: [] as string[],
+  photo: null as string | null,
+  /** Encrypted copies, by name. */
+  staged: new Map<string, { bytes: number; digest: string }>(),
+  cleaned: [] as string[],
+  uploadListeners: new Set<(event: { id: string; sent: number }) => void>(),
+  sentFiles: [] as { staged: string; url: string; headers: Record<string, string>; have: number[] }[],
+  uploadReply: { status: 204, body: '' },
+  downloads: [] as string[],
   shareListeners: new Set<() => void>(),
   clipboard: '',
 
+  /** A file on the fake phone, and its address. */
+  file(name: string, contentType = 'image/jpeg', bytes = 2048) {
+    const uri = `content://synthetic/${name}`;
+    this.files[uri] = { name, contentType, bytes };
+    return uri;
+  },
+
   /** Another app sharing text while this one is running. */
-  share(text: string) {
-    this.shared = { text, title: null, app: 'com.example.reader' };
+  share(text: string, files?: string[]) {
+    this.shared = { text, title: null, app: 'com.example.reader', files };
     for (const listener of this.shareListeners) listener();
   },
   unlocks: true,
@@ -91,6 +110,15 @@ export const host = {
     this.secrets.clear();
     this.shared = null;
     this.shareListeners.clear();
+    this.files = {};
+    this.picked = [];
+    this.photo = null;
+    this.staged.clear();
+    this.cleaned = [];
+    this.uploadListeners.clear();
+    this.sentFiles = [];
+    this.uploadReply = { status: 204, body: '' };
+    this.downloads = [];
     this.clipboard = '';
     const token = () => ({
       refreshToken: `refresh-${++refresh}`,
@@ -151,7 +179,8 @@ export const native = {
   openStream: (id: string) => void (host.stream = id),
   closeStream: jest.fn(),
   addListener: (event: string, listener: (event: { id: string; data?: string }) => void) => {
-    const listeners = (event === 'onShare' ? host.shareListeners : host.listeners) as Set<typeof listener>;
+    const sets = { onShare: host.shareListeners, onUpload: host.uploadListeners, onStream: host.listeners };
+    const listeners = sets[event as keyof typeof sets] as unknown as Set<typeof listener>;
     listeners.add(listener);
     return { remove: () => void listeners.delete(listener) };
   },
@@ -161,6 +190,47 @@ export const native = {
     return shared;
   },
   leave: jest.fn(),
+  pickFiles: async () => host.picked,
+  takePhoto: jest.fn(async (_system: boolean) => host.photo),
+  async stageFile(uri: string) {
+    const file = host.files[uri];
+    if (!file) throw Object.assign(new Error('file.unreadable'), { code: 'file.unreadable' });
+    if (file.bytes > 25 * 1024 * 1024) throw Object.assign(new Error('large'), { code: 'file.too_large' });
+    const id = native.randomUuid();
+    const digest = 'ab'.repeat(32);
+    host.staged.set(id, { bytes: file.bytes, digest });
+    return { id, digest, ...file };
+  },
+  async removeLocation(id: string) {
+    host.cleaned.push(id);
+    return host.staged.get(id)!;
+  },
+  removeStaged: async (id: string) => void host.staged.delete(id),
+  stagedFiles: async () => [...host.staged.keys()],
+  clearStaged: async () => host.staged.clear(),
+  async uploadFile(
+    staged: string,
+    _key: string,
+    url: string,
+    headers: Record<string, string>,
+    _partBytes: number,
+    have: number[],
+  ) {
+    if (host.failure) throw Object.assign(new Error(host.failure), { code: host.failure });
+    host.sentFiles.push({ staged, url, headers, have });
+    return host.uploadReply;
+  },
+  startUploadNotice: jest.fn(),
+  stopUploadNotice: jest.fn(),
+  async download(url: string) {
+    host.downloads.push(url);
+    return { status: 200, uri: `file:///cache/view/${host.downloads.length}` };
+  },
+  pdfPageCount: async () => 2,
+  pdfPage: async (uri: string, page: number) => ({ uri: `${uri}-${page}`, width: 100, height: 140 }),
+  openWith: jest.fn(async (_uri: string, _type: string) => undefined),
+  saveCopy: jest.fn(async () => true),
+  clearViewed: jest.fn(async () => undefined),
   createDeviceKey: async () => 'synthetic-public-key',
   async sign(message: string) {
     host.signed.push(message);
@@ -196,6 +266,16 @@ export const sqlite = {
         sql === 'PRAGMA cipher_version' ? { cipher_version: '4.0.0' } : (opened.prepare(sql).get(...params) ?? null),
       getAllAsync: async (sql: string, ...params: unknown[]) => opened.prepare(sql).all(...params),
       runAsync: async (sql: string, ...params: unknown[]) => void opened.prepare(sql).run(...params),
+      withTransactionAsync: async (work: () => Promise<void>) => {
+        opened.exec('BEGIN');
+        try {
+          await work();
+          opened.exec('COMMIT');
+        } catch (error) {
+          opened.exec('ROLLBACK');
+          throw error;
+        }
+      },
       closeAsync: async () => undefined,
     };
   },

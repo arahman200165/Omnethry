@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { PasswordSheet } from '../password-sheet';
 import { drafts } from '../notes/drafts';
 import { queue } from '../queue/queue';
+import { uploads } from '../queue/uploads';
 import { schedule } from '../schedule';
 import { ending, lastEnding, type Ended } from './ending';
 import type { Invitation } from './invitation';
@@ -177,7 +178,11 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     // Data kept from before a restore may no longer be true.
     if (result.epochChanged) await store.clearCache();
     setHost(result.state);
-    if (result.state !== 'ready') return;
+    if (result.state !== 'ready') {
+      // Nothing can be sent, so nothing keeps the app awake for it.
+      uploads.stopNotice();
+      return;
+    }
     const now = new Date().toISOString();
     setContact(now);
     await store.write('contact', now);

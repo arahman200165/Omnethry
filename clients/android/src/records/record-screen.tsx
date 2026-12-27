@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useDevice, useFollow } from '../device/context';
 import { describe } from '../errors';
+import { RecordFiles } from '../files/record-files';
 import { useFormat, useOwner } from '../format';
 import { t } from '../i18n';
 import { DraftCard } from '../notes/drafts-list';
@@ -238,21 +239,28 @@ function Details(shown: Shown) {
   return (
     <>
       {capture && (
-        <Panel title={t('record.original')}>
+        <Panel title={capture.text ? t('record.original') : undefined}>
           <Body muted>
             {t('record.captured', { when: format(capture.capturedAt), source: t(`source.${capture.source}`) })}
           </Body>
           {capture.sourceTitle ? <Body muted>{capture.sourceTitle}</Body> : null}
           {capture.sourceApp ? <Body muted>{t('record.fromApp', { app: capture.sourceApp })}</Body> : null}
-          <Text selectable style={[styles.body, { color: colors.text }]}>
-            {capture.text}
-          </Text>
-          <Button
-            label={t(copied ? 'codes.copied' : 'codes.copy')}
-            onPress={() => void Clipboard.setStringAsync(capture.text).then(() => setCopied(true))}
-          />
+          {/* A capture of files alone has no words to show. */}
+          {capture.text ? (
+            <>
+              <Text selectable style={[styles.body, { color: colors.text }]}>
+                {capture.text}
+              </Text>
+              <Button
+                label={t(copied ? 'codes.copied' : 'codes.copy')}
+                onPress={() => void Clipboard.setStringAsync(capture.text).then(() => setCopied(true))}
+              />
+            </>
+          ) : null}
         </Panel>
       )}
+
+      <RecordFiles record={record} offline={offline} reload={reload} />
 
       <Panel title={t('record.actions')}>
         {trashed ? (

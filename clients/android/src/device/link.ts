@@ -276,6 +276,22 @@ export class HostLink {
     }
   }
 
+  /** Where and with what a file's bytes are sent or fetched, which native code does. */
+  async target(path: string): Promise<{ url: string; headers: Record<string, string>; pin: string }> {
+    const token = await this.token();
+    return {
+      url: `https://${this.addresses[0]}${path}`,
+      headers: { Authorization: `Bearer ${token}`, 'If-Omnethry-Epoch': this.current.epoch },
+      pin: this.current.pin,
+    };
+  }
+
+  /** The token no longer works, or the address does not: both are found afresh next time. */
+  stale(): void {
+    this.access = null;
+    this.working = null;
+  }
+
   async reportPending(pendingCaptures: number): Promise<void> {
     await call(
       this.client.POST('/api/v1/device/status', {

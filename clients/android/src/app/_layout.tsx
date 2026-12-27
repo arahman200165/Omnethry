@@ -47,6 +47,7 @@ function Navigation() {
         <Stack.Protected guard={phase === 'paired'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="record/[id]" options={{ ...header, headerShown: true, title: t('inspector.title') }} />
+          <Stack.Screen name="file/[id]" options={{ ...header, headerShown: true, title: t('file.section') }} />
           <Stack.Screen name="queue" options={{ ...header, headerShown: true, title: t('phone.queue.title') }} />
         </Stack.Protected>
         <Stack.Protected guard={phase === 'unpaired'}>

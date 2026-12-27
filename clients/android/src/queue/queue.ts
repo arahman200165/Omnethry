@@ -1,12 +1,16 @@
 /**
  * Captures the computer has not confirmed. Only new captures are ever queued. Each keeps the command
  * it was made with, for the installation and history it was made for, and is never moved to another.
+ * Its files wait apart and follow it, in `uploads`.
  */
 import { ApiError, type components } from '@omnethry/contracts';
+import type { FileDeclaration } from '@omnethry/contracts/files';
 import type { HostLink } from '../device/link';
-import { native } from '../device/native';
+import { native, type StagedFile } from '../device/native';
 import { store } from '../device/store';
 import type { Pairing } from '../device/vault';
+import { t } from '../i18n';
+import * as files from './uploads';
 
 export type CaptureSource = components['schemas']['CaptureSource'];
 
@@ -16,6 +20,9 @@ export interface CapturePayload {
   capturedAt: string;
   sourceTitle: string | null;
   sourceApp: string | null;
+  /** Names the record where nothing was written. */
+  title?: string;
+  files?: FileDeclaration[];
 }
 
 export interface Draft {
@@ -23,6 +30,7 @@ export interface Draft {
   source: CaptureSource;
   sourceTitle?: string | null;
   sourceApp?: string | null;
+  files?: StagedFile[];
 }
 
 /**
@@ -114,8 +122,18 @@ const find = (id: string) =>
     return row ? read(row) : null;
   }, null);
 
+/** How many things the computer lacks: captures, and records still waiting for files. */
 const count = () =>
-  store.use(async (db) => (await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM capture'))?.n ?? 0, 0);
+  store.use(
+    async (db) =>
+      (
+        await db.getFirstAsync<{ n: number }>(
+          `SELECT (SELECT COUNT(*) FROM capture)
+             + (SELECT COUNT(DISTINCT record_id) FROM upload WHERE record_id NOT IN (SELECT id FROM capture)) AS n`,
+        )
+      )?.n ?? 0,
+    0,
+  );
 
 async function run(sql: string, ...params: (string | number | null)[]): Promise<void> {
   await store.use(async (db) => {
@@ -126,6 +144,12 @@ async function run(sql: string, ...params: (string | number | null)[]): Promise<
 
 const remove = (id: string) => run('DELETE FROM capture WHERE id = ?', id);
 
+/** The owner gave a capture up, and its files with it. */
+async function discard(id: string): Promise<void> {
+  for (const file of await files.uploads.list()) if (file.recordId === id) await files.uploads.remove(file.id);
+  await remove(id);
+}
+
 // Only what is still pending: the pairing may have ended while it was being sent.
 const review = (id: string, reason: ReviewReason) =>
   run(`UPDATE capture SET state = 'review', reason = ?, uncertain = 0 WHERE id = ? AND state = 'pending'`, reason, id);
@@ -133,7 +157,8 @@ const review = (id: string, reason: ReviewReason) =>
 /** Keeps a new capture. It is durable once this returns, and only then may the phone say so. */
 async function add(draft: Draft, pairing: Pairing): Promise<string> {
   const text = draft.text.replaceAll('\0', '');
-  if (!text.trim() || text.length > longestText) throw new Error('capture.invalid');
+  const attached = draft.files ?? [];
+  if ((!text.trim() && !attached.length) || text.length > longestText) throw new Error('capture.invalid');
 
   const now = new Date().toISOString();
   const payload: CapturePayload = {
@@ -143,19 +168,30 @@ async function add(draft: Draft, pairing: Pairing): Promise<string> {
     sourceTitle: cut(draft.sourceTitle, longestTitle),
     sourceApp: cut(draft.sourceApp, longestApp),
   };
+  if (attached.length) {
+    payload.files = attached.map(files.declaration);
+    if (!text.trim()) {
+      const pictures = attached.some((file) => file.contentType !== 'application/pdf');
+      payload.title = t(pictures ? 'file.title.photo' : 'file.title.pdf');
+    }
+  }
   const id = native.randomUuid();
   const kept = await store.use(async (db) => {
-    await db.runAsync(
-      `INSERT INTO capture (id, command_id, occurred_at, installation_id, epoch, payload, state, queued_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
-      id,
-      native.randomUuid(),
-      now,
-      pairing.installationId,
-      pairing.epoch,
-      JSON.stringify(payload),
-      Date.now(),
-    );
+    // Together, so that a capture is never kept without its files, nor files without their capture.
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `INSERT INTO capture (id, command_id, occurred_at, installation_id, epoch, payload, state, queued_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
+        id,
+        native.randomUuid(),
+        now,
+        pairing.installationId,
+        pairing.epoch,
+        JSON.stringify(payload),
+        Date.now(),
+      );
+      await files.insert(db, id, attached, pairing, 'pending');
+    });
     return true;
   }, false);
   // The pairing ended while this was being typed.
@@ -167,6 +203,7 @@ async function add(draft: Draft, pairing: Pairing): Promise<string> {
 /** The pairing ended: nothing is sent by itself again. Returns how many are kept. */
 async function hold(): Promise<number> {
   await run(`UPDATE capture SET state = 'held', reason = NULL, attempts = 0, next_try_at = 0`);
+  await run(`UPDATE upload SET state = 'held', attempts = 0, next_try_at = 0`);
   return count();
 }
 
@@ -185,13 +222,29 @@ const retry = (id: string) =>
 async function resubmit(id: string, pairing: Pairing, asNew = false): Promise<boolean> {
   const item = await find(id);
   if (!item || item.installationId !== pairing.installationId) return false;
+  const recordId = asNew ? native.randomUuid() : id;
+  const payload = { ...item.payload };
+  if (asNew && payload.files) {
+    // A record of its own needs files of its own. The encrypted copies stay where they are.
+    const renamed = payload.files.map((file) => ({ ...file, id: native.randomUuid() }));
+    for (const [at, file] of payload.files.entries()) {
+      await run('UPDATE upload SET id = ? WHERE id = ?', renamed[at].id, file.id);
+    }
+    payload.files = renamed;
+  }
   await run(
-    `UPDATE capture SET id = ?, command_id = ?, occurred_at = ?, epoch = ?, state = 'pending', reason = NULL,
-       attempts = 0, next_try_at = 0, uncertain = 0 WHERE id = ?`,
-    asNew ? native.randomUuid() : id,
+    "UPDATE upload SET record_id = ?, state = 'pending', attempts = 0, next_try_at = 0 WHERE record_id = ?",
+    recordId,
+    id,
+  );
+  await run(
+    `UPDATE capture SET id = ?, command_id = ?, occurred_at = ?, epoch = ?, payload = ?, state = 'pending',
+       reason = NULL, attempts = 0, next_try_at = 0, uncertain = 0 WHERE id = ?`,
+    recordId,
     native.randomUuid(),
     new Date().toISOString(),
     pairing.epoch,
+    JSON.stringify(payload),
     id,
   );
   return true;
@@ -202,6 +255,11 @@ async function failed(item: QueuedCapture, error: unknown): Promise<boolean> {
   const failure = error instanceof ApiError ? error : null;
   // Away, or the pairing is gone: not the capture's fault, and it waits as long as it takes.
   if (failure && (failure.status === 0 || failure.status === 401)) return true;
+  // The computer's disk is full: that passes, and counts against nothing.
+  if (failure && files.storageCodes.includes(failure.code)) {
+    await run('UPDATE capture SET next_try_at = ? WHERE id = ?', Date.now() + longestDelayMs, item.id);
+    return true;
+  }
 
   if (failure && failure.status < 500 && failure.status !== 429) {
     await review(
@@ -277,6 +335,7 @@ async function pass(link: HostLink): Promise<void> {
       changed();
     }
   }
+  if (!link.closed) await files.pass(link, new Set((await list()).map((item) => item.id)));
 }
 
 let draining: Promise<void> | null = null;
@@ -298,7 +357,10 @@ function drain(link: HostLink): Promise<void> {
       await pass(next);
       next = again;
     }
-  })().finally(() => (draining = null));
+  })().finally(() => {
+    draining = null;
+    files.stopNotice();
+  });
   return draining;
 }
 
@@ -327,12 +389,16 @@ export const queue = {
   resubmit,
   drain,
   report,
-  discard: remove,
+  discard,
   wasStored: (id: string) => stored.has(id),
   /** The capture being sent at this moment. */
   sending: () => sending,
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
-    return () => void listeners.delete(listener);
+    const stop = files.uploads.subscribe(listener);
+    return () => {
+      listeners.delete(listener);
+      stop();
+    };
   },
 };

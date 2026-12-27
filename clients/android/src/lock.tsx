@@ -4,6 +4,7 @@ import { AppState, BackHandler, Modal, View } from 'react-native';
 import { useDevice } from './device/context';
 import { native } from './device/native';
 import { defaultLock, vault, type LockSettings } from './device/vault';
+import { forgetViewed, sealViewed, unsealViewed } from './files/viewed';
 import { t } from './i18n';
 import { useTheme } from './theme';
 import { Body, Button, Panel, styles } from './ui';
@@ -20,6 +21,24 @@ interface Lock {
 }
 
 const LockContext = createContext<Lock | null>(null);
+
+/** How long the owner may be at the camera or a file picker before the app asks again. */
+const chooserMs = 5 * 60_000;
+let chooserUntil = 0;
+
+/**
+ * Runs something that shows the camera or a picker over the app. Coming back from it needs no
+ * unlock: the owner never left.
+ */
+export async function whileChoosing<T>(show: () => Promise<T>): Promise<T> {
+  chooserUntil = Date.now() + chooserMs;
+  try {
+    return await show();
+  } finally {
+    // The app's return can be heard of just after the answer. Nothing later is excused.
+    setTimeout(() => (chooserUntil = 0), 2000);
+  }
+}
 
 const hasScreenLock = async () =>
   (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE;
@@ -49,7 +68,10 @@ export function LockProvider({ children }: { children: ReactNode }) {
         promptMessage: t('phone.lock.prompt'),
         cancelLabel: t('common.cancel'),
       });
-      if (result.success) setLocked(false);
+      if (result.success) {
+        unsealViewed();
+        setLocked(false);
+      }
       return result.success;
     } finally {
       authenticating.current = false;
@@ -59,6 +81,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Release builds keep the app out of screenshots and the app switcher.
     native.setSecureScreen(!__DEV__);
+    // Copies looked at before the app was stopped.
+    void forgetViewed();
   }, []);
 
   useEffect(() => {
@@ -69,6 +93,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
       // Only an app that opens with something kept starts locked: pairing was just done by this person.
       const kept = async () => (await vault.pairing()) ?? (await vault.storeKey());
       if (!started.current && saved.enabled && screenLock && (await kept().catch(() => null))) {
+        void sealViewed();
         setLocked(true);
         void unlock();
       }
@@ -92,7 +117,10 @@ export function LockProvider({ children }: { children: ReactNode }) {
         const since = leftAt.current;
         leftAt.current = null;
         setAway(false);
-        if (since !== null && guarding && Date.now() - since >= settings.afterSeconds * 1000) {
+        const choosing = Date.now() < chooserUntil;
+        chooserUntil = 0;
+        if (!choosing && since !== null && guarding && Date.now() - since >= settings.afterSeconds * 1000) {
+          void sealViewed();
           setLocked(true);
           void unlock();
         }
@@ -114,7 +142,9 @@ export function LockProvider({ children }: { children: ReactNode }) {
         await vault.saveLock(next);
       },
       lockNow() {
-        if (guarding) setLocked(true);
+        if (!guarding) return;
+        void sealViewed();
+        setLocked(true);
       },
     }),
     [covered, settings, available, unlock, guarding],

@@ -3,5 +3,6 @@ export {
   default as native,
   type OmnethryNative,
   type SharedText,
+  type StagedFile,
   type StreamEvent,
 } from '../../modules/omnethry-native';

@@ -22,7 +22,7 @@ export function InboxScreen() {
   const { host, retry } = useDevice();
   const { colors } = useTheme();
   const router = useRouter();
-  const waiting = useQueue().items.length;
+  const { waiting } = useQueue();
   const [view, setView] = useState<'inbox' | 'deferred'>('inbox');
 
   if (host !== 'ready' && host !== 'checking') {

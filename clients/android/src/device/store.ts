@@ -35,6 +35,21 @@ const migrations = [
      tags TEXT NOT NULL,
      updated_at INTEGER NOT NULL
    );`,
+  // Files the computer does not have the bytes of. The bytes are kept apart, encrypted.
+  `CREATE TABLE upload (
+     id TEXT PRIMARY KEY,
+     record_id TEXT NOT NULL,
+     installation_id TEXT NOT NULL,
+     staged TEXT NOT NULL,
+     name TEXT NOT NULL,
+     content_type TEXT NOT NULL,
+     bytes INTEGER NOT NULL,
+     digest TEXT NOT NULL,
+     state TEXT NOT NULL,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_try_at INTEGER NOT NULL DEFAULT 0,
+     queued_at INTEGER NOT NULL
+   );`,
 ];
 
 let opened: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -120,9 +135,10 @@ export const store = {
   async sealCache(): Promise<void> {
     sealed = true;
     await store.clearCache();
+    await native.clearViewed().catch(() => undefined);
   },
 
-  /** Removes the database and its key. */
+  /** Removes the database and its key, and the files kept under it. */
   async destroy(): Promise<void> {
     destroyed = true;
     const current = opened;
@@ -131,5 +147,7 @@ export const store = {
     // There may be no database yet.
     await SQLite.deleteDatabaseAsync(name).catch(() => undefined);
     await vault.forgetStoreKey();
+    await native.clearStaged().catch(() => undefined);
+    await native.clearViewed().catch(() => undefined);
   },
 };

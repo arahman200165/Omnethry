@@ -20,6 +20,10 @@ const messages: Partial<Record<string, MessageKey>> = {
   'tag.exists': 'error.tagExists',
   'tag.inside_itself': 'error.tagInside',
   'relation.self': 'error.linkSelf',
+  'files.quota_exceeded': 'error.quota',
+  'files.disk_reserve': 'error.diskReserve',
+  'storage.critical': 'error.storageCritical',
+  'files.storage_failed': 'error.storageFailed',
 };
 
 /** What to tell the owner, or nothing when they cancelled and already know. */

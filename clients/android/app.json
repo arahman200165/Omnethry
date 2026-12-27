@@ -15,7 +15,17 @@
         {
           "action": "SEND",
           "category": ["DEFAULT"],
-          "data": [{ "mimeType": "text/plain" }]
+          "data": [
+            { "mimeType": "text/plain" },
+            { "mimeType": "image/jpeg" },
+            { "mimeType": "image/png" },
+            { "mimeType": "application/pdf" }
+          ]
+        },
+        {
+          "action": "SEND_MULTIPLE",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "image/*" }, { "mimeType": "application/pdf" }]
         }
       ],
       "adaptiveIcon": {
