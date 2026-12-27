@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -161,6 +162,72 @@ public sealed class DatabaseTests(PostgresFixture postgres)
         await using var scope = host.Services.CreateAsyncScope();
         var kept = await scope.ServiceProvider.GetRequiredService<RecordsDbContext>().Notes.SingleAsync(Cancel);
         Assert.Equal((note, "Synthetic note text", 1L), (kept.EntityId, kept.Body, kept.Version));
+    }
+
+    [Fact]
+    public async Task Upgrading_from_the_sixth_milestone_indexes_what_is_there_and_keeps_old_history()
+    {
+        var database = await postgres.CreateDatabaseAsync(Cancel);
+        await using var host = HostFactory.Create(
+            database.Runtime, database.Migrator, configure: builder => builder.UseSetting("Jobs:Enabled", "false"));
+        foreach (var (type, last) in new[]
+        {
+            (typeof(OperationsDbContext), "ReceiptContentVersion"),
+            (typeof(RecordsDbContext), "Knowledge"),
+            (typeof(IdentityStoreContext), "DraftKeys"),
+        })
+        {
+            var module = host.Services.GetServices<ModuleDatabase>().Single(m => m.ContextType == type);
+            await using var context = module.Connect(database.Migrator);
+            await context.GetService<IMigrator>().MigrateAsync(last, Cancel);
+        }
+
+        var owner = Guid.CreateVersion7();
+        var note = Guid.CreateVersion7();
+        await database.ExecuteAsMigratorAsync(
+            $"""
+            INSERT INTO records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at)
+            VALUES ('{note}', '{owner}', 'note', 'Synthetic upgrade note', 'ordinary', 1, now(), now());
+            INSERT INTO records.note (entity_id, owner_id, body, version, edited_at, device_id,
+                                      session_started_at, kept_version)
+            VALUES ('{note}', '{owner}', 'Synthetic body', 1, now(), gen_random_uuid(), now(), 0);
+            INSERT INTO operations.event (event_id, kind, schema_version, subject_id, revision, occurred_at,
+                                          recorded_at, correlation_id, cause_id, origin, owner_id, changed_fields)
+            VALUES (gen_random_uuid(), 'record.created', 1, '{note}', 1, now(), now(), 'synthetic',
+                    gen_random_uuid(), 'owner', '{owner}', ARRAY[]::text[])
+            """, Cancel);
+
+        await host.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
+
+        // What the host does when it starts, then the jobs that leaves behind.
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            foreach (var task in scope.ServiceProvider.GetServices<IRetentionTask>())
+            {
+                await task.PruneAsync(Cancel);
+            }
+        }
+
+        while (true)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            if (!await scope.ServiceProvider.GetRequiredService<JobRunner>().RunNextAsync(Cancel))
+            {
+                break;
+            }
+        }
+
+        await using var connection = new NpgsqlConnection(database.Migrator);
+        await connection.OpenAsync(Cancel);
+        await using var indexed = new NpgsqlCommand(
+            $"""
+            SELECT (SELECT COUNT(*) FROM search.document_a WHERE record_id = '{note}')
+                 + (SELECT COUNT(*) FROM search.document_b WHERE record_id = '{note}')
+            """, connection);
+        Assert.Equal(1L, Convert.ToInt64(await indexed.ExecuteScalarAsync(Cancel), CultureInfo.InvariantCulture));
+        await using var old = new NpgsqlCommand(
+            $"SELECT COUNT(*) FROM operations.event WHERE subject_id = '{note}' AND action IS NULL", connection);
+        Assert.Equal(1L, await old.ExecuteScalarAsync(Cancel));
     }
 
     [Fact]
