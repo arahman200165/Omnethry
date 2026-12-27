@@ -1146,5 +1146,11 @@
   "phone.today.none": "Today has not been read from the computer yet.",
   "phone.today.showDay": "Show that day",
   "phone.today.timePlaceholder": "Hours:minutes, such as 09:00",
-  "phone.reminder.notify": "Notify this phone"
+  "phone.reminder.notify": "Notify this phone",
+  "phone.reminder.title": "Reminders on this phone",
+  "phone.reminder.hint": "A notification says only “Reminder”. Open it to see what is waiting.",
+  "phone.reminder.denied": "Android does not allow notifications from Omnethry. Reminders still wait in Today.",
+  "phone.reminder.settings": "Open notification settings",
+  "phone.reminder.inexact": "Without exact alarms a reminder can arrive late.",
+  "phone.reminder.exact": "Allow exact times"
 }

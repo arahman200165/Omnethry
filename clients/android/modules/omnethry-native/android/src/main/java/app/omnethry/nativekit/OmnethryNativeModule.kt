@@ -1,9 +1,12 @@
 package app.omnethry.nativekit
 
 import android.app.Activity
+import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.view.WindowManager
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -114,6 +117,32 @@ class OmnethryNativeModule : Module() {
           fail(promise, e)
         }
       }
+    }
+
+    // Alarms for reminders, replacing those set before. Times are in milliseconds.
+    Function("setReminders") {
+        ids: List<String>, times: List<Double>, due: List<String>, title: String, channel: String ->
+      Alarms.set(context, ids.zip(times) { id, at -> Alarm(id, at.toLong()) }, due.toSet(), title, channel)
+    }
+    Function("clearReminders") { Alarms.clear(context) }
+
+    Function("reminderAccess") {
+      mapOf(
+        "notifications" to context.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
+        "exact" to context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
+      )
+    }
+
+    // Android grants these only on its own pages.
+    Function("openNotificationSettings") {
+      openSettings(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+      )
+    }
+    Function("openExactAlarmSettings") {
+      openSettings(
+        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null)),
+      )
     }
 
     Function("startUploadNotice") { title: String -> UploadService.start(context, title) }
@@ -346,6 +375,10 @@ class OmnethryNativeModule : Module() {
       streams.values.forEach { it.cancel() }
       streams.clear()
     }
+  }
+
+  private fun openSettings(intent: Intent) {
+    appContext.currentActivity?.startActivity(intent)
   }
 
   private fun build(url: String, method: String, headers: Map<String, String>, body: String?): Request {

@@ -42,6 +42,7 @@ const nothingLeft = () => {
   expect([...host.secrets.keys()]).toEqual([]);
   expect(host.cache.size).toBe(0);
   expect(native.deleteDeviceKey).toHaveBeenCalled();
+  expect(native.clearReminders).toHaveBeenCalled();
   expect(backgroundTask.unregisterTaskAsync).toHaveBeenCalled();
 };
 
@@ -83,6 +84,7 @@ describe('when a pairing ends', () => {
     expect([...host.secrets.keys()].sort()).toEqual(['omnethry.lock', 'omnethry.storeKey']);
     expect(host.cache.size).toBe(0);
     expect(native.deleteDeviceKey).toHaveBeenCalled();
+    expect(native.clearReminders).toHaveBeenCalled();
     expect(await queue.list()).toMatchObject([{ state: 'held' }, { state: 'held' }]);
     expect(listener.ended).toHaveBeenCalledWith({ how, held: 2, drafts: 0 });
 

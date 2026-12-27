@@ -59,6 +59,8 @@ export const fetchToday = (link: HostLink, date?: string) =>
 
 export const fetchDue = (link: HostLink) => call(link.client.GET('/api/v1/reminders'));
 
+export const fetchUpcoming = (link: HostLink) => call(link.client.GET('/api/v1/reminders/upcoming'));
+
 export const fetchHours = (link: HostLink) => call(link.client.GET('/api/v1/planning/hours'));
 
 export const fetchProjects = (link: HostLink) => call(link.client.GET('/api/v1/projects')).then((list) => list.items);

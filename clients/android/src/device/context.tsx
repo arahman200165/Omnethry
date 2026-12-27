@@ -176,7 +176,11 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     const result = await link.check();
     if (link.closed) return;
     // Data kept from before a restore may no longer be true.
-    if (result.epochChanged) await store.clearCache();
+    if (result.epochChanged) {
+      await store.clearCache();
+      // Set again from what the computer has now.
+      native.clearReminders();
+    }
     setHost(result.state);
     if (result.state !== 'ready') {
       // Nothing can be sent, so nothing keeps the app awake for it.

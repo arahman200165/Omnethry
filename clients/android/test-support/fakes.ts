@@ -132,6 +132,7 @@ export const host = {
       // A day with nothing in it, for the screen the app opens on.
       'GET /api/v1/today': () => [200, emptyDay()],
       'GET /api/v1/reminders': () => [200, { items: [], nextAt: null }],
+      'GET /api/v1/reminders/upcoming': () => [200, { items: [] }],
       'GET /api/v1/capabilities': () => [
         200,
         { installationId, epoch, contractVersion: 1, minimumContractVersion: 1, addresses: ['192.168.0.10:5443'] },
@@ -250,6 +251,11 @@ export const native = {
     host.sentFiles.push({ staged, url, headers, have });
     return host.uploadReply;
   },
+  setReminders: jest.fn(),
+  clearReminders: jest.fn(),
+  reminderAccess: jest.fn(() => ({ notifications: true, exact: true })),
+  openNotificationSettings: jest.fn(),
+  openExactAlarmSettings: jest.fn(),
   startUploadNotice: jest.fn(),
   stopUploadNotice: jest.fn(),
   async download(url: string) {

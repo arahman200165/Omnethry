@@ -10,6 +10,7 @@ import { PlanningPromptsProvider } from '../records/planning-prompts';
 import { RecordMenuProvider } from '../records/record-menu';
 import { TriageProvider } from '../records/triage';
 import { ThemeProvider, useTheme } from '../theme';
+import { ReminderSync } from '../today/reminder-sync';
 import { Body, Button, Panel, Screen, styles } from '../ui';
 import { useHeader } from '../use-header';
 
@@ -45,6 +46,7 @@ function Navigation() {
   return (
     <NavigationTheme value={navigationTheme}>
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
+      {phase === 'paired' && <ReminderSync />}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={phase === 'paired'}>
           <Stack.Screen name="(tabs)" />

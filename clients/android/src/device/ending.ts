@@ -67,6 +67,8 @@ async function finish(how: Ending): Promise<void> {
   if (how === 'revoked' || how === 'ended') await AsyncStorage.setItem(noticeKey, how);
   else await lastEnding.forget();
   await native.deleteDeviceKey();
+  // Nothing from the computer goes on being said.
+  native.clearReminders();
   await unschedule();
   for (const listener of listeners) listener.ended({ how, held: Math.max(held, 0), drafts: Math.max(notes, 0) });
 }

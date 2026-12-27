@@ -151,7 +151,10 @@ function Day({ view, disabled, changed }: { view: TodayView; disabled: boolean; 
             </Body>
           ) : null}
           {!view.capacity.configured && !disabled && (
-            <Button label={t('today.setHours')} onPress={() => router.push('/more/preferences')} />
+            <Button
+              label={t('today.setHours')}
+              onPress={() => router.push('/more/preferences', { withAnchor: true })}
+            />
           )}
         </Panel>
       )}

@@ -70,6 +70,17 @@ export interface OmnethryNative {
     have: number[],
     pin: string,
   ): Promise<{ status: number; body: string }>;
+  /**
+   * Alarms for reminders, replacing those set before. `times` are in milliseconds, one for each ID,
+   * and `due` are the reminders waiting now: a notification for any other is taken down.
+   */
+  setReminders(ids: string[], times: number[], due: string[], title: string, channel: string): void;
+  /** Cancels every alarm and takes down every reminder notification. */
+  clearReminders(): void;
+  /** Whether Android shows notifications from this app, and lets alarms be exact. */
+  reminderAccess(): { notifications: boolean; exact: boolean };
+  openNotificationSettings(): void;
+  openExactAlarmSettings(): void;
   /** A notification that keeps the app running while files go up. */
   startUploadNotice(title: string): void;
   stopUploadNotice(): void;

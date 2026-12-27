@@ -1,6 +1,9 @@
 import { configure, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { emptyDay, host } from '../test-support/fakes';
+import { PermissionsAndroid } from 'react-native';
+import { sendInBackground } from '../src/background';
+import { setNotifying } from '../src/today/notify';
+import { emptyDay, host, native } from '../test-support/fakes';
 
 configure({ asyncUtilTimeout: 5_000 });
 
@@ -136,5 +139,40 @@ describe('Today on the phone', () => {
         { type: 'reminder.add', payload: { at: { date: '2026-05-03', time: '09:00' } } },
       ]),
     );
+  });
+});
+
+describe('reminders on this phone', () => {
+  const upcoming = { items: [{ reminderId: 'r2', at: '2026-05-02T08:00:00Z' }] };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    host.routes['GET /api/v1/reminders'] = () => [200, { items: [reminder], nextAt: null }];
+    host.routes['GET /api/v1/reminders/upcoming'] = () => [200, upcoming];
+  });
+
+  it('sets no alarm unless asked, and sets only IDs and times once it is', async () => {
+    jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('granted');
+    await sendInBackground();
+    expect(native.setReminders).not.toHaveBeenCalled();
+
+    await setNotifying(true);
+    await sendInBackground();
+
+    expect(native.setReminders).toHaveBeenLastCalledWith(
+      ['r2'],
+      [Date.parse('2026-05-02T08:00:00Z')],
+      ['r1'],
+      'Reminder',
+      'Reminders',
+    );
+    // Nothing that says what a reminder is about.
+    expect(JSON.stringify(native.setReminders.mock.calls)).not.toContain('Synthetic');
+  });
+
+  it('cancels them when turned off', async () => {
+    await setNotifying(true);
+    await setNotifying(false);
+    expect(native.clearReminders).toHaveBeenCalled();
   });
 });

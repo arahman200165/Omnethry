@@ -7,13 +7,15 @@ import { store } from './device/store';
 import { vault } from './device/vault';
 import { queue } from './queue/queue';
 import { sendTask } from './schedule';
+import { notifying, syncReminders } from './today/notify';
 
-/** Sends what is waiting, without the app on screen. */
+/** Sends what is waiting and sets the phone's alarms, without the app on screen. */
 export async function sendInBackground(): Promise<void> {
   const pairing = await vault.pairing();
   if (!pairing) return;
   await store.check();
-  if ((await queue.count()) === 0) return;
+  const waiting = await queue.count();
+  if (waiting === 0 && !(await notifying())) return;
 
   const link = new HostLink(native, pairing, {
     load: vault.pairing,
@@ -28,10 +30,16 @@ export async function sendInBackground(): Promise<void> {
   });
   // Nothing is sent until the computer shows it is the same installation and history.
   const { state, epochChanged } = await link.check();
-  if (epochChanged) await store.clearCache();
+  if (epochChanged) {
+    await store.clearCache();
+    native.clearReminders();
+  }
   if (state !== 'ready') return;
-  await queue.drain(link);
-  await queue.report(link);
+  if (waiting > 0) {
+    await queue.drain(link);
+    await queue.report(link);
+  }
+  await syncReminders(link);
 }
 
 // Defined as the bundle loads, which is all that has happened when Android starts the task.
