@@ -1,37 +1,19 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MessageKey } from '@omnethry/design';
+import {
+  ActionGroupName,
+  actionGroupNames,
+  actionGroups,
+  HistoryDevice,
+  HistoryEntry,
+  HistoryFilter,
+} from '@omnethry/contracts/history';
 import { describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
-import { History, HistoryDevice, HistoryEntry, HistoryFilter } from '../core/history';
+import { History } from '../core/history';
 import { translate, TranslatePipe } from '../core/i18n';
 import { FormMessage } from '../shared/form-message';
 import { HistoryList } from '../shared/history-list';
-
-/** The actions, grouped as an owner would look for them. */
-const groups: Record<string, { label: MessageKey; actions: string[] }> = {
-  created: { label: 'activity.created', actions: ['capture.create', 'note.create'] },
-  edited: {
-    label: 'activity.edited',
-    actions: ['note.save', 'note.save_version', 'note.restore', 'record.rename', 'record.convert'],
-  },
-  inbox: { label: 'activity.inbox', actions: ['inbox.file', 'inbox.reopen', 'inbox.defer', 'inbox.undefer'] },
-  organised: {
-    label: 'activity.organised',
-    actions: [
-      'record.tag',
-      'record.untag',
-      'record.retag',
-      'relation.add',
-      'relation.remove',
-      'record.set_sensitivity',
-    ],
-  },
-  removed: {
-    label: 'activity.removed',
-    actions: ['record.archive', 'record.unarchive', 'record.trash', 'record.restore'],
-  },
-};
 
 /** Everything that happened to any record, with filters by day, kind, action and device. */
 @Component({
@@ -68,8 +50,8 @@ const groups: Record<string, { label: MessageKey; actions: string[] }> = {
         <div class="control">
           <select #action id="activity-action" (change)="act(action.value)">
             <option value="">{{ 'activity.any' | t }}</option>
-            @for (group of actionGroups; track group[0]) {
-              <option [value]="group[0]">{{ group[1].label | t }}</option>
+            @for (group of actionGroups; track group) {
+              <option [value]="group">{{ $any('activity.' + group) | t }}</option>
             }
           </select>
         </div>
@@ -119,7 +101,7 @@ const groups: Record<string, { label: MessageKey; actions: string[] }> = {
 })
 export class ActivityPage {
   private readonly history = inject(History);
-  protected readonly actionGroups = Object.entries(groups);
+  protected readonly actionGroups = actionGroupNames;
   protected readonly entries = signal<HistoryEntry[] | undefined>(undefined);
   protected readonly devices = signal<HistoryDevice[]>([]);
   protected readonly cursor = signal<string | null>(null);
@@ -147,7 +129,7 @@ export class ActivityPage {
   }
 
   protected act(group: string): void {
-    this.set({ action: groups[group]?.actions });
+    this.set({ action: group ? [...actionGroups[group as ActionGroupName]] : undefined });
   }
 
   protected set(patch: HistoryFilter): void {

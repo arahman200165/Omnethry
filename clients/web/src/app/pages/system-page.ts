@@ -4,7 +4,8 @@ import { describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
 import { TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
-import { Search, SearchIndexStatus } from '../core/search';
+import { SearchIndexStatus } from '@omnethry/contracts/search';
+import { Search } from '../core/search';
 import { Session } from '../core/session';
 import { FormMessage } from '../shared/form-message';
 

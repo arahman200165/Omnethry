@@ -11,6 +11,19 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { isMessageKey, MessageKey } from '@omnethry/design';
+import {
+  columnNames,
+  Criteria,
+  criteriaOf,
+  definitionOf,
+  groupings,
+  requestOf,
+  SavedView,
+  SearchItem,
+  SearchPage,
+  sorts,
+  ViewColumn,
+} from '@omnethry/contracts/search';
 import { map } from 'rxjs';
 import { ApiError, describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
@@ -18,8 +31,8 @@ import { translate, TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
 import { RecentSearches } from '../core/recent-searches';
 import { kindKey, Records, TagInfo } from '../core/records';
-import { SavedView, Search, SearchGroup, SearchItem, SearchPage, SearchSort, ViewColumn } from '../core/search';
-import { Criteria, criteriaOf, definitionOf, requestOf, SearchState } from '../core/search-state';
+import { Search } from '../core/search';
+import { SearchState } from '../core/search-state';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
 import { Excerpt } from '../shared/excerpt';
@@ -31,10 +44,6 @@ interface Group {
   name: string | null;
   items: SearchItem[];
 }
-
-const sorts: SearchSort[] = ['relevance', 'updated', 'created', 'title'];
-const groupings: SearchGroup[] = ['none', 'kind', 'tag', 'state', 'month'];
-const columnNames: ViewColumn[] = ['kind', 'tags', 'state', 'source', 'created', 'updated'];
 
 /** Finding records, and keeping a search as a view to come back to. */
 @Component({

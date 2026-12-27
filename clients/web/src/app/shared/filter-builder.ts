@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MessageKey } from '@omnethry/design';
-import { fieldNames, FilterFieldName, filterFields, FilterForm, FilterRow, isDateField, newRow } from '../core/filters';
+import {
+  fieldNames,
+  FilterFieldName,
+  filterFields,
+  FilterForm,
+  FilterRow,
+  isDateField,
+  newRow,
+} from '@omnethry/contracts/search';
 import { translate, TranslatePipe } from '../core/i18n';
 import { TagInfo } from '../core/records';
 

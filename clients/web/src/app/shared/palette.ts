@@ -8,14 +8,15 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { emptyCriteria, requestOf, SearchItem } from '@omnethry/contracts/search';
 import { Router } from '@angular/router';
 import { Action, Actions } from '../core/actions';
 import { describe, Message } from '../core/api';
 import { translate, TranslatePipe } from '../core/i18n';
 import { RecentSearches } from '../core/recent-searches';
 import { kindKey } from '../core/records';
-import { Search, SearchItem } from '../core/search';
-import { emptyCriteria, requestOf, SearchState } from '../core/search-state';
+import { Search } from '../core/search';
+import { SearchState } from '../core/search-state';
 import { Selection } from '../core/selection';
 import { Shortcuts, shown } from '../core/shortcuts';
 import { Excerpt } from './excerpt';

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { describe, Message } from '../core/api';
-import { History, HistoryEntry } from '../core/history';
+import { HistoryEntry } from '@omnethry/contracts/history';
+import { History } from '../core/history';
 import { TranslatePipe } from '../core/i18n';
 import { FormMessage } from './form-message';
 import { HistoryList } from './history-list';

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { isMessageKey, MessageKey } from '@omnethry/design';
-import { HistoryEntry } from '../core/history';
+import { hiddenRecordKey, historyActionKey, HistoryEntry, receivedLater } from '@omnethry/contracts/history';
 import { translate, TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
 import { kindKey } from '../core/records';
@@ -89,15 +89,12 @@ export class HistoryList {
   protected readonly kind = kindKey;
 
   protected action(entry: HistoryEntry): string {
-    // Changes made before actions were kept are named by what changed.
-    const key = entry.action ? `history.action.${entry.action}` : `history.change.${entry.change}`;
+    const key = historyActionKey(entry);
     return translate(isMessageKey(key) ? key : 'history.action.other');
   }
 
   protected hidden(entry: HistoryEntry): MessageKey {
-    if (entry.state === 'restricted') return 'history.restrictedRecord';
-    if (entry.state === 'trashed') return 'history.trashedRecord';
-    return 'history.hiddenRecord';
+    return hiddenRecordKey(entry.state);
   }
 
   protected device(entry: HistoryEntry): string {
@@ -105,9 +102,8 @@ export class HistoryList {
     return translate(entry.device.type === 'browser' ? 'history.device.browser' : 'history.device.host');
   }
 
-  /** Something done offline reaches the host well after it was done. */
   protected later(entry: HistoryEntry): boolean {
-    return new Date(entry.recordedAt).getTime() - new Date(entry.at).getTime() > 5 * 60_000;
+    return receivedLater(entry);
   }
 
   protected format(instant: string): string {

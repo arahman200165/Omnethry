@@ -1,19 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { components } from '@omnethry/contracts';
+import type { HistoryDevice, HistoryFilter, HistoryPage } from '@omnethry/contracts/history';
 import { call } from './api';
 import { API_CLIENT } from './api-client';
-
-export type HistoryEntry = components['schemas']['HistoryEntry'];
-export type HistoryPage = components['schemas']['HistoryPage'];
-export type HistoryDevice = components['schemas']['HistoryDevice'];
-
-export interface HistoryFilter {
-  from?: string;
-  to?: string;
-  kind?: string[];
-  action?: string[];
-  device?: string;
-}
 
 /** What happened to records. It names actions and records, never earlier values. */
 @Injectable({ providedIn: 'root' })

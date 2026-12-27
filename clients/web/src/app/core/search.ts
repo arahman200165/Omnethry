@@ -1,19 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { components } from '@omnethry/contracts';
+import type { SavedView, SearchIndexStatus, SearchPage, SearchRequest } from '@omnethry/contracts/search';
 import { call } from './api';
 import { API_CLIENT } from './api-client';
-
-export type FilterNode = components['schemas']['FilterNode'];
-export type SearchRequest = components['schemas']['SearchRequest'];
-export type SearchPage = components['schemas']['SearchPage'];
-export type SearchItem = components['schemas']['SearchItem'];
-export type SearchExcerpt = components['schemas']['SearchExcerpt'];
-export type SearchSort = components['schemas']['SearchSort'];
-export type SearchGroup = components['schemas']['SearchGroup'];
-export type SearchIndexStatus = components['schemas']['SearchIndexStatus'];
-export type SavedView = components['schemas']['SavedView'];
-export type ViewDefinition = components['schemas']['ViewDefinition'];
-export type ViewColumn = components['schemas']['ViewColumn'];
 
 /** Searching and reading saved views. Every change to a view is a command. */
 @Injectable({ providedIn: 'root' })
