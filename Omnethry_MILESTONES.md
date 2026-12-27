@@ -128,6 +128,8 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Android camera and share capture that copies bytes before permission expires.
 - Low-space behaviour and orphan sweep.
 - From M07: add attachment file names to search, and attachments to the corpus generator.
+- Added 2026-12-27: files on captures, notes and tasks, up to 10 each; removal with restore; system camera beside the in-app one; web drag, drop and paste; phone file picker; multi-file share; a "Has file" filter.
+- Added 2026-12-27: the read-only mode for a critically full disk. Its streaming export moved to M13.
 - **Done when:** injected disk and permission failures never produce a falsely ready file.
 
 ### M09 — Tasks and projects
@@ -169,6 +171,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 - Import pipeline with preview, batches, duplicate candidates, quarantine and batch undo.
 - Adapters for Markdown folders, bookmark HTML, CSV, ICS and vCard. Calendar and contact rows are staged until M28 and M58.
 - From M07: export saved views and keyboard shortcut bindings.
+- From M08: export attached files, their names and removed state, and add the streaming export to another volume that the read-only low-disk mode offers.
 - **Done when:** an export reimports into a blank profile without loss beyond the stated notes.
 
 ### M14 — Remote access

@@ -2,35 +2,32 @@
 
 ## Current milestone
 
-**M07 Search, command palette and history:** done on 2026-12-27. CI passes. M08 is next and needs its plan approved.
+**M08 Files and attachments:** in progress (plan approved 2026-12-27).
 
 Owner decisions:
 
-- The index updates in the same transaction as each save.
-- Matching: words, prefixes and phrases, English word forms, typos in titles and text inside words.
-- Also searched: original capture text, link and source details, older note versions.
-- Restricted records need an opt-in filter for each search, never saved in a view.
-- Search lives in Library. Recent searches are opt-in, per device and off by default.
-- Saved views: query, filters, sort, grouping, columns and pinned records.
-- Ctrl+K finds commands and records and acts on the open record. Bindings are stored on the host.
-- History on each record and on an Activity screen, with action names and referenced IDs from now on.
-- Speed is proven in Docker capped at 2 CPUs and 2 GiB, with a smaller CI check.
-- Filename search moved to M08 and the project filter to M09.
+- Captures, notes and tasks hold up to 10 files of 25 MiB each. A removed file can be restored; its bytes stay until M11.
+- Also in scope: web drag, drop and paste, a phone file picker, sharing several files at once, a "Has file" filter.
+- In-app camera and system camera, with the default chosen in phone settings. A "Remove location" switch, default in settings.
+- Thumbnails are made by the host. The web opens a PDF in its own tab; the phone has a paged viewer.
+- The phone keeps temporary copies, deleted on lock. "Open with" and "Save a copy" warn first.
+- A file that fails the checks is quarantined, to download or delete. A password-protected PDF is accepted without a preview.
+- A total cap and a free-space reserve. The read-only mode is built now; its export moves to M13.
+- Files are stored as plain files. A phone upload continues in the background behind a notification.
+
+Approved calls: `records` owns file references and `Infrastructure` the disk store; 4 MiB parts, unfinished uploads kept 7 days; text is saved before its files; cap 50 GiB, reserve 5 GiB, read-only below 1 GiB; unreferenced bytes swept after 24 hours; location removed by default, from JPEG and PNG, without re-encoding.
 
 Tasks:
 
-- [x] 1. `Search` module and index, text contributed through `Kernel`, backfill
-- [x] 2. `POST /api/v1/search` with filters, ID lookup, snippets, paging
-- [x] 3. Ranking tiers
-- [x] 4. Online rebuild, index age
-- [x] 5. Corpus generator and benchmark, before any UI (p95 131 ms: docs/performance/m07-search.md)
-- [x] 6. Saved views
-- [x] 7. History: action and referenced ID on events, names of revoked devices, autosave grouping
-- [x] 8. Web: search, views, commands, palette, help, rebinding, history
-- [x] 9. Android: search, views, history, Activity, ID-only links
-- [x] 10. End-to-end tests, accessibility, right-to-left, emulator, records, CI
-
-The 250 ms budget was met without limiting inside-word matching or older versions.
+- [ ] 1. Spike: binary transfer and background upload on Android; a PDF tab under our security headers
+- [ ] 2. File store with fault points and a free-space probe
+- [ ] 3. Schema, commands, upload API, limits; migration tested from M07
+- [ ] 4. Type and size checks, quarantine, previews
+- [ ] 5. Low-space and read-only behaviour, orphan sweep, history entries
+- [ ] 6. Search by file name, "Has file" filter, 10,000-file corpus, benchmark
+- [ ] 7. Web: attach, drop, paste, progress, viewing, quarantine, usage and cap
+- [ ] 8. Android: encrypted staging, queue, upload notification, cameras, picker, share, viewer, wipe paths
+- [ ] 9. Browser and emulator checks, accessibility, records, CI
 
 ## M07 delivered
 
