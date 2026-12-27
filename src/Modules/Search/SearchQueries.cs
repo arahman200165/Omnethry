@@ -298,6 +298,9 @@ public sealed class SearchQueries
             return new SearchPage([.. rows.Select(r => r.Item)], new SearchIndexStatus(false, false, null, 0), next, shown);
         }
 
+        /// <summary>As much of the title as the index that puts titles in order holds.</summary>
+        private const string TitleKey = "left(d.title_words, 200)";
+
         private static List<Key> ByChange() =>
         [
             new("d.updated_at", true, NpgsqlDbType.TimestampTz),
@@ -524,7 +527,13 @@ public sealed class SearchQueries
             if (request.Group != SearchGroup.None)
             {
                 heading = Heading();
-                keys.Add(new Key(heading, request.Group == SearchGroup.Month, NpgsqlDbType.Text));
+                // Months in date order are already in month order, and dates have an index.
+                var followsDates = request.Group == SearchGroup.Month && request.Sort != SearchSort.Title
+                    && (request.Sort != SearchSort.Relevance || terms.Count == 0);
+                if (!followsDates)
+                {
+                    keys.Add(new Key(heading, request.Group == SearchGroup.Month, NpgsqlDbType.Text));
+                }
             }
 
             string? tier = null;
@@ -554,7 +563,7 @@ public sealed class SearchQueries
                     keys.Add(new Key("d.record_id", true, NpgsqlDbType.Uuid));
                     break;
                 case SearchSort.Title:
-                    keys.Add(new Key("d.title_words", false, NpgsqlDbType.Text));
+                    keys.Add(new Key(TitleKey, false, NpgsqlDbType.Text));
                     keys.Add(new Key("d.record_id", false, NpgsqlDbType.Uuid));
                     break;
                 default:
@@ -659,7 +668,7 @@ public sealed class SearchQueries
                 SELECT d.record_id, d.kind, d.title, d.sensitivity, d.created_at, d.updated_at, d.archived, d.trashed,
                     d.inbox_open, d.inbox_at, d.source, d.tag_ids,
                     substring(d.body from {start} for {SnippetRead}), {start} > 1,
-                    {heading ?? "NULL"}, {tier ?? "0"}, d.title_words
+                    {heading ?? "NULL"}, {tier ?? "0"}, {TitleKey}
                 FROM {source} d
                 WHERE {where}
                 ORDER BY {order}
@@ -711,7 +720,7 @@ public sealed class SearchQueries
                     "d.updated_at" => Ticks(updated),
                     "d.created_at" => Ticks(created),
                     "d.record_id" => id.ToString(),
-                    "d.title_words" => reader.GetString(16),
+                    TitleKey => reader.GetString(16),
                     _ when key.Sql == tier => level.ToString(CultureInfo.InvariantCulture),
                     _ => group!,
                 }).ToArray();

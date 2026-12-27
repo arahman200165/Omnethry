@@ -56,6 +56,24 @@ internal static class BenchmarkTool
                 : await response.Content.ReadFromJsonAsync<JsonElement>(cancel);
         }
 
+        // A host that has just been started is still applying migrations.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var ready = await client.GetAsync("/health/ready", cancel);
+                if (ready.IsSuccessStatusCode || attempt >= 120)
+                {
+                    break;
+                }
+            }
+            catch (HttpRequestException) when (attempt < 120)
+            {
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), cancel);
+        }
+
         // What an earlier run wrote, so that a change to the queries can be measured without
         // writing and indexing everything again.
         var reuse = settings.GetValueOrDefault("--reuse");
