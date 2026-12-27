@@ -150,7 +150,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Sensitivity classes and propagation, restricted areas with fresh verification.
 - From M03: purge covers events, jobs and receipts and leaves a tombstone that stops an identifier being reused. Opening or lowering a Restricted record needs recent authentication.
 - From M06: remove unpinned note versions older than 90 days and show the oldest recoverable one. Purge covers note text, history, links, tag memberships and drafts.
-- From M07: purge covers the search index and saved views (queries and pinned records). Recent searches on a device are cleared. Searching Restricted records needs recent authentication.
+- From M07: purge covers both search indexes, their word tables (rebuild them, as they keep words of removed text until then), history and saved views (queries and pinned records). Recent searches on a device are cleared. Searching Restricted records needs recent authentication.
 - **Done when:** canary content cannot be found anywhere after purge or from a locked client.
 
 ## Phase C — Public alpha
