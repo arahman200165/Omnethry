@@ -137,7 +137,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Projects with outcome, ordered tasks, counts and archive choices.
 - Convert a capture in place and create a linked second action. Keyword ordering by priority, estimate and planned date.
 - From M07: add the project filter to search and saved views.
-- Added 2026-12-27: project status and any-record membership; priority P1 to P4; a web task board; descriptions with note editing and history; every task field in search and saved views; bulk project, status, priority and planned date; an optional project and due date in the capture composer. Tasks and projects sit inside Library (decisions 0026 to 0028).
+- Added 2026-12-27: project status and any-record membership; priority P1 to P4; a web task board; descriptions with note editing and history; every task field in search and saved views; bulk project, status, priority and planned date; an optional project and due date in the capture composer. Tasks and projects sit inside Library (decisions 0026 and 0027).
 - **Done when:** every state transition and correction is covered by tests on both clients.
 
 ### M10 — Today and reminders
@@ -154,6 +154,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - From M03: purge covers events, jobs and receipts and leaves a tombstone that stops an identifier being reused. Opening or lowering a Restricted record needs recent authentication.
 - From M06: remove unpinned note versions older than 90 days and show the oldest recoverable one. Purge covers note text, history, links, tag memberships and drafts.
 - From M07: purge covers both search indexes, their word tables (rebuild them, as they keep words of removed text until then), history and saved views (queries and pinned records). Recent searches on a device are cleared. Searching Restricted records needs recent authentication.
+- From M09: purge covers task and project rows, checklist items, project membership, the status log, waiting reasons, description text and the planning fields in the search index. Converting a task back keeps its details, so purging that capture removes them too.
 - **Done when:** canary content cannot be found anywhere after purge or from a locked client.
 
 ## Phase C — Public alpha
@@ -173,6 +174,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 - Adapters for Markdown folders, bookmark HTML, CSV, ICS and vCard. Calendar and contact rows are staged until M28 and M58.
 - From M07: export saved views and keyboard shortcut bindings.
 - From M08: export attached files, their names and removed state, and add the streaming export to another volume that the read-only low-disk mode offers.
+- From M09: export tasks with their checklists and status log, the details kept by converted captures, projects with their order, and description text with its versions.
 - **Done when:** an export reimports into a blank profile without loss beyond the stated notes.
 
 ### M14 — Remote access
