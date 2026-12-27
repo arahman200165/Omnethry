@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M10 Today and reminders:** built and checked on 2026-12-27, waiting for CI. M09 is done.
+**M10 Today and reminders:** done on 2026-12-27. CI passes. Next is M11, which needs a plan the owner approves.
 
 Owner decisions: working hours per weekday and a buffer now (from M28); commitments end with their day and unfinished ones are offered again, on any date; anything late is overdue, including passed planned dates, listed apart from passed due dates; one Due field with optional time and zone; reminders on any record, at a time or before due, with simple snooze (from M29); the phone arms local alarms, exact if permitted; an action menu on every item and a global **Add or plan** button; Today cached on the phone as the PRD's optional stale copy.
 
