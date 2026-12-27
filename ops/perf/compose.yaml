@@ -15,6 +15,8 @@ services:
     cpuset: '0,1'
     mem_limit: 1536m
     shm_size: 256m
+    # Set PERF_LOG_MS to see the statements that take longer. The data is synthetic.
+    command: ['postgres', '-c', 'log_min_duration_statement=${PERF_LOG_MS:--1}']
 
   host:
     image: mcr.microsoft.com/dotnet/aspnet:10.0

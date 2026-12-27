@@ -12,6 +12,9 @@ namespace Omnethry.Corpus;
 /// </summary>
 internal static class BenchmarkTool
 {
+    private const string UserName = "synthetic-owner";
+    private const string Password = "synthetic passphrase 1";
+
     private static readonly JsonSerializerOptions Indented = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public static async Task<int> Main(string[] args)
@@ -53,13 +56,22 @@ internal static class BenchmarkTool
                 : await response.Content.ReadFromJsonAsync<JsonElement>(cancel);
         }
 
-        await PostAsync("/api/v1/setup/claim", new
+        // What an earlier run wrote, so that a change to the queries can be measured without
+        // writing and indexing everything again.
+        var reuse = settings.GetValueOrDefault("--reuse");
+        if (reuse is null)
         {
-            setupCode = Setting("--setup-code"),
-            userName = "synthetic-owner",
-            password = "synthetic passphrase 1",
-        });
-        var epoch = (await GetAsync("/api/v1/auth/session")).GetProperty("epoch").GetGuid();
+            await PostAsync("/api/v1/setup/claim", new
+            {
+                setupCode = Setting("--setup-code"),
+                userName = UserName,
+                password = Password,
+            });
+        }
+        else
+        {
+            await PostAsync("/api/v1/auth/sign-in", new { userName = UserName, password = Password });
+        }
 
         async Task<T> ScalarAsync<T>(string sql)
         {
@@ -69,42 +81,57 @@ internal static class BenchmarkTool
             return (T)(await command.ExecuteScalarAsync(cancel) ?? default(T)!);
         }
 
-        var ownerId = await ScalarAsync<Guid>("SELECT id FROM identity.owner");
-
-        Console.WriteLine($"Writing {records} synthetic records, seed {seed}.");
-        var watch = Stopwatch.StartNew();
-        var corpus = await CorpusGenerator.WriteAsync(database, ownerId, records, seed, cancel);
-        var written = watch.Elapsed;
-
-        Console.WriteLine($"Written in {written.TotalSeconds:0} s. Building the index.");
-        watch.Restart();
-        await PostAsync("/api/v1/commands", new
+        Built made;
+        if (reuse is null)
         {
-            commandId = Guid.NewGuid(),
-            epoch,
-            type = "search.rebuild",
-            version = 1,
-            occurredAt = DateTimeOffset.UtcNow,
-            payload = new { },
-        });
-        while (true)
-        {
-            await Task.Delay(TimeSpan.FromSeconds(2), cancel);
-            var status = await GetAsync("/api/v1/search/index");
-            if (status.GetProperty("failed").GetBoolean())
+            var ownerId = await ScalarAsync<Guid>("SELECT id FROM identity.owner");
+            var epoch = (await GetAsync("/api/v1/auth/session")).GetProperty("epoch").GetGuid();
+
+            Console.WriteLine($"Writing {records} synthetic records, seed {seed}.");
+            var watch = Stopwatch.StartNew();
+            var written = await CorpusGenerator.WriteAsync(database, ownerId, records, seed, cancel);
+            var writeSeconds = Math.Round(watch.Elapsed.TotalSeconds);
+
+            Console.WriteLine($"Written in {writeSeconds} s. Building the index.");
+            watch.Restart();
+            await PostAsync("/api/v1/commands", new
             {
-                throw new InvalidOperationException("The rebuild failed.");
+                commandId = Guid.NewGuid(),
+                epoch,
+                type = "search.rebuild",
+                version = 1,
+                occurredAt = DateTimeOffset.UtcNow,
+                payload = new { },
+            });
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), cancel);
+                var status = await GetAsync("/api/v1/search/index");
+                if (status.GetProperty("failed").GetBoolean())
+                {
+                    throw new InvalidOperationException("The rebuild failed.");
+                }
+
+                if (!status.GetProperty("building").GetBoolean())
+                {
+                    break;
+                }
             }
 
-            if (!status.GetProperty("building").GetBoolean())
+            made = new Built(written, writeSeconds, Math.Round(watch.Elapsed.TotalSeconds));
+            Console.WriteLine($"Built in {made.BuildSeconds} s.");
+            await ScalarAsync<object>("VACUUM ANALYZE");
+            if (settings.TryGetValue("--keep-corpus", out var kept))
             {
-                break;
+                await File.WriteAllTextAsync(kept, JsonSerializer.Serialize(made, Indented), cancel);
             }
         }
+        else
+        {
+            made = JsonSerializer.Deserialize<Built>(await File.ReadAllTextAsync(reuse, cancel), Indented)!;
+        }
 
-        var built = watch.Elapsed;
-        Console.WriteLine($"Built in {built.TotalSeconds:0} s.");
-        await ScalarAsync<object>("VACUUM ANALYZE");
+        var corpus = made.Corpus;
 
         async Task<int> SearchAsync(object request, CancellationToken _) =>
             (await PostAsync("/api/v1/search", request))!.Value.GetProperty("items").GetArrayLength();
@@ -128,8 +155,8 @@ internal static class BenchmarkTool
                     + "+ pg_total_relation_size('search.document_b'))"),
                 limits = Setting("--limits", "not stated"),
             },
-            writeSeconds = Math.Round(written.TotalSeconds),
-            buildSeconds = Math.Round(built.TotalSeconds),
+            made.WriteSeconds,
+            made.BuildSeconds,
             distinctQueries = queries.Count,
             rounds,
             keywordSearch = timings,
@@ -151,4 +178,6 @@ internal static class BenchmarkTool
         // The budget: 95 of every 100 keyword searches within 250 ms at the host.
         return timings[0].P95 <= 250 ? 0 : 2;
     }
+
+    private sealed record Built(Corpus Corpus, double WriteSeconds, double BuildSeconds);
 }
