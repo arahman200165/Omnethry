@@ -23,9 +23,9 @@ Tasks:
 - [x] 2. `POST /api/v1/search` with filters, ID lookup, snippets, paging
 - [x] 3. Ranking tiers
 - [x] 4. Online rebuild, index age
-- [ ] 5. Corpus generator and benchmark, before any UI
+- [x] 5. Corpus generator and benchmark, before any UI (p95 131 ms: docs/performance/m07-search.md)
 - [x] 6. Saved views
-- [ ] 7. History: action and referenced ID on events, names of revoked devices, autosave grouping
+- [x] 7. History: action and referenced ID on events, names of revoked devices, autosave grouping
 - [ ] 8. Web: search, views, commands, palette, help, rebinding, history
 - [ ] 9. Android: search, views, history, Activity, ID-only links
 - [ ] 10. End-to-end tests, accessibility, right-to-left, emulator, records, CI
