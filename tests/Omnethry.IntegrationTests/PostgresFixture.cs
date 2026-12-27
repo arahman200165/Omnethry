@@ -54,8 +54,11 @@ public sealed partial class PostgresFixture : IAsyncLifetime
             Database = database,
             Username = role,
             Password = null,
-            // Each test has its own database, so idle pooled connections only pile up.
-            Pooling = false,
+            // A new connection for every query leaves so many ports waiting to close that Windows runs
+            // out. Each test has its own database, so what a pool holds is let go of quickly.
+            MaxPoolSize = 10,
+            ConnectionIdleLifetime = 2,
+            ConnectionPruningInterval = 1,
         }.ConnectionString;
 
     private static string PinnedImage() =>

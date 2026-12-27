@@ -1,0 +1,280 @@
+{
+  "measuredAt": "2026-12-27T17:22:05.9032403+00:00",
+  "corpus": {
+    "records": 100000,
+    "seed": 20261227,
+    "relations": 250000,
+    "revisions": 11460,
+    "tags": 500,
+    "files": 10000,
+    "fileBytes": 10737418240,
+    "fileBytesOnDisk": true
+  },
+  "environment": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "architecture": "X64",
+    "postgres": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13\u002B5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "databaseSize": "979 MB",
+    "indexSize": "743 MB",
+    "limits": "host and PostgreSQL on 2 CPUs, 512 MiB and 1536 MiB"
+  },
+  "writeSeconds": 155,
+  "buildSeconds": 95,
+  "distinctQueries": 126,
+  "rounds": 3,
+  "keywordSearch": [
+    {
+      "category": "all",
+      "samples": 378,
+      "p50": 29,
+      "p95": 145.4,
+      "max": 237.8,
+      "hits": 38.6
+    },
+    {
+      "category": "common word",
+      "samples": 45,
+      "p50": 13.4,
+      "p95": 71.9,
+      "max": 79.4,
+      "hits": 50
+    },
+    {
+      "category": "word",
+      "samples": 30,
+      "p50": 30,
+      "p95": 170.2,
+      "max": 170.9,
+      "hits": 50
+    },
+    {
+      "category": "prefix",
+      "samples": 30,
+      "p50": 13,
+      "p95": 91.2,
+      "max": 101.6,
+      "hits": 50
+    },
+    {
+      "category": "rare word",
+      "samples": 30,
+      "p50": 29,
+      "p95": 32.7,
+      "max": 33.1,
+      "hits": 4.6
+    },
+    {
+      "category": "two words",
+      "samples": 30,
+      "p50": 112,
+      "p95": 234,
+      "max": 237.8,
+      "hits": 50
+    },
+    {
+      "category": "phrase",
+      "samples": 30,
+      "p50": 64,
+      "p95": 85.1,
+      "max": 85.7,
+      "hits": 0.9
+    },
+    {
+      "category": "word and kind",
+      "samples": 15,
+      "p50": 19.9,
+      "p95": 83.5,
+      "max": 83.5,
+      "hits": 50
+    },
+    {
+      "category": "word and tag",
+      "samples": 15,
+      "p50": 105.9,
+      "p95": 155.1,
+      "max": 155.1,
+      "hits": 50
+    },
+    {
+      "category": "word and dates",
+      "samples": 15,
+      "p50": 30.6,
+      "p95": 42.8,
+      "max": 42.8,
+      "hits": 50
+    },
+    {
+      "category": "filters only",
+      "samples": 15,
+      "p50": 4,
+      "p95": 7.2,
+      "max": 7.2,
+      "hits": 50
+    },
+    {
+      "category": "task list",
+      "samples": 18,
+      "p50": 68,
+      "p95": 76,
+      "max": 76,
+      "hits": 50
+    },
+    {
+      "category": "one project",
+      "samples": 15,
+      "p50": 58.7,
+      "p95": 87.5,
+      "max": 87.5,
+      "hits": 50
+    },
+    {
+      "category": "word and planning",
+      "samples": 15,
+      "p50": 23.6,
+      "p95": 26.3,
+      "max": 26.3,
+      "hits": 50
+    },
+    {
+      "category": "inside a word",
+      "samples": 15,
+      "p50": 48,
+      "p95": 153,
+      "max": 153,
+      "hits": 50
+    },
+    {
+      "category": "typo",
+      "samples": 12,
+      "p50": 21.1,
+      "p95": 72.8,
+      "max": 72.8,
+      "hits": 2
+    },
+    {
+      "category": "identifier",
+      "samples": 9,
+      "p50": 3.3,
+      "p95": 6.5,
+      "max": 6.5,
+      "hits": 1
+    },
+    {
+      "category": "nothing",
+      "samples": 9,
+      "p50": 22,
+      "p95": 25.1,
+      "max": 25.1,
+      "hits": 0
+    },
+    {
+      "category": "file name",
+      "samples": 15,
+      "p50": 111.9,
+      "p95": 132.3,
+      "max": 132.3,
+      "hits": 50
+    },
+    {
+      "category": "word with a file",
+      "samples": 15,
+      "p50": 14.9,
+      "p95": 47.5,
+      "max": 47.5,
+      "hits": 50
+    }
+  ],
+  "today": [
+    {
+      "category": "all",
+      "samples": 250,
+      "p50": 36.8,
+      "p95": 64.8,
+      "max": 82.1,
+      "hits": 16747.3
+    },
+    {
+      "category": "today",
+      "samples": 50,
+      "p50": 56.1,
+      "p95": 69.2,
+      "max": 82.1,
+      "hits": 76018.9
+    },
+    {
+      "category": "a day ahead",
+      "samples": 50,
+      "p50": 38.1,
+      "p95": 62.2,
+      "max": 71.4,
+      "hits": 807.8
+    },
+    {
+      "category": "a day gone",
+      "samples": 50,
+      "p50": 39.1,
+      "p95": 57.5,
+      "max": 70.8,
+      "hits": 3291.9
+    },
+    {
+      "category": "due queue",
+      "samples": 50,
+      "p50": 24.4,
+      "p95": 37.7,
+      "max": 40.7,
+      "hits": 2041
+    },
+    {
+      "category": "phone alarms",
+      "samples": 50,
+      "p50": 24,
+      "p95": 36.4,
+      "max": 47.6,
+      "hits": 1577
+    }
+  ],
+  "otherLayouts": [
+    {
+      "category": "all",
+      "samples": 12,
+      "p50": 21.5,
+      "p95": 1628.4,
+      "max": 1628.4,
+      "hits": 50
+    },
+    {
+      "category": "sorted by title",
+      "samples": 3,
+      "p50": 16.7,
+      "p95": 21.5,
+      "max": 21.5,
+      "hits": 50
+    },
+    {
+      "category": "sorted by change",
+      "samples": 3,
+      "p50": 28.7,
+      "p95": 31.6,
+      "max": 31.6,
+      "hits": 50
+    },
+    {
+      "category": "grouped by tag",
+      "samples": 3,
+      "p50": 1610.8,
+      "p95": 1628.4,
+      "max": 1628.4,
+      "hits": 50
+    },
+    {
+      "category": "grouped by month",
+      "samples": 3,
+      "p50": 4.9,
+      "p95": 9.1,
+      "max": 9.1,
+      "hits": 50
+    }
+  ],
+  "fileOverviewMs": 25.6
+}

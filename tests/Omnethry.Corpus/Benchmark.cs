@@ -96,6 +96,23 @@ public static class QuerySet
         return queries;
     }
 
+    /// <summary>
+    /// What Today and the reminder queue are read with: today, a day ahead, a day gone, the queue and
+    /// a phone's alarms. The request is the address.
+    /// </summary>
+    public static IReadOnlyList<Query> Days(DateOnly today)
+    {
+        string Day(int from) => $"/api/v1/today?date={today.AddDays(from):yyyy-MM-dd}";
+        return
+        [
+            new("today", "/api/v1/today"),
+            new("a day ahead", Day(3)),
+            new("a day gone", Day(-30)),
+            new("due queue", "/api/v1/reminders"),
+            new("phone alarms", "/api/v1/reminders/upcoming"),
+        ];
+    }
+
     /// <summary>Other ways of asking, reported beside the budgeted queries.</summary>
     public static IReadOnlyList<Query> Layouts(Corpus corpus) =>
     [

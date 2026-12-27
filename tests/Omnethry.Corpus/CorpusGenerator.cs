@@ -225,6 +225,7 @@ public static class CorpusGenerator
         // Their own generator too, so that planning changes nothing else in a corpus.
         var projects = await PlanningAsync(
             connection, ownerId, made, new Random(seed + 2), vocabulary, cancellationToken);
+        await TodayAsync(connection, ownerId, cancellationToken);
 
         await using (var copy = await connection.BeginBinaryImportAsync(
             "COPY records.tag_membership (entity_id, tag_id, owner_id) FROM STDIN (FORMAT BINARY)",
@@ -391,6 +392,52 @@ public static class CorpusGenerator
         }
 
         return [.. projects.Select(p => p.Id)];
+    }
+
+    /// <summary>
+    /// What Today reads beside the tasks: times on some deadlines, a long history of reminders and of
+    /// pinned days, and working hours. Worked out in the database, so that it takes nothing from the
+    /// random sequence the rest of the corpus comes from.
+    /// </summary>
+    private static async Task TodayAsync(
+        NpgsqlConnection connection, Guid ownerId, CancellationToken cancellationToken)
+    {
+        const string Sql = """
+            UPDATE planning.task SET
+                due_time = make_time(9 + abs(hashtext(entity_id::text) % 8), 0, 0),
+                due_zone = 'UTC',
+                due_at = (due + make_time(9 + abs(hashtext(entity_id::text) % 8), 0, 0)) AT TIME ZONE 'UTC'
+            WHERE due IS NOT NULL AND hashtext(entity_id::text) % 4 = 0;
+
+            -- One task in eight has a reminder at a set time and one in eight before it is due. Nearly
+            -- all of the past ones have been dealt with.
+            INSERT INTO planning.reminder
+                (id, owner_id, record_id, at_date, at_time, at, created_at, dismissed_for)
+            SELECT gen_random_uuid(), owner_id, entity_id, day, '09:00', (day + time '09:00') AT TIME ZONE 'UTC',
+                created_at, CASE WHEN day < current_date - 7
+                    THEN (day + time '09:00') AT TIME ZONE 'UTC' END
+            FROM (SELECT *, (created_at + abs(hashtext(entity_id::text) % 90) * interval '1 day')::date AS day
+                  FROM planning.task WHERE abs(hashtext(entity_id::text) % 8) = 1) AS t;
+
+            INSERT INTO planning.reminder
+                (id, owner_id, record_id, days_before, minutes_before, created_at, cleared_before)
+            SELECT gen_random_uuid(), owner_id, entity_id, 1, 0, created_at, now() - interval '7 days'
+            FROM planning.task WHERE abs(hashtext(entity_id::text) % 8) = 2;
+
+            INSERT INTO planning.commitment (owner_id, date, record_id, slot, pinned_at)
+            SELECT owner_id, current_date - ((n - 1) / 3)::int, entity_id, ((n - 1) % 3)::int, now()
+            FROM (SELECT owner_id, entity_id, row_number() OVER (ORDER BY created_at DESC, entity_id) AS n
+                  FROM planning.task) AS t
+            WHERE n <= 3 * 365;
+            """;
+        await using var command = new NpgsqlCommand(Sql, connection) { CommandTimeout = 0 };
+        await command.ExecuteNonQueryAsync(cancellationToken);
+
+        await using var week = new NpgsqlCommand(
+            "INSERT INTO planning.work_week (owner_id, revision, buffer_minutes, starts, ends) "
+            + "VALUES ($1, 1, 30, array_fill(540, ARRAY[7]), array_fill(1020, ARRAY[7]))", connection);
+        week.Parameters.AddWithValue(ownerId);
+        await week.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private static async Task WriteNumberAsync(

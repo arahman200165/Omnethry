@@ -61,6 +61,11 @@ public sealed class SearchPerformanceTests(PostgresFixture postgres)
         var timings = await QuerySet.TimeAsync(queries, 1, SearchAsync, Cancel);
         await QuerySet.TimeAsync(QuerySet.Layouts(corpus), 1, SearchAsync, Cancel);
 
+        var days = await QuerySet.TimeAsync(
+            QuerySet.Days(DateOnly.FromDateTime(DateTime.UtcNow)), 1,
+            async (path, _) => (await browser.GetAsync((string)path)).ToString().Length, Cancel);
+        Assert.True(days[0].P95 < 5000, $"Today's p95 was {days[0].P95} ms");
+
         // Generous, because a shared build machine is slow and noisy.
         Assert.True(timings[0].P95 < 2000, $"p95 was {timings[0].P95} ms");
         foreach (var category in (string[])["common word", "rare word", "phrase", "identifier", "typo", "file name", "word with a file"])

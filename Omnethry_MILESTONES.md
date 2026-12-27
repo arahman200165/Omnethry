@@ -145,6 +145,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Civil dates, timed deadlines with zones, daylight-saving handling.
 - Reminders: in-app due queue, opt-in Android notifications with generic lock-screen text, cancellation on completion.
 - Universal action menu.
+- Added 2026-12-27: working hours and a buffer (from M28); snooze, and dismissal on every device (from M29); reminders on any record; Today for any date; local alarms that need no computer at the time; a last Today kept on the phone.
 - **Done when:** timezone and DST tests pass, and the queue works without notification permission.
 
 ### M11 — Trash, purge and protected areas
@@ -155,6 +156,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - From M06: remove unpinned note versions older than 90 days and show the oldest recoverable one. Purge covers note text, history, links, tag memberships and drafts.
 - From M07: purge covers both search indexes, their word tables (rebuild them, as they keep words of removed text until then), history and saved views (queries and pinned records). Recent searches on a device are cleared. Searching Restricted records needs recent authentication.
 - From M09: purge covers task and project rows, checklist items, project membership, the status log, waiting reasons, description text and the planning fields in the search index. Converting a task back keeps its details, so purging that capture removes them too.
+- From M10: purge covers pins and reminders, and the phone drops the alarms and the Today copy that mention a purged record.
 - **Done when:** canary content cannot be found anywhere after purge or from a locked client.
 
 ## Phase C — Public alpha
@@ -175,6 +177,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 - From M07: export saved views and keyboard shortcut bindings.
 - From M08: export attached files, their names and removed state, and add the streaming export to another volume that the read-only low-disk mode offers.
 - From M09: export tasks with their checklists and status log, the details kept by converted captures, projects with their order, and description text with its versions.
+- From M10: export reminders, pinned commitments by date, working hours and the buffer.
 - **Done when:** an export reimports into a blank profile without loss beyond the stated notes.
 
 ### M14 — Remote access
@@ -279,11 +282,11 @@ PRD: Planning and history, Time management, Goals, Habits, Journaling, Identity 
 
 ### M28 — Calendar, time blocks and capacity
 - Day and week views, create, move and resize, overlap and capacity warnings, non-gesture move dialog.
-- Working windows, busy intervals and buffer. Planned versus actual by area. ICS import and export.
+- Busy intervals. Planned versus actual by area. ICS import and export. Working windows and the buffer moved to M10 (2026-12-27).
 
 ### M29 — Recurrence
 - Series, exceptions, "this and future", fixed and rolling schedules, documented RFC 5545 subset.
-- Unique occurrence keys and bounded materialization. Notification quiet hours, snooze and cross-device dismissal.
+- Unique occurrence keys and bounded materialization. Notification quiet hours and a primary notification device. Snooze and cross-device dismissal moved to M10 (2026-12-27).
 - **Done when:** DST gap and overlap, half-hour offset, leap day and month-end tests pass.
 
 ### M30 — Reviews and journaling

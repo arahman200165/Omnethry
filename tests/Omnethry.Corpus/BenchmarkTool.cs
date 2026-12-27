@@ -175,6 +175,11 @@ internal static class BenchmarkTool
         var timings = await QuerySet.TimeAsync(queries, rounds, SearchAsync, cancel);
         var layouts = await QuerySet.TimeAsync(QuerySet.Layouts(corpus), rounds, SearchAsync, cancel);
 
+        // Each of these is one request, so they are asked more often to make a p95 of it.
+        async Task<int> ReadAsync(object path, CancellationToken _) => (await GetAsync((string)path)).ToString().Length;
+        var days = await QuerySet.TimeAsync(
+            QuerySet.Days(DateOnly.FromDateTime(DateTime.UtcNow)), 50, ReadAsync, cancel);
+
         var report = new
         {
             measuredAt = DateTimeOffset.UtcNow,
@@ -205,6 +210,7 @@ internal static class BenchmarkTool
             distinctQueries = queries.Count,
             rounds,
             keywordSearch = timings,
+            today = days,
             otherLayouts = layouts,
             fileOverviewMs = overviewMs,
         };
@@ -215,14 +221,14 @@ internal static class BenchmarkTool
         }
 
         Console.WriteLine($"{"Category",-20}{"n",6}{"p50",9}{"p95",9}{"max",9}{"hits",7}");
-        foreach (var timing in timings.Concat(layouts.Skip(1)))
+        foreach (var timing in timings.Concat(layouts.Skip(1)).Concat(days.Skip(1)))
         {
             Console.WriteLine(
                 $"{timing.Category,-20}{timing.Samples,6}{timing.P50,9}{timing.P95,9}{timing.Max,9}{timing.Hits,7}");
         }
 
-        // The budget: 95 of every 100 keyword searches within 250 ms at the host.
-        return timings[0].P95 <= 250 ? 0 : 2;
+        // The budgets at the host: 95 of every 100 keyword searches within 250 ms, and Today within 500.
+        return timings[0].P95 <= 250 && days.Single(t => t.Category == "today").P95 <= 500 ? 0 : 2;
     }
 
     private sealed record Built(Corpus Corpus, double WriteSeconds, double BuildSeconds);

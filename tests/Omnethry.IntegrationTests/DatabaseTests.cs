@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using NodaTime;
 using Npgsql;
 using Omnethry.Infrastructure.Database;
 using Omnethry.Kernel;
@@ -346,6 +347,49 @@ public sealed class DatabaseTests(PostgresFixture postgres)
             UNION ALL SELECT status || ' ' || rank FROM search.document_b WHERE record_id = '{task}'
             """, connection);
         Assert.Equal("open 5", await indexed.ExecuteScalarAsync(Cancel));
+    }
+
+    [Fact]
+    public async Task Upgrading_from_the_ninth_milestone_keeps_tasks_and_their_due_dates()
+    {
+        var database = await postgres.CreateDatabaseAsync(Cancel);
+        await using var host = HostFactory.Create(
+            database.Runtime, database.Migrator, configure: builder => builder.UseSetting("Jobs:Enabled", "false"));
+        foreach (var (type, last) in new[]
+        {
+            (typeof(OperationsDbContext), "ReceiptWarnings"),
+            (typeof(RecordsDbContext), "CaptureChoices"),
+            (typeof(IdentityStoreContext), "Shortcuts"),
+            (typeof(SearchDbContext), "ProjectIndex"),
+            (typeof(PlanningDbContext), "TasksAndProjects"),
+        })
+        {
+            var module = host.Services.GetServices<ModuleDatabase>().Single(m => m.ContextType == type);
+            await using var context = module.Connect(database.Migrator);
+            await context.GetService<IMigrator>().MigrateAsync(last, Cancel);
+        }
+
+        var owner = Guid.CreateVersion7();
+        var task = Guid.CreateVersion7();
+        await database.ExecuteAsMigratorAsync(
+            $"""
+            INSERT INTO records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at)
+            VALUES ('{task}', '{owner}', 'task', 'Synthetic upgrade task', 'ordinary', 2, now(), now());
+            INSERT INTO planning.task (entity_id, owner_id, state, due, planned, created_at)
+            VALUES ('{task}', '{owner}', 'open', DATE '2026-03-29', DATE '2026-03-28', now())
+            """, Cancel);
+
+        await host.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var planning = scope.ServiceProvider.GetRequiredService<PlanningDbContext>();
+        var kept = await planning.Tasks.SingleAsync(Cancel);
+        // A date from before stays a date, with no time or zone made up for it.
+        Assert.Equal((new LocalDate(2026, 3, 29), new LocalDate(2026, 3, 28)), (kept.Due, kept.Planned));
+        Assert.Equal((null, null, null), (kept.DueTime, kept.DueZone, kept.DueAt));
+        Assert.Empty(await planning.Reminders.ToListAsync(Cancel));
+        Assert.Empty(await planning.Commitments.ToListAsync(Cancel));
+        Assert.Empty(await planning.WorkWeeks.ToListAsync(Cancel));
     }
 
     [Fact]
