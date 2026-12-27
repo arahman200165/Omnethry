@@ -1,0 +1,89 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-m);
+  min-inline-size: 0;
+}
+
+p {
+  margin: 0;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--font-small);
+}
+
+.toolbar,
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-m);
+}
+
+.bulk {
+  align-items: center;
+}
+
+[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.check input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.tasks {
+  max-inline-size: 48rem;
+}
+
+.tasks li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.tasks li.current {
+  background: var(--color-surface-raised);
+}
+
+.tasks .check {
+  justify-content: center;
+  min-inline-size: var(--touch-target);
+}
+
+.tasks a {
+  display: grid;
+  flex: 1;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+  padding: var(--space-s);
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.done {
+  text-decoration: line-through;
+}
+
+.previewed {
+  overflow: auto;
+  max-block-size: 12rem;
+  padding-inline: var(--space-l);
+  list-style: disc;
+}
+
+:host > .button {
+  justify-self: start;
+}

@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { MorePage } from './pages/more-page';
 import { PlaceholderPage } from './pages/placeholder-page';
 import { ListName } from './core/records';
 import { PageData } from './core/page-data';
@@ -19,6 +18,21 @@ export const routes: Routes = [
   records('inbox', 'nav.inbox', 'inbox'),
   records('inbox/deferred', 'nav.inbox', 'deferred'),
   records('library', 'nav.library', 'active'),
+  {
+    path: 'library/tasks',
+    loadComponent: () => import('./pages/tasks-page').then((module) => module.TasksPage),
+    data: { titleKey: 'library.tasks', inspector: true } satisfies PageData,
+  },
+  {
+    path: 'library/projects',
+    loadComponent: () => import('./pages/projects-page').then((module) => module.ProjectsPage),
+    data: { titleKey: 'library.projects', inspector: true } satisfies PageData,
+  },
+  {
+    path: 'library/projects/:id',
+    loadComponent: () => import('./pages/project-page').then((module) => module.ProjectPage),
+    data: { titleKey: 'library.projects', inspector: true } satisfies PageData,
+  },
   {
     path: 'library/search',
     loadComponent: () => import('./pages/search-page').then((module) => module.SearchView),
@@ -47,7 +61,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/tags-page').then((module) => module.TagsPage),
     data: { titleKey: 'nav.tags' } satisfies PageData,
   },
-  { path: 'more', component: MorePage, data: { titleKey: 'nav.more' } satisfies PageData },
+  {
+    path: 'more',
+    loadComponent: () => import('./pages/more-page').then((module) => module.MorePage),
+    data: { titleKey: 'nav.more' } satisfies PageData,
+  },
   {
     path: 'more/preferences',
     loadComponent: () => import('./pages/preferences-page').then((module) => module.PreferencesPage),

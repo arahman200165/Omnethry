@@ -12,9 +12,13 @@ import { NoteEditors } from '../core/note-editors';
 import { Preferences } from '../core/preferences';
 import { RecordList } from '../core/record-list';
 import { bulkLimit, kindKey, ListName, Records, RecordSummary, sourceKey, TagInfo } from '../core/records';
+import { choosable, Planning, projectName } from '../core/planning';
+import { PlanningChanges } from '../core/planning-changes';
+import { ProjectSummary } from '@omnethry/contracts/planning';
 import { Selection } from '../core/selection';
 import { BulkTarget, Triage } from '../core/triage';
 import { DeferChoice } from '../shared/defer-choice';
+import { LibraryTabs } from '../shared/library-tabs';
 import { FormMessage } from '../shared/form-message';
 import { Modal } from '../shared/modal';
 
@@ -28,13 +32,6 @@ interface Tab {
 const inboxTabs: Tab[] = [
   { path: '/inbox', label: 'inbox.current', name: 'inbox' },
   { path: '/inbox/deferred', label: 'inbox.deferred', name: 'deferred' },
-];
-
-const libraryTabs: Tab[] = [
-  { path: '/library', label: 'library.active', name: 'active' },
-  { path: '/library/search', label: 'search.title' },
-  { path: '/library/archived', label: 'library.archived', name: 'archived' },
-  { path: '/library/trash', label: 'library.trash', name: 'trash' },
 ];
 
 const emptyKeys: Record<ListName, MessageKey> = {
@@ -62,7 +59,7 @@ const previewKeys = {
 /** One list of records: the Inbox and what it deferred, or the Library and what left it. */
 @Component({
   selector: 'app-records-page',
-  imports: [DeferChoice, FormMessage, Modal, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [DeferChoice, FormMessage, LibraryTabs, Modal, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './records-page.html',
   styleUrl: './records-page.css',
@@ -70,6 +67,11 @@ const previewKeys = {
 export class RecordsPage {
   private readonly preferences = inject(Preferences);
   private readonly triage = inject(Triage);
+  private readonly planning = inject(Planning);
+  private readonly planningChanges = inject(PlanningChanges);
+  /** Choosing a project to move the selection to, with what was selected then. */
+  protected readonly moving = signal<{ items: RecordSummary[]; projects: ProjectSummary[] } | null>(null);
+  protected readonly projectName = projectName;
   protected readonly selection = inject(Selection);
   protected readonly dates = inject(Dates);
   protected readonly lenses = inject(Lenses);
@@ -79,14 +81,13 @@ export class RecordsPage {
 
   protected readonly name = inject(ActivatedRoute).snapshot.data['list'] as ListName;
   protected readonly inbox = this.name === 'inbox' || this.name === 'deferred';
-  protected readonly tabs = this.inbox ? inboxTabs : libraryTabs;
+  protected readonly tabs = inboxTabs;
   /** The trash is emptied by restoring, not by tagging. */
   protected readonly selectable = this.name !== 'trash';
   protected readonly drafts = signal<NoteDraft[]>([]);
   /** Asking which tag to add or remove, before showing what would change. */
   protected readonly choosing = signal<'tag' | 'untag' | null>(null);
   protected readonly knownTags = signal<TagInfo[]>([]);
-  protected readonly tabsLabel: MessageKey = this.inbox ? 'inbox.views' : 'library.views';
   protected readonly emptyKey = emptyKeys[this.name];
   protected readonly list = new RecordList();
 
@@ -177,6 +178,32 @@ export class RecordsPage {
     if (!action || !tag.trim()) return;
     this.choosing.set(null);
     this.preview.set({ action, tag: tag.trim(), items: this.selected() });
+  }
+
+  protected async chooseProject(): Promise<void> {
+    const items = this.selected();
+    try {
+      this.moving.set({ items, projects: choosable(await this.planning.projects()) });
+    } catch (error) {
+      this.planningChanges.failed(error);
+    }
+  }
+
+  protected movingHeading(): string {
+    return translate('bulk.previewProject', { count: this.moving()!.items.length });
+  }
+
+  protected async move(event: Event, projectId: string): Promise<void> {
+    event.preventDefault();
+    const moving = this.moving();
+    if (!moving || this.applying()) return;
+    this.applying.set(true);
+    const targets = moving.items.map(({ id, revision }) => ({ id, revision }));
+    const done = await this.planningChanges.bulk('project', targets, { projectId: projectId || null });
+    this.applying.set(false);
+    this.moving.set(null);
+    if (done) this.checked.set(new Set());
+    await this.list.reload();
   }
 
   protected showPreview(action: 'archive' | 'defer'): void {

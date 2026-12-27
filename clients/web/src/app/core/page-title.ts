@@ -26,6 +26,11 @@ export class PageTitle extends TitleStrategy {
     this.gated.set(key);
   }
 
+  /** For a view that only learns what it shows once it has read it. Never private content. */
+  name(titleKey: MessageKey): void {
+    this.data.update((data) => ({ ...data, titleKey }));
+  }
+
   override updateTitle(state: RouterStateSnapshot): void {
     let route: ActivatedRouteSnapshot = state.root;
     while (route.firstChild) {

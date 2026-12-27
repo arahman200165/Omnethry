@@ -25,6 +25,8 @@ export const actionCatalog = {
   'nav.inbox': { label: 'action.goInbox', group: 'navigate', keys: 'Alt+Shift+I' },
   'nav.library': { label: 'action.goLibrary', group: 'navigate', keys: 'Alt+Shift+L' },
   'nav.search': { label: 'action.goSearch', group: 'navigate', keys: 'Alt+Shift+F' },
+  'nav.tasks': { label: 'action.goTasks', group: 'navigate', keys: '' },
+  'nav.projects': { label: 'action.goProjects', group: 'navigate', keys: '' },
   'nav.activity': { label: 'action.goActivity', group: 'navigate', keys: '' },
   'nav.more': { label: 'action.goMore', group: 'navigate', keys: '' },
   'record.file': { label: 'triage.file', group: 'record', keys: 'Alt+Shift+E' },

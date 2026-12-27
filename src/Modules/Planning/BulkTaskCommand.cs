@@ -114,9 +114,10 @@ internal sealed class BulkTasks(
                 continue;
             }
 
-            if (await planner.ProjectOfAsync(item.Id, cancellationToken) is { } before)
+            var before = await planner.ProjectOfAsync(item.Id, cancellationToken);
+            if (before is { } held)
             {
-                projects.Add(before);
+                projects.Add(held);
             }
 
             await apply!();
@@ -124,7 +125,9 @@ internal sealed class BulkTasks(
             var revision = await records.TouchAsync(
                 item.Id, new RecordChange(null, [field]) { References = target is { } to ? [to] : [] },
                 cancellationToken);
-            outcomes.Add(new CommandItem(item.Id, ItemOutcome.Changed, revision));
+            outcomes.Add(new CommandItem(
+                item.Id, ItemOutcome.Changed, revision,
+                PreviousContainerId: payload.Action == BulkTaskAction.Project ? before : null));
         }
 
         await planner.AnnounceAsync(projects, cancellationToken);

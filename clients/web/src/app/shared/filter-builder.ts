@@ -9,6 +9,7 @@ import {
   isDateField,
   newRow,
 } from '@omnethry/contracts/search';
+import { ProjectSummary } from '@omnethry/contracts/planning';
 import { translate, TranslatePipe } from '../core/i18n';
 import { TagInfo } from '../core/records';
 
@@ -115,6 +116,7 @@ import { TagInfo } from '../core/records';
 export class FilterBuilder {
   readonly form = input.required<FilterForm>();
   readonly tags = input<TagInfo[]>([]);
+  readonly projects = input<ProjectSummary[]>([]);
   readonly changed = output<FilterForm>();
 
   protected readonly fields = fieldNames;
@@ -126,10 +128,12 @@ export class FilterBuilder {
 
   protected options(field: FilterFieldName): { value: string; label: string }[] {
     if (field === 'tag') return this.tags().map((tag) => ({ value: tag.id, label: tag.path }));
-    return filterFields[field].map((value) => ({
+    const fixed = filterFields[field].map((value) => ({
       value,
       label: translate(`filter.value.${field}.${value}` as MessageKey),
     }));
+    if (field !== 'project') return fixed;
+    return [...this.projects().map((project) => ({ value: project.id, label: project.title })), ...fixed];
   }
 
   protected matching(match: string): void {

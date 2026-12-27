@@ -18,6 +18,8 @@ import { MarkdownView } from './markdown-view';
 import { RecordFiles } from './record-files';
 import { RecordHistory } from './record-history';
 import { RecordLinksPanel } from './record-links';
+import { RecordPlanningPanel } from './record-planning';
+import { NewTaskDialog } from './new-task-dialog';
 import { RecordTags } from './record-tags';
 
 /** One record: what it is, what was captured, and what can be done with it. */
@@ -27,7 +29,9 @@ import { RecordTags } from './record-tags';
     DeferChoice,
     FormMessage,
     MarkdownView,
+    NewTaskDialog,
     RecordFiles,
+    RecordPlanningPanel,
     RecordHistory,
     RecordLinksPanel,
     RecordTags,
@@ -78,12 +82,23 @@ import { RecordTags } from './record-tags';
         <h3 dir="auto">{{ record.title }}</h3>
       }
 
-      @if (record.kind === 'note') {
-        <a class="button" [routerLink]="['/notes', record.id]">{{ 'note.open' | t }}</a>
-        @if (record.note?.body) {
-          <app-markdown class="preview" [body]="record.note!.body" [links]="record.links.outgoing" />
+      @if (record.note) {
+        <a class="button" [routerLink]="['/notes', record.id]">
+          {{ (record.kind === 'note' ? 'note.open' : 'task.descriptionEdit') | t }}
+        </a>
+        @if (record.note.body) {
+          <app-markdown class="preview" [body]="record.note.body" [links]="record.links.outgoing" />
         }
       }
+
+      <app-record-planning
+        [recordId]="record.id"
+        [revision]="+record.revision"
+        [kind]="record.kind"
+        [linkProject]="!router.url.startsWith('/library/projects/' + record.id)"
+        [readOnly]="!!record.trashedAt"
+        (changed)="load()"
+      />
 
       @if (record.capture; as capture) {
         <p class="hint">
@@ -93,7 +108,7 @@ import { RecordTags } from './record-tags';
           }
         </p>
         @if (capture.text) {
-          <h4>{{ 'record.original' | t }}</h4>
+          <h3 class="original-heading">{{ 'record.original' | t }}</h3>
           <p class="original" dir="auto">{{ capture.text }}</p>
         }
         @if (address(); as address) {
@@ -129,6 +144,11 @@ import { RecordTags } from './record-tags';
               {{ 'triage.undefer' | t }}
             </button>
           }
+          @if (record.kind === 'capture' || record.kind === 'note') {
+            <button type="button" class="button" aria-haspopup="dialog" (click)="linking.set(true)">
+              {{ 'task.linked' | t }}
+            </button>
+          }
           @if (record.capture && record.kind === 'capture') {
             <button type="button" class="button" [disabled]="busy()" (click)="convert('task')">
               {{ 'triage.toTask' | t }}
@@ -155,6 +175,9 @@ import { RecordTags } from './record-tags';
       </div>
       @if (deferring() && inInbox()) {
         <app-defer-choice [busy]="busy()" (chosen)="defer($event)" />
+      }
+      @if (linking()) {
+        <app-new-task-dialog [fromId]="record.id" (closed)="linking.set(false)" />
       }
 
       <app-record-files
@@ -187,12 +210,11 @@ import { RecordTags } from './record-tags';
     }
 
     h3,
-    h4,
     p {
       margin: 0;
     }
 
-    h4 {
+    .original-heading {
       font-size: var(--font-small);
       color: var(--color-text-muted);
     }
@@ -233,13 +255,14 @@ export class RecordDetailView {
   protected readonly dates = inject(Dates);
   private readonly selection = inject(Selection);
   private readonly actions = inject(Actions);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly undo = inject(Undo);
 
   protected readonly record = signal<RecordDetail | undefined>(undefined);
   protected readonly failure = signal<Message | null>(null);
   protected readonly busy = signal(false);
   protected readonly deferring = signal(false);
+  protected readonly linking = signal(false);
   /** A title being typed, and what it was typed over. A reload must not take it away. */
   protected readonly edit = signal<{ base: string; value: string } | null>(null);
   protected readonly kind = kindKey;
@@ -265,6 +288,7 @@ export class RecordDetailView {
       untracked(() => {
         this.record.set(undefined);
         this.deferring.set(false);
+        this.linking.set(false);
         this.edit.set(null);
         void this.load();
       });
@@ -359,7 +383,7 @@ export class RecordDetailView {
   private offered(record: RecordDetail): Action[] {
     const offered = [action('record.copyLink', () => void copyRecordLink(record.id, this.undo))];
     if (record.trashedAt) return [...offered, action('record.restore', () => void this.restore())];
-    if (record.kind === 'note') {
+    if (record.note) {
       offered.push(action('record.openNote', () => void this.router.navigate(['/notes', record.id])));
     }
 

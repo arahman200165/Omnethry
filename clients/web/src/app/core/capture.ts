@@ -30,6 +30,9 @@ export class Capture {
   private located = false;
 
   readonly text = signal('');
+  /** Both optional: a project's ID, and a civil date. */
+  readonly project = signal('');
+  readonly due = signal('');
   readonly files = signal<Chosen[]>([]);
   readonly refused = signal<Message[]>([]);
   readonly removeLocation = signal(true);
@@ -58,6 +61,8 @@ export class Capture {
 
   discard(): void {
     this.text.set('');
+    this.project.set('');
+    this.due.set('');
     this.files.set([]);
     this.refused.set([]);
     this.located = false;
@@ -102,7 +107,9 @@ export class Capture {
     }
 
     const removeLocation = this.removeLocation();
-    const draft = JSON.stringify([text, removeLocation, files.map((file) => file.id)]);
+    const projectId = this.project();
+    const due = this.due();
+    const draft = JSON.stringify([text, projectId, due, removeLocation, files.map((file) => file.id)]);
     if (this.attempt?.draft !== draft) {
       this.attempt = {
         draft,
@@ -127,7 +134,7 @@ export class Capture {
       }
 
       const pictures = files.some((file) => file.type !== 'application/pdf');
-      await this.session.command(
+      const receipt = await this.session.command(
         'capture.create',
         {
           text,
@@ -136,13 +143,18 @@ export class Capture {
           // With nothing written, the record is named for what it holds.
           title: text.trim() ? undefined : translate(pictures ? 'file.title.photo' : 'file.title.pdf'),
           files: prepared.length ? prepared.map((each) => each.declaration) : undefined,
+          projectId: projectId || undefined,
+          due: due || undefined,
         },
         { subjectId: id, commandId, occurredAt },
       );
       if (prepared.length) this.uploads.send(id, prepared);
       // Typed on while it was being sent: that text is a new capture, not yet stored.
-      if (this.text() === text && this.files() === files) this.discard();
-      this.undo.show({ key: 'capture.saved' });
+      if (this.text() === text && this.files() === files && this.project() === projectId && this.due() === due) {
+        this.discard();
+      }
+      const lost = receipt.warnings?.includes('capture.project_unavailable');
+      this.undo.show({ key: lost ? 'capture.savedWithoutProject' : 'capture.saved' });
       return true;
     } catch (error) {
       if (!(error instanceof ApiError && error.code === 'auth.cancelled')) {

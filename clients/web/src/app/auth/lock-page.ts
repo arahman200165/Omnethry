@@ -31,8 +31,10 @@ import { SignOutWarning } from '../shared/sign-out-warning';
         {{ 'lock.signOut' | t }}
       </button>
     </main>
-    @if (warning()) {
-      <app-sign-out-warning (confirmed)="signOut(true)" (dismissed)="warning.set(false)" />
+    @defer (when warning(); prefetch on idle) {
+      @if (warning()) {
+        <app-sign-out-warning (confirmed)="signOut(true)" (dismissed)="warning.set(false)" />
+      }
     }
   `,
 })

@@ -32,6 +32,8 @@ import { translate, TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
 import { RecentSearches } from '../core/recent-searches';
 import { kindKey, Records, TagInfo } from '../core/records';
+import { Planning, priorityKey, projectStatusKey, statusKey } from '../core/planning';
+import { ProjectState, ProjectSummary, TaskState } from '@omnethry/contracts/planning';
 import { Search } from '../core/search';
 import { SearchState } from '../core/search-state';
 import { Selection } from '../core/selection';
@@ -39,6 +41,8 @@ import { Session } from '../core/session';
 import { Excerpt } from '../shared/excerpt';
 import { FilterBuilder } from '../shared/filter-builder';
 import { FormMessage } from '../shared/form-message';
+import { LibraryTabs } from '../shared/library-tabs';
+import { Facts, TaskFacts } from '../shared/task-facts';
 import { Modal } from '../shared/modal';
 
 interface Group {
@@ -49,7 +53,17 @@ interface Group {
 /** Finding records, and keeping a search as a view to come back to. */
 @Component({
   selector: 'app-search-page',
-  imports: [Excerpt, FilterBuilder, FormMessage, Modal, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [
+    Excerpt,
+    FilterBuilder,
+    FormMessage,
+    LibraryTabs,
+    Modal,
+    RouterLink,
+    RouterLinkActive,
+    TaskFacts,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './search-page.html',
   styleUrl: './search-page.css',
@@ -57,6 +71,7 @@ interface Group {
 export class SearchView {
   private readonly search = inject(Search);
   private readonly records = inject(Records);
+  private readonly planning = inject(Planning);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
   private readonly preferences = inject(Preferences);
@@ -80,6 +95,7 @@ export class SearchView {
   protected readonly views = signal<SavedView[]>([]);
   protected readonly viewsRead = signal(false);
   protected readonly tags = signal<TagInfo[]>([]);
+  protected readonly projects = signal<ProjectSummary[]>([]);
   /** Asking for the name of a view to save as, or to rename. */
   protected readonly naming = signal<'new' | 'rename' | null>(null);
   protected readonly deleting = signal(false);
@@ -119,10 +135,12 @@ export class SearchView {
       .subscribe(({ topic }) => {
         if (topic === 'views' || topic === 'resync') void this.readViews();
         if (topic === 'tags' || topic === 'resync') void this.readTags();
+        if (topic === 'record' || topic === 'resync') void this.readProjects();
         if (topic === 'record' || topic === 'tags' || topic === 'search' || topic === 'resync') this.later(400);
       });
     void this.readViews();
     void this.readTags();
+    void this.readProjects();
 
     // Opening a view puts what it holds in place, once; after that the owner may change it.
     effect(() => {
@@ -243,6 +261,12 @@ export class SearchView {
         return translate(`filter.value.state.${group}` as MessageKey);
       case 'tag':
         return group || translate('search.untagged');
+      case 'status':
+        return group ? this.statusLabel(group) : translate('record.kind.other');
+      case 'priority':
+        return group === 'none' || !group ? translate('search.noPriority') : translate(priorityKey(+group.slice(1)));
+      case 'project':
+        return group || translate('search.noProject');
       case 'month': {
         const region = this.preferences.view()?.values.region;
         return new Intl.DateTimeFormat(region, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
@@ -261,6 +285,25 @@ export class SearchView {
 
   protected stateName(item: SearchItem): string {
     return translate(`filter.value.state.${item.state}` as MessageKey);
+  }
+
+  /** What the chosen columns show of a task or project, if the record has any of it. */
+  protected planFacts(item: SearchItem): Facts | null {
+    const plan = item.plan;
+    if (!plan) return null;
+    const facts: Facts = {
+      priority: this.shows('priority') && plan.priority ? Number(plan.priority) : null,
+      estimateMinutes: this.shows('estimate') && plan.estimateMinutes ? Number(plan.estimateMinutes) : null,
+      due: this.shows('due') ? plan.due : null,
+      planned: this.shows('planned') ? plan.planned : null,
+      projectTitle: this.shows('project') ? plan.projectTitle : null,
+    };
+    return Object.values(facts).some(Boolean) ? facts : null;
+  }
+
+  protected statusName(item: SearchItem): string {
+    const status = item.plan?.status;
+    return this.shows('status') && status ? this.statusLabel(status) : '';
   }
 
   protected sourceName(source: string): string {
@@ -342,6 +385,21 @@ export class SearchView {
       this.viewsRead.set(true);
     } catch (error) {
       this.failure.set(describe(error));
+    }
+  }
+
+  private statusLabel(status: string): string {
+    // A project has states of its own; where the names meet, they read the same.
+    return status === 'active' || status === 'onHold' || status === 'completed'
+      ? translate(projectStatusKey(status as ProjectState))
+      : translate(statusKey(status as TaskState));
+  }
+
+  private async readProjects(): Promise<void> {
+    try {
+      this.projects.set(await this.planning.projects());
+    } catch {
+      // The project filter offers none; the search itself says when the host is out of reach.
     }
   }
 

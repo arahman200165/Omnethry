@@ -1,4 +1,5 @@
-<nav [attr.aria-label]="tabsLabel | t">
+@if (inbox) {
+<nav [attr.aria-label]="'inbox.views' | t">
   <ul class="tabs">
     @for (tab of tabs; track tab.path) {
     <li>
@@ -16,8 +17,9 @@
     }
   </ul>
 </nav>
-
-@if (name === 'active') {
+} @else {
+<app-library-tabs />
+} @if (name === 'active') {
 <button type="button" class="button" (click)="newNote()">{{ 'note.new' | t }}</button>
 } @if (drafts().length > 0) {
 <section class="notice" aria-labelledby="drafts-title">
@@ -61,6 +63,9 @@
     <button type="button" class="button" aria-haspopup="dialog" (click)="chooseTag('tag')">{{ 'bulk.tag' | t }}</button>
     <button type="button" class="button" aria-haspopup="dialog" (click)="chooseTag('untag')">
       {{ 'bulk.untag' | t }}
+    </button>
+    <button type="button" class="button" aria-haspopup="dialog" (click)="chooseProject()">
+      {{ 'bulk.project' | t }}
     </button>
     <button type="button" class="button" (click)="toggleAll(false)">{{ 'list.clear' | t }}</button>
   </div>
@@ -158,5 +163,30 @@
     }
     <button type="button" class="button" (click)="this.preview.set(null)">{{ 'common.cancel' | t }}</button>
   </div>
+</app-modal>
+} @if (moving(); as moving) {
+<app-modal [heading]="movingHeading()" (dismissed)="this.moving.set(null)">
+  <form class="form" novalidate (submit)="move($event, to.value)">
+    <ul class="previewed">
+      @for (item of moving.items; track item.id) {
+      <li dir="auto">{{ item.title }}</li>
+      }
+    </ul>
+    <div class="field">
+      <label for="bulk-project">{{ 'project.field' | t }}</label>
+      <div class="control">
+        <select #to id="bulk-project" data-autofocus>
+          <option value="">{{ 'project.none' | t }}</option>
+          @for (option of moving.projects; track option.id) {
+          <option [value]="option.id">{{ projectName(option) }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="submit" class="button primary" [disabled]="applying()">{{ 'bulk.apply' | t }}</button>
+      <button type="button" class="button" (click)="this.moving.set(null)">{{ 'common.cancel' | t }}</button>
+    </div>
+  </form>
 </app-modal>
 }

@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ProjectSummary } from '@omnethry/contracts/planning';
 import { Capture } from '../core/capture';
 import { carried, sizeText } from '../core/files';
 import { translate, TranslatePipe } from '../core/i18n';
+import { choosable, Planning, projectName } from '../core/planning';
 import { FileChooser } from './file-chooser';
 import { FormMessage } from './form-message';
 import { Modal } from './modal';
@@ -29,6 +31,25 @@ import { Modal } from './modal';
             #area
           ></textarea>
           <p class="hint" id="capture-hint">{{ 'capture.hint' | t }}</p>
+        </div>
+        <div class="extras">
+          <div class="field">
+            <label for="capture-project">{{ 'capture.project' | t }}</label>
+            <div class="control">
+              <select #project id="capture-project" (change)="capture.project.set(project.value)">
+                <option value="">{{ 'project.none' | t }}</option>
+                @for (option of projects(); track option.id) {
+                  <option [value]="option.id" [selected]="capture.project() === option.id">{{ name(option) }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="capture-due">{{ 'capture.due' | t }}</label>
+            <div class="control">
+              <input #due id="capture-due" type="date" [value]="capture.due()" (change)="capture.due.set(due.value)" />
+            </div>
+          </div>
         </div>
         <app-file-chooser [disabled]="capture.saving()" (picked)="capture.add($event)" />
         @for (refusal of capture.refused(); track $index) {
@@ -86,6 +107,12 @@ import { Modal } from './modal';
     </app-modal>
   `,
   styles: `
+    .extras {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+      gap: var(--space-m);
+    }
+
     .chosen {
       display: grid;
       gap: var(--space-xs);
@@ -108,8 +135,18 @@ import { Modal } from './modal';
 })
 export class CaptureDialog {
   protected readonly capture = inject(Capture);
+  protected readonly projects = signal<ProjectSummary[]>([]);
+  protected readonly name = projectName;
   protected readonly title = translate('capture.title');
   protected readonly size = sizeText;
+
+  constructor() {
+    // Without the host there is nothing to choose from, and a capture can still be written.
+    void inject(Planning)
+      .projects()
+      .then((projects) => this.projects.set(choosable(projects)))
+      .catch(() => undefined);
+  }
 
   /** A picture or file pasted anywhere in the form is attached. Pasted text goes into the text. */
   protected paste(event: ClipboardEvent): void {

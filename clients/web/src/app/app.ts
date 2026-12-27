@@ -8,11 +8,13 @@ import { TranslatePipe } from './core/i18n';
 import { IdleLock } from './core/idle-lock';
 import { PasswordPrompt } from './core/password-prompt';
 import { PageTitle } from './core/page-title';
+import { PlanningPrompts } from './core/planning-prompts';
 import { Preferences } from './core/preferences';
 import { Session, View } from './core/session';
 import { Theme } from './core/theme';
 import { SetupPage } from './setup/setup-page';
 import { PasswordDialog } from './shared/password-dialog';
+import { PlanningPromptsDialog } from './shared/planning-prompts-dialog';
 import { Shell } from './shell/shell';
 
 const gateTitles: Partial<Record<View, MessageKey>> = {
@@ -27,14 +29,21 @@ const gateTitles: Partial<Record<View, MessageKey>> = {
  */
 @Component({
   selector: 'app-root',
-  imports: [LockPage, PasswordDialog, SetupPage, Shell, SignInPage, TranslatePipe],
+  imports: [LockPage, PasswordDialog, PlanningPromptsDialog, SetupPage, Shell, SignInPage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (session.view()) {
       @case ('shell') {
         <app-shell />
-        @if (prompt.asking()) {
-          <app-password-dialog />
+        @defer (when prompt.asking(); prefetch on idle) {
+          @if (prompt.asking()) {
+            <app-password-dialog />
+          }
+        }
+        @defer (when planning.question()) {
+          @if (planning.question()) {
+            <app-planning-prompts />
+          }
         }
       }
       @case ('setup') {
@@ -67,6 +76,7 @@ const gateTitles: Partial<Record<View, MessageKey>> = {
 export class App {
   protected readonly session = inject(Session);
   protected readonly prompt = inject(PasswordPrompt);
+  protected readonly planning = inject(PlanningPrompts);
 
   constructor() {
     // Applies the stored theme before the first view renders.

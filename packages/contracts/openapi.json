@@ -1930,6 +1930,13 @@
               "string"
             ],
             "format": "date"
+          },
+          "previousContainerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

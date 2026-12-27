@@ -115,6 +115,8 @@ export class Shell {
       action('nav.inbox', () => void this.go('/inbox')),
       action('nav.library', () => void this.go('/library')),
       action('nav.search', () => void this.searching()),
+      action('nav.tasks', () => void this.go('/library/tasks')),
+      action('nav.projects', () => void this.go('/library/projects')),
       action('nav.activity', () => void this.go('/more/activity')),
       action('nav.more', () => void this.go('/more')),
     ]);

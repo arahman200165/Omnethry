@@ -61,7 +61,10 @@ public static class Devices
 /// <summary>What became of one record in a command that covers several. It never holds content.</summary>
 /// <param name="Revision">The record's revision now, where it exists.</param>
 /// <param name="PreviousUntil">The defer date it had before, so that the change can be undone.</param>
-public sealed record CommandItem(Guid Id, ItemOutcome Outcome, long? Revision = null, DateOnly? PreviousUntil = null);
+/// <param name="PreviousContainerId">What held it before a move, for the same reason.</param>
+public sealed record CommandItem(
+    Guid Id, ItemOutcome Outcome, long? Revision = null, DateOnly? PreviousUntil = null,
+    Guid? PreviousContainerId = null);
 
 public enum ItemOutcome
 {

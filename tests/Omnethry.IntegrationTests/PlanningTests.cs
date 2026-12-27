@@ -578,6 +578,8 @@ public sealed class PlanningTests(PostgresFixture postgres)
             "project", new { projectId = project },
             new { id = open, revision = 4 }, new { id = capture, revision = 1 })));
         Assert.Equal(["changed", "changed"], Outcomes(moved));
+        Assert.Equal(
+            JsonValueKind.Null, moved.GetProperty("items")[0].GetProperty("previousContainerId").ValueKind);
         await BodyAsync(await browser.CommandAsync("task.bulk", Bulk(
             "project", new { undo = true },
             new { id = open, revision = 5 }, new { id = capture, revision = 2 })));

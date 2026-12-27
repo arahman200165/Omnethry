@@ -1,0 +1,179 @@
+<app-library-tabs />
+
+<div class="toolbar">
+  <button type="button" class="button primary" aria-haspopup="dialog" (click)="creating.set(true)">
+    {{ 'task.new' | t }}
+  </button>
+  <div class="actions" role="group" [attr.aria-label]="'task.view' | t">
+    <button
+      type="button"
+      class="button"
+      [attr.aria-pressed]="view.layout() === 'list'"
+      (click)="view.layout.set('list')"
+    >
+      {{ 'task.view.list' | t }}
+    </button>
+    <button
+      type="button"
+      class="button"
+      [attr.aria-pressed]="view.layout() === 'board'"
+      (click)="view.layout.set('board')"
+    >
+      {{ 'task.view.board' | t }}
+    </button>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="field">
+    <label for="tasks-project">{{ 'project.field' | t }}</label>
+    <div class="control">
+      <select #project id="tasks-project" (change)="view.project.set(project.value)">
+        <option value="" [selected]="!view.project()">{{ 'task.anyProject' | t }}</option>
+        <option value="none" [selected]="view.project() === 'none'">{{ 'task.noProject' | t }}</option>
+        @for (option of projects(); track option.id) {
+        <option [value]="option.id" [selected]="view.project() === option.id">{{ projectName(option) }}</option>
+        }
+      </select>
+    </div>
+  </div>
+  @if (view.layout() === 'list') {
+  <div class="field">
+    <label for="tasks-group">{{ 'task.groupBy' | t }}</label>
+    <div class="control">
+      <select #group id="tasks-group" (change)="view.group.set($any(group.value))">
+        @for (option of groupings; track option) {
+        <option [value]="option" [selected]="view.group() === option">{{ $any('search.group.' + option) | t }}</option>
+        }
+      </select>
+    </div>
+  </div>
+  <label class="check">
+    <input #finishedBox type="checkbox" [checked]="view.finished()" (change)="view.finished.set(finishedBox.checked)" />
+    {{ 'task.showFinished' | t }}
+  </label>
+  }
+  <label class="check">
+    <input #held type="checkbox" [checked]="view.onHold()" (change)="view.onHold.set(held.checked)" />
+    {{ 'task.showOnHold' | t }}
+  </label>
+</div>
+
+@if (view.layout() === 'board') {
+<app-task-board [project]="view.project()" [onHold]="view.onHold()" />
+} @else { @if (list.failure(); as failure) {
+<app-form-message [message]="failure" />
+<button type="button" class="button" (click)="list.reload()">{{ 'common.retry' | t }}</button>
+} @if (list.items(); as items) { @if (items.length === 0) {
+<p>{{ (view.project() || view.finished() ? 'task.emptyFiltered' : 'task.empty') | t }}</p>
+} @else {
+<div class="bulk">
+  <label class="check">
+    <input #all type="checkbox" [checked]="allChecked()" (change)="toggleAll(all.checked)" />
+    {{ 'list.selectAll' | t }}
+  </label>
+  @if (selected().length > 0) {
+  <span role="status">{{ 'list.selected' | t: { count: selected().length } }}</span>
+  <div class="actions">
+    <button type="button" class="button" aria-haspopup="dialog" (click)="showPreview('status')">
+      {{ 'bulk.status' | t }}
+    </button>
+    <button type="button" class="button" aria-haspopup="dialog" (click)="showPreview('priority')">
+      {{ 'bulk.priority' | t }}
+    </button>
+    <button type="button" class="button" aria-haspopup="dialog" (click)="showPreview('planned')">
+      {{ 'bulk.planned' | t }}
+    </button>
+    <button type="button" class="button" aria-haspopup="dialog" (click)="showPreview('project')">
+      {{ 'bulk.project' | t }}
+    </button>
+    <button type="button" class="button" (click)="toggleAll(false)">{{ 'list.clear' | t }}</button>
+  </div>
+  } @if (items.length > limit) {
+  <p class="hint">{{ 'list.limit' | t: { limit } }}</p>
+  }
+</div>
+
+@for (section of groups(); track section.name) { @if (section.name !== null) {
+<h2 dir="auto">{{ section.name }}</h2>
+}
+<ul class="tasks">
+  @for (item of section.items; track item.id) {
+  <li [class.current]="selection.id() === item.id">
+    <label class="check">
+      <input
+        #box
+        type="checkbox"
+        [checked]="checked().has(item.id)"
+        [attr.aria-label]="'list.selectOne' | t: { title: item.title.text }"
+        (change)="toggle(item.id, box.checked); box.checked = checked().has(item.id)"
+      />
+    </label>
+    <a
+      [routerLink]="[]"
+      [queryParams]="{ item: item.id }"
+      queryParamsHandling="merge"
+      [attr.aria-current]="selection.id() === item.id ? 'true' : null"
+    >
+      <strong dir="auto" [class.done]="done(item)">{{ item.title.text }}</strong>
+      @if (item.plan; as plan) {
+      <app-task-facts [facts]="$any(plan)" [showStatus]="view.group() !== 'status'" />
+      }
+    </a>
+    <button
+      type="button"
+      class="button"
+      [attr.aria-label]="(done(item) ? 'task.reopenNamed' : 'task.completeNamed') | t: { title: item.title.text }"
+      (click)="finish(item)"
+    >
+      {{ (done(item) ? 'task.reopen' : 'task.complete') | t }}
+    </button>
+  </li>
+  }
+</ul>
+} @if (list.cursor()) {
+<button type="button" class="button" [disabled]="list.busy()" (click)="list.more()">{{ 'list.loadMore' | t }}</button>
+} } } @else if (!list.failure()) {
+<p role="status">{{ 'common.loading' | t }}</p>
+} } @if (creating()) {
+<app-new-task-dialog
+  [projectId]="view.project() === 'none' ? null : view.project() || null"
+  (closed)="creating.set(false)"
+/>
+} @if (preview(); as preview) {
+<app-modal [heading]="heading(preview)" (dismissed)="this.preview.set(null)">
+  <form class="form" novalidate (submit)="apply($event)">
+    <ul class="previewed">
+      @for (item of preview.items; track item.id) {
+      <li dir="auto">{{ item.title.text }}</li>
+      }
+    </ul>
+    <div class="field">
+      <label for="bulk-value">{{ $any('bulk.' + preview.action) | t }}</label>
+      <div class="control">
+        @if (preview.action === 'planned') {
+        <input id="bulk-value" name="value" type="date" data-autofocus />
+        } @else {
+        <select id="bulk-value" name="value" data-autofocus>
+          @if (preview.action === 'project') {
+          <option value="">{{ 'project.none' | t }}</option>
+          @for (option of open(); track option.id) {
+          <option [value]="option.id">{{ projectName(option) }}</option>
+          } } @else if (preview.action === 'status') { @for (state of states; track state) {
+          <option [value]="state">{{ statusKey(state) | t }}</option>
+          } } @else {
+          <option value="">{{ 'priority.none' | t }}</option>
+          @for (level of priorities; track level) {
+          <option [value]="level">{{ priorityKey(level) | t }}</option>
+          } }
+        </select>
+        }
+      </div>
+    </div>
+    <div class="actions">
+      <button type="submit" class="button primary" [disabled]="applying()">{{ 'bulk.apply' | t }}</button>
+      <button type="button" class="button" (click)="this.preview.set(null)">{{ 'common.cancel' | t }}</button>
+    </div>
+  </form>
+</app-modal>
+}

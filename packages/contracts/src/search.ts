@@ -13,9 +13,31 @@ export type SavedView = components['schemas']['SavedView'];
 export type ViewDefinition = components['schemas']['ViewDefinition'];
 export type ViewColumn = components['schemas']['ViewColumn'];
 
-export const sorts: SearchSort[] = ['relevance', 'updated', 'created', 'title'];
-export const groupings: SearchGroup[] = ['none', 'kind', 'tag', 'state', 'month'];
-export const columnNames: ViewColumn[] = ['kind', 'tags', 'state', 'source', 'created', 'updated'];
+export const sorts: SearchSort[] = [
+  'relevance',
+  'updated',
+  'created',
+  'title',
+  'priority',
+  'due',
+  'planned',
+  'estimate',
+];
+export const groupings: SearchGroup[] = ['none', 'kind', 'tag', 'state', 'month', 'status', 'priority', 'project'];
+export const columnNames: ViewColumn[] = [
+  'kind',
+  'tags',
+  'state',
+  'source',
+  'status',
+  'priority',
+  'estimate',
+  'due',
+  'planned',
+  'project',
+  'created',
+  'updated',
+];
 
 /**
  * The filters as the builder shows them: a list that must all hold, or any of which may. The host
@@ -34,7 +56,7 @@ export interface FilterForm {
 
 /** The fields, and what each can be. Tags are the owner's own, and dates are two days. */
 export const filterFields = {
-  kind: ['capture', 'note', 'task'],
+  kind: ['capture', 'note', 'task', 'project'],
   state: ['active', 'archived', 'trashed'],
   inbox: ['inbox', 'deferred', 'filed'],
   tag: [],
@@ -43,13 +65,23 @@ export const filterFields = {
   file: ['any', 'image', 'pdf'],
   created: [],
   updated: [],
+  // Tasks and projects.
+  status: ['open', 'doing', 'waiting', 'done', 'cancelled'],
+  priority: ['p1', 'p2', 'p3', 'p4', 'none'],
+  // The owner's projects, and `none`.
+  project: ['none'],
+  projectStatus: ['active', 'onHold', 'completed', 'cancelled'],
+  onHold: ['yes', 'no'],
+  due: [],
+  planned: [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type FilterFieldName = keyof typeof filterFields;
 
 export const fieldNames = Object.keys(filterFields) as FilterFieldName[];
 
-export const isDateField = (field: FilterFieldName): boolean => field === 'created' || field === 'updated';
+const dateFields: readonly FilterFieldName[] = ['due', 'planned', 'created', 'updated'];
+export const isDateField = (field: FilterFieldName): boolean => dateFields.includes(field);
 
 export const emptyForm = (): FilterForm => ({ match: 'all', rows: [] });
 

@@ -1,4 +1,4 @@
-<a class="button" routerLink="/library">{{ 'note.back' | t }}</a>
+<a class="button" [routerLink]="back()">{{ 'note.back' | t }}</a>
 <app-form-message [message]="failure()" />
 
 @if (view(); as view) {
@@ -126,7 +126,7 @@
       id="note-body"
       dir="auto"
       rows="20"
-      [attr.aria-label]="'note.body' | t"
+      [attr.aria-label]="(describing() ? 'task.descriptionLabel' : 'note.body') | t"
       (input)="typed($event)"
       (keydown)="shortcut($event)"
     ></textarea>
@@ -148,6 +148,15 @@
   @if (record(); as record) {
   <aside aria-labelledby="note-details">
     <h2 id="note-details" class="visually-hidden">{{ 'inspector.title' | t }}</h2>
+    @if (describing()) {
+    <app-record-planning
+      [recordId]="record.id"
+      [revision]="+record.revision"
+      [kind]="record.kind"
+      [readOnly]="trashed()"
+      (changed)="retryRecord()"
+    />
+    }
     <app-record-files
       [recordId]="record.id"
       [files]="record.files ?? []"

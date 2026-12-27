@@ -1003,6 +1003,8 @@ export interface components {
             revision?: null | number;
             /** Format: date */
             previousUntil?: null | string;
+            /** Format: uuid */
+            previousContainerId?: null | string;
         };
         CommandReceipt: {
             /** Format: uuid */

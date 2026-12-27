@@ -1,0 +1,122 @@
+<app-library-tabs />
+<a class="button" routerLink="/library/projects" [queryParams]="{ item: null }">{{ 'project.back' | t }}</a>
+
+@if (failure(); as failure) {
+<app-form-message [message]="failure" />
+<button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
+} @if (record(); as record) {
+<div class="heading">
+  <h2 dir="auto">{{ record.title }}</h2>
+  @if (record.trashedAt) {
+  <span class="badge">{{ 'record.trashedState' | t }}</span>
+  } @else if (record.archivedAt) {
+  <span class="badge">{{ 'record.archivedState' | t }}</span>
+  }
+  <a
+    class="button"
+    [routerLink]="[]"
+    [queryParams]="{ item: record.id }"
+    queryParamsHandling="merge"
+    [attr.aria-current]="selection.id() === record.id ? 'true' : null"
+  >
+    {{ 'inspector.title' | t }}
+  </a>
+</div>
+
+@if (project(); as project) {
+<app-project-panel
+  [recordId]="record.id"
+  [revision]="+record.revision"
+  [project]="project"
+  [link]="false"
+  [readOnly]="!!record.trashedAt"
+  (changed)="load()"
+/>
+}
+
+<section aria-labelledby="description-title">
+  <h3 id="description-title">{{ 'task.description' | t }}</h3>
+  @if (record.note?.body) {
+  <app-markdown class="preview" [body]="record.note!.body" [links]="record.links.outgoing" />
+  }
+  <a class="button" [routerLink]="['/notes', record.id]">{{ 'task.descriptionEdit' | t }}</a>
+</section>
+
+<section aria-labelledby="items-title">
+  <h3 id="items-title">{{ 'project.items' | t }}</h3>
+  @if (!record.trashedAt && !record.archivedAt && project()?.status !== 'completed' && project()?.status !==
+  'cancelled') {
+  <div class="actions">
+    <button type="button" class="button primary" aria-haspopup="dialog" (click)="creating.set(true)">
+      {{ 'task.new' | t }}
+    </button>
+    <button type="button" class="button" aria-haspopup="dialog" (click)="adding.set(true)">
+      {{ 'project.addExisting' | t }}
+    </button>
+  </div>
+  } @if (members(); as members) { @if (members.length === 0) {
+  <p>{{ 'project.itemsEmpty' | t }}</p>
+  } @else {
+  <ul class="members" cdkDropList (cdkDropListDropped)="dropped($event)">
+    @for (member of members; track member.id; let index = $index; let last = $last) {
+    <li cdkDrag [class.current]="selection.id() === member.id">
+      <span class="handle" cdkDragHandle aria-hidden="true" [title]="'project.drag' | t: { title: member.title }">
+        ⠿
+      </span>
+      <a
+        [routerLink]="[]"
+        [queryParams]="{ item: member.id }"
+        queryParamsHandling="merge"
+        [attr.aria-current]="selection.id() === member.id ? 'true' : null"
+      >
+        <strong dir="auto" [class.done]="member.status === 'done' || member.status === 'cancelled'"
+          >{{ member.title }}</strong
+        >
+        <span class="meta">
+          @if (member.kind !== 'task') {
+          <span class="badge">{{ kind(member.kind) | t }}</span>
+          } @if (member.archived) {
+          <span class="badge">{{ 'record.archivedState' | t }}</span>
+          }
+          <app-task-facts [facts]="$any(member)" />
+        </span>
+      </a>
+      <button
+        type="button"
+        class="button"
+        [disabled]="busy() || index === 0"
+        [attr.aria-label]="'project.moveUp' | t: { title: member.title }"
+        (click)="move(index, index - 1)"
+      >
+        ↑
+      </button>
+      <button
+        type="button"
+        class="button"
+        [disabled]="busy() || last"
+        [attr.aria-label]="'project.moveDown' | t: { title: member.title }"
+        (click)="move(index, index + 2)"
+      >
+        ↓
+      </button>
+      <button
+        type="button"
+        class="button"
+        [disabled]="busy()"
+        [attr.aria-label]="'project.removeNamed' | t: { title: member.title }"
+        (click)="remove(member)"
+      >
+        ×
+      </button>
+    </li>
+    }
+  </ul>
+  } }
+</section>
+} @else if (!failure()) {
+<p role="status">{{ 'common.loading' | t }}</p>
+} @if (creating()) {
+<app-new-task-dialog [projectId]="id()" (closed)="creating.set(false)" />
+} @if (adding()) {
+<app-record-picker [exclude]="id()" (picked)="add($event)" (dismissed)="adding.set(false)" />
+}

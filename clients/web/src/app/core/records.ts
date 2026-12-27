@@ -76,6 +76,7 @@ const kinds: Partial<Record<string, MessageKey>> = {
   capture: 'record.kind.capture',
   note: 'record.kind.note',
   task: 'record.kind.task',
+  project: 'record.kind.project',
 };
 
 /** The host may know kinds that this client does not. */

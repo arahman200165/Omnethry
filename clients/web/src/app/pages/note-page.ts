@@ -22,8 +22,9 @@ import { DraftStore } from '../core/draft-store';
 import { TranslatePipe, translate } from '../core/i18n';
 import { Lenses } from '../core/lens';
 import { NoteEditors } from '../core/note-editors';
+import { PageTitle } from '../core/page-title';
 import { copyRecordLink } from '../core/record-link';
-import { LookupItem, RecordDetail, Records } from '../core/records';
+import { kindKey, LookupItem, RecordDetail, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Triage } from '../core/triage';
 import { Undo } from '../core/undo';
@@ -34,6 +35,7 @@ import { Modal } from '../shared/modal';
 import { NoteHistory } from '../shared/note-history';
 import { RecordHistory } from '../shared/record-history';
 import { RecordLinksPanel } from '../shared/record-links';
+import { RecordPlanningPanel } from '../shared/record-planning';
 import { RecordPicker } from '../shared/record-picker';
 import { RecordFiles } from '../shared/record-files';
 import { RecordTags } from '../shared/record-tags';
@@ -72,6 +74,7 @@ interface Spot {
     RecordLinksPanel,
     RecordPicker,
     RecordFiles,
+    RecordPlanningPanel,
     RecordTags,
     RouterLink,
     TranslatePipe,
@@ -114,6 +117,14 @@ export class NotePage implements OnDestroy {
   private readonly bodyBox = viewChild<ElementRef<HTMLTextAreaElement>>('body');
   private readonly versionName = viewChild<ElementRef<HTMLInputElement>>('versionName');
 
+  private readonly pageTitle = inject(PageTitle);
+  /** A task's or a project's description is written here too. */
+  protected readonly kind = computed(() => this.record()?.kind ?? 'note');
+  protected readonly describing = computed(() => this.kind() === 'task' || this.kind() === 'project');
+  protected readonly back = computed(() => {
+    if (this.kind() === 'task') return ['/library/tasks'];
+    return this.kind() === 'project' ? ['/library/projects', this.id()] : ['/library'];
+  });
   protected readonly links = computed(() => this.record()?.links.outgoing ?? []);
   protected readonly trashed = computed(() => !!this.record()?.trashedAt);
   protected readonly whole = computed(() => {
@@ -123,6 +134,11 @@ export class NotePage implements OnDestroy {
   protected readonly discardTitle = translate('note.discard');
 
   constructor() {
+    effect(() => {
+      if (!this.describing()) return;
+      const key = kindKey(this.kind());
+      untracked(() => this.pageTitle.name(key));
+    });
     // The boxes come and go with the preview, a collision and the trash, and start empty each time.
     effect(() => {
       this.titleBox();

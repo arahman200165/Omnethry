@@ -1,25 +1,4 @@
-<nav [attr.aria-label]="'library.views' | t">
-  <ul class="tabs">
-    <li>
-      <a routerLink="/library" [queryParams]="{ item: null }" queryParamsHandling="merge">{{ 'library.active' | t }}</a>
-    </li>
-    <li>
-      <a routerLink="/library/search" [queryParams]="{ item: null }" queryParamsHandling="merge" class="active">
-        {{ 'search.title' | t }}
-      </a>
-    </li>
-    <li>
-      <a routerLink="/library/archived" [queryParams]="{ item: null }" queryParamsHandling="merge">
-        {{ 'library.archived' | t }}
-      </a>
-    </li>
-    <li>
-      <a routerLink="/library/trash" [queryParams]="{ item: null }" queryParamsHandling="merge">
-        {{ 'library.trash' | t }}
-      </a>
-    </li>
-  </ul>
-</nav>
+<app-library-tabs />
 
 @if (views().length > 0) {
 <nav [attr.aria-label]="'views.title' | t">
@@ -123,7 +102,12 @@
     <p class="hint">{{ 'filter.custom' | t }}</p>
     <button type="button" class="button" (click)="change({ custom: null })">{{ 'filter.replace' | t }}</button>
     } @else {
-    <app-filter-builder [form]="state.criteria().filters" [tags]="tags()" (changed)="change({ filters: $event })" />
+    <app-filter-builder
+      [form]="state.criteria().filters"
+      [tags]="tags()"
+      [projects]="projects()"
+      (changed)="change({ filters: $event })"
+    />
     }
     <div class="options">
       <div class="field">
@@ -198,7 +182,11 @@
         <span class="badge">{{ 'search.restricted' | t }}</span>
         } @if (shows('tags')) { @for (tag of item.tags; track tag) {
         <span class="badge" dir="auto">{{ tag }}</span>
-        } } @if (shows('source') && item.source) {
+        } } @if (planFacts(item); as facts) {
+        <app-task-facts [facts]="facts" [showStatus]="false" />
+        } @if (statusName(item); as status) {
+        <span class="badge">{{ status }}</span>
+        } @if (shows('source') && item.source) {
         <span>{{ sourceName(item.source) }}</span>
         } @if (shows('created')) {
         <span>{{ 'search.createdAt' | t: { when: format(item.createdAt) } }}</span>

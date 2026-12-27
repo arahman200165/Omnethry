@@ -35,7 +35,8 @@ export default defineConfig({
       dependencies: ['search'],
       use: { storageState: signedIn },
     },
-    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['attachments'] },
+    { name: 'tasks', testMatch: 'tasks.spec.ts', dependencies: ['attachments'], use: { storageState: signedIn } },
+    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['tasks'] },
   ],
   webServer: {
     command: 'node prepare-database.ts && dotnet run --project ../../src/Host',

@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { components } from '@omnethry/contracts';
 import { ApiError, describe, describeFields, Message } from './api';
 import { Dates } from './dates';
+import { PlanningChanges } from './planning-changes';
 import { Session } from './session';
 import { Undo } from './undo';
 
@@ -26,6 +27,7 @@ export class Triage {
   private readonly session = inject(Session);
   private readonly undo = inject(Undo);
   private readonly dates = inject(Dates);
+  private readonly planning = inject(PlanningChanges);
 
   file(target: Target): Promise<boolean> {
     return this.run(target, 'inbox.file', {}, { key: 'done.filed' }, ['inbox.reopen', {}]);
@@ -81,16 +83,17 @@ export class Triage {
       const items = receipt.items ?? [];
       const changed = items.filter((item) => item.outcome === 'changed');
       const skipped = items.filter((item) => item.outcome === 'conflict' || item.outcome === 'missing').length;
+      // A project with open tasks is not archived here: it asks what becomes of them.
+      const refused = items.filter((item) => item.outcome === 'refused').length;
       const back = changed.map((item) => ({
         id: item.id,
         revision: item.revision!,
         until: action === 'defer' ? (item.previousUntil ?? null) : undefined,
       }));
       this.undo.show(
-        {
-          key: skipped ? 'bulk.resultSkipped' : 'bulk.result',
-          values: { changed: changed.length, skipped },
-        },
+        refused
+          ? { key: 'bulk.resultRefused', values: { changed: changed.length, refused: refused + skipped } }
+          : { key: skipped ? 'bulk.resultSkipped' : 'bulk.result', values: { changed: changed.length, skipped } },
         changed.length === 0
           ? undefined
           : async () => {
@@ -132,6 +135,10 @@ export class Triage {
       );
       return true;
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'project.has_open_tasks') {
+        const how = type === 'record.trash' ? 'trash' : 'archive';
+        return this.planning.putAway(target.id, target.revision, how);
+      }
       this.failed(error);
       return false;
     }

@@ -10,6 +10,7 @@
     "./compare": "./src/compare.ts",
     "./note-sync": "./src/note-sync.ts",
     "./search": "./src/search.ts",
+    "./planning": "./src/planning.ts",
     "./history": "./src/history.ts",
     "./files": "./src/files.ts"
   },
