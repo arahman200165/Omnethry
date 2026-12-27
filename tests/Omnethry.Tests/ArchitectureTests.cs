@@ -66,7 +66,7 @@ public sealed class ArchitectureTests
             ["credential", "device", "draft_key", "host_code", "recovery_code", "revoked_device", "session", "throttle"],
             schemas.Where(t => t.Value == IdentityStoreContext.SecretsSchema).Select(t => t.Key).Order());
         Assert.Equal(
-            ["owner", "preferences", "security_event"],
+            ["device_name", "owner", "preferences", "security_event"],
             schemas.Where(t => t.Value == IdentityStoreContext.Schema).Select(t => t.Key).Order());
     }
 
