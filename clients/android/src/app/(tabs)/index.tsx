@@ -1,5 +1,5 @@
-import { PlaceholderScreen } from '../../placeholder-screen';
+import { TodayScreen } from '../../today/today-screen';
 
 export default function Today() {
-  return <PlaceholderScreen message="today.empty" />;
+  return <TodayScreen />;
 }

@@ -13,7 +13,7 @@ Tasks:
 1. [x] Time rules, timed due, settable test clock, migration, shared examples.
 2. [x] Host: working hours, commitments, reminders, Today and reminder queries (decision 0028).
 3. [x] Shared action list, then web: Today, due queue, action menu, add button, time inputs; browser test `today.spec.ts`.
-4. [ ] Android: the same screens, offline copy, typed time fields.
+4. [x] Android: the same screens, offline copy, typed time fields (emulator check with task 5).
 5. [ ] Android: opt-in notifications, alarms, background sync, reboot and permission handling.
 6. [ ] Move items in the milestones file (M28, M29), add purge to M11 and export to M13.
 

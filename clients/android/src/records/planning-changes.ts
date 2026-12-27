@@ -10,6 +10,7 @@ import {
   type ProjectState,
   type TaskState,
 } from '@omnethry/contracts/planning';
+import type { TaskFields } from '@omnethry/contracts/today';
 import { useDevice } from '../device/context';
 import { t } from '../i18n';
 import { usePlanningPrompts } from './planning-prompts';
@@ -21,14 +22,6 @@ export interface TaskTarget {
   revision: number;
   status: TaskState;
   waitingReason?: string | null;
-}
-
-/** The planning fields a task carries. An update replaces all of them. */
-export interface TaskFields {
-  priority?: number | null;
-  estimateMinutes?: number | null;
-  due?: string | null;
-  planned?: string | null;
 }
 
 export interface ProjectFields {

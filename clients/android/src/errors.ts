@@ -23,6 +23,20 @@ const messages: Partial<Record<string, MessageKey>> = {
   'project.has_open_tasks': 'error.projectOpenTasks',
   'task.reopen_first': 'error.reopenFirst',
   'checklist.full': 'error.checklistFull',
+  'commitment.past': 'error.commitmentPast',
+  'commitment.full': 'error.commitmentFull',
+  'commitment.changed': 'error.changedElsewhere',
+  'commitment.unavailable': 'error.changedElsewhere',
+  'reminder.restricted': 'error.reminderRestricted',
+  'reminder.changed': 'error.changedElsewhere',
+  'reminder.past': 'error.reminderPast',
+  'reminder.no_due': 'error.reminderNoDue',
+  'reminder.full': 'error.reminderFull',
+  'time.invalid': 'error.time',
+  'time.required': 'error.time',
+  'date.required': 'error.required',
+  'hours.order': 'error.hoursOrder',
+  'hours.buffer': 'error.buffer',
   'estimate.invalid': 'error.estimate',
   'date.invalid': 'error.date',
   'text.too_long': 'error.tooLong',
@@ -43,6 +57,10 @@ const messages: Partial<Record<string, MessageKey>> = {
 export function describe(error: unknown): string {
   const code = error instanceof ApiError ? error.code : (error as { code?: string } | null)?.code;
   if (code === 'auth.cancelled') return '';
+  // The clock jumps over that time, and the computer says which one comes next.
+  if (error instanceof ApiError && code === 'time.skipped' && error.suggestion) {
+    return t('error.timeSkipped', { time: error.suggestion.slice(11) });
+  }
   const field = error instanceof ApiError ? Object.values(error.fields)[0]?.[0] : undefined;
   return t(messages[field ?? ''] ?? messages[code ?? ''] ?? 'error.unexpected');
 }

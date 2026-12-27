@@ -18,6 +18,7 @@ import { fetchRecord, savedNote, type RecordDetail } from './api';
 import { day } from './dates';
 import { DeferChoice } from './defer-choice';
 import { RecordHistory } from './history';
+import { useRecordMenu } from './record-menu';
 import { RecordPlanningPanel } from './record-planning';
 import { LastContact } from './inbox-screen';
 import { LinksPanel } from './links-panel';
@@ -250,6 +251,7 @@ function Details(shown: Shown) {
   const { colors } = useTheme();
   const format = useFormat();
   const act = useAct(shown);
+  const menu = useRecordMenu();
   const [deferring, setDeferring] = useState(false);
   const [copied, setCopied] = useState(false);
   const [linked, setLinked] = useState(false);
@@ -292,6 +294,7 @@ function Details(shown: Shown) {
       <RecordFiles record={record} offline={offline} reload={reload} />
 
       <Panel title={t('record.actions')}>
+        <Button label={t('menu.all')} disabled={offline} onPress={() => menu.open(record.id)} />
         {trashed ? (
           <Button label={t('triage.restore')} disabled={disabled} onPress={() => void act(triage.restore)} />
         ) : (

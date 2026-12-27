@@ -129,6 +129,9 @@ export const host = {
       'GET /health/ready': () => [200, { status: 'ok' }],
       'POST /api/v1/pairings/redeem': () => [200, { ...token(), deviceId: phoneId, installationId, epoch }],
       'POST /api/v1/device/token': () => [200, token()],
+      // A day with nothing in it, for the screen the app opens on.
+      'GET /api/v1/today': () => [200, emptyDay()],
+      'GET /api/v1/reminders': () => [200, { items: [], nextAt: null }],
       'GET /api/v1/capabilities': () => [
         200,
         { installationId, epoch, contractVersion: 1, minimumContractVersion: 1, addresses: ['192.168.0.10:5443'] },
@@ -150,6 +153,33 @@ export const host = {
     );
   },
 };
+
+const nothing = () => ({ items: [], total: 0 });
+
+export const emptyDay = () => ({
+  date: '2026-05-01',
+  today: '2026-05-01',
+  zone: 'UTC',
+  generatedAt: '2026-05-01T10:00:00Z',
+  commitments: [],
+  offerAgain: [],
+  remaining: nothing(),
+  pastDue: nothing(),
+  plannedEarlier: nothing(),
+  completed: nothing(),
+  timeline: [],
+  capacity: {
+    configured: true,
+    demandMinutes: 0,
+    unestimated: 0,
+    overdueMinutes: 0,
+    overdueUnestimated: 0,
+    availableMinutes: 0,
+  },
+  inboxCount: 0,
+  due: [],
+  nextChangeAt: null,
+});
 
 let ids = 0;
 

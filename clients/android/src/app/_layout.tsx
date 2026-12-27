@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { LockProvider } from '../lock';
 import { LensProvider } from '../records/lens';
 import { PlanningPromptsProvider } from '../records/planning-prompts';
+import { RecordMenuProvider } from '../records/record-menu';
 import { TriageProvider } from '../records/triage';
 import { ThemeProvider, useTheme } from '../theme';
 import { Body, Button, Panel, Screen, styles } from '../ui';
@@ -67,8 +68,10 @@ export default function RootLayout() {
           <PlanningPromptsProvider>
             <TriageProvider>
               <LensProvider>
-                <Navigation />
-                <ShareReceiver />
+                <RecordMenuProvider>
+                  <Navigation />
+                  <ShareReceiver />
+                </RecordMenuProvider>
               </LensProvider>
             </TriageProvider>
           </PlanningPromptsProvider>

@@ -1,7 +1,7 @@
 import { estimateMessage, type ProjectState, type ProjectSummary, type TaskState } from '@omnethry/contracts/planning';
 import type { MessageKey } from '@omnethry/design';
 import { t } from '../i18n';
-import { day } from './dates';
+import { clockText, day } from './dates';
 
 export const statusKey = (status: TaskState): MessageKey => `task.status.${status}`;
 
@@ -32,6 +32,7 @@ export interface Facts {
   priority?: number | string | null;
   estimateMinutes?: number | string | null;
   due?: string | null;
+  dueTime?: { time: string; zone: string } | null;
   planned?: string | null;
   projectTitle?: string | null;
   checklistDone?: number | string | null;
@@ -40,14 +41,21 @@ export interface Facts {
   note?: string | null;
 }
 
+/** The time as its own zone has it, naming the zone where that is not the owner's. */
+function dueText(due: string, time: Facts['dueTime'], region?: string, zone?: string): string {
+  if (!time) return t('task.dueOn', { date: day(due, region) });
+  const values = { date: day(due, region), time: clockText(time.time, region), zone: time.zone };
+  return t(time.zone === zone ? 'task.dueAt' : 'task.dueAtZone', values);
+}
+
 /** Those details on one line. */
-export const factsLine = (facts: Facts, region?: string): string =>
+export const factsLine = (facts: Facts, region?: string, zone?: string): string =>
   [
     facts.status ? t(statusLabelKey(facts.status)) : null,
     facts.priority ? t(priorityKey(facts.priority)) : null,
     facts.estimateMinutes ? estimateText(Number(facts.estimateMinutes)) : null,
     facts.planned ? t('task.plannedOn', { date: day(facts.planned, region) }) : null,
-    facts.due ? t('task.dueOn', { date: day(facts.due, region) }) : null,
+    facts.due ? dueText(facts.due, facts.dueTime, region, zone) : null,
     facts.checklistTotal
       ? t('task.checklistCount', { done: Number(facts.checklistDone ?? 0), total: Number(facts.checklistTotal) })
       : null,

@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { useTheme } from '../theme';
 import { Body, Button, Field, Panel, Select, styles } from '../ui';
 import { fetchMembers, fetchPlanning, fetchRecord } from './api';
+import { useRecordMenu } from './record-menu';
 import { DateField } from './date-field';
 import { NewTask } from './new-task';
 import { usePlanningChanges, type ProjectFields } from './planning-changes';
@@ -96,6 +97,7 @@ function Members({ recordId, revision, changed, open, ...shown }: Shown & { open
   const { link } = useDevice();
   const { colors } = useTheme();
   const router = useRouter();
+  const menu = useRecordMenu();
   const owner = useOwner();
   const changes = usePlanningChanges();
   const { perform } = useTriage();
@@ -175,12 +177,17 @@ function Members({ recordId, revision, changed, open, ...shown }: Shown & { open
               {[
                 member.kind === 'task' ? null : t(kindLabel(member.kind)),
                 member.archived ? t('record.archivedState') : null,
-                factsLine(member, owner?.region),
+                factsLine(member, owner?.region, owner?.timeZone),
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
           </Pressable>
+          <Button
+            label="⋯"
+            accessibilityLabel={t('menu.open', { title: member.title })}
+            onPress={() => menu.open(member.id)}
+          />
           {!shown.disabled && (
             <View style={styles.actions}>
               <Button

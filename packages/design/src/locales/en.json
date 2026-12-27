@@ -1079,6 +1079,7 @@
   "add.reminderHint": "This makes a task with a reminder on it.",
   "add.reminderIncomplete": "Enter what to remember, a date and a time.",
   "menu.more": "Actions",
+  "menu.all": "More actions",
   "menu.open": "Actions for {title}",
   "menu.openRecord": "Open",
   "menu.pin": "Commit to it today",
@@ -1136,5 +1137,14 @@
   "error.time": "Enter a time such as 09:00.",
   "error.hoursOrder": "Each day must end after it starts.",
   "error.buffer": "Enter a buffer from 0 to 1440 minutes.",
-  "planning.save": "Save"
+  "planning.save": "Save",
+  "phone.today.unestimated": "{count} without an estimate",
+  "phone.today.inbox": "Inbox: {count}",
+  "phone.today.more": "{count} more in Tasks",
+  "phone.today.dueCount": "Reminders waiting: {count}",
+  "phone.today.offline": "The computer cannot be reached. This is the last Today read from it, and nothing can be changed.",
+  "phone.today.none": "Today has not been read from the computer yet.",
+  "phone.today.showDay": "Show that day",
+  "phone.today.timePlaceholder": "Hours:minutes, such as 09:00",
+  "phone.reminder.notify": "Notify this phone"
 }

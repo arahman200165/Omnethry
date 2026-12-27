@@ -54,6 +54,13 @@ export const fetchRevision = (link: HostLink, id: string, revisionId: string) =>
 export const fetchPlanning = (link: HostLink, id: string) =>
   call(link.client.GET('/api/v1/records/{id}/planning', { params: { path: { id } } }));
 
+export const fetchToday = (link: HostLink, date?: string) =>
+  call(link.client.GET('/api/v1/today', { params: { query: date ? { date } : {} } }));
+
+export const fetchDue = (link: HostLink) => call(link.client.GET('/api/v1/reminders'));
+
+export const fetchHours = (link: HostLink) => call(link.client.GET('/api/v1/planning/hours'));
+
 export const fetchProjects = (link: HostLink) => call(link.client.GET('/api/v1/projects')).then((list) => list.items);
 
 export const fetchMembers = (link: HostLink, id: string) =>

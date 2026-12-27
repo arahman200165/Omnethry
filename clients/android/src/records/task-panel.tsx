@@ -6,6 +6,7 @@ import {
   type ChecklistItem,
   type TaskInfo,
 } from '@omnethry/contracts/planning';
+import { taskFields, type RecordPlanning, type TaskFields } from '@omnethry/contracts/today';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -14,8 +15,9 @@ import { useFormat } from '../format';
 import { t } from '../i18n';
 import { Body, Button, Checkbox, Field, Panel, Select, styles } from '../ui';
 import { DateField } from './date-field';
+import { DueEditor } from './due-editor';
 import { NewTask } from './new-task';
-import { usePlanningChanges, type TaskFields } from './planning-changes';
+import { usePlanningChanges } from './planning-changes';
 import { estimateText, priorityKey, statusKey } from './planning-text';
 
 interface Shown {
@@ -29,7 +31,7 @@ interface Shown {
 }
 
 /** A task's state, what it is planned by and its checklist. */
-export function TaskPanel({ due, ...shown }: Shown & { due: string | null }) {
+export function TaskPanel({ planning, ...shown }: Shown & { planning: RecordPlanning }) {
   const { recordId, revision, task, changed } = shown;
   const router = useRouter();
   const format = useFormat();
@@ -38,19 +40,14 @@ export function TaskPanel({ due, ...shown }: Shown & { due: string | null }) {
   const [linking, setLinking] = useState(false);
   const [minutes, setMinutes] = useState<string | null>(null);
   const done = finished(task.status);
-  const before: TaskFields = {
-    priority: task.priority ? Number(task.priority) : null,
-    estimateMinutes: task.estimateMinutes ? Number(task.estimateMinutes) : null,
-    due,
-    planned: task.planned ?? null,
-  };
+  const before = taskFields(planning);
 
   const to = (status: TaskInfo['status']) =>
     void changes
       .status({ id: recordId, revision, status: task.status, waitingReason: task.waitingReason }, status)
       .then(changed);
 
-  const set = async (patch: TaskFields) => {
+  const set = async (patch: Partial<TaskFields>) => {
     const saved = await changes.update(recordId, revision, { ...before, ...patch }, before);
     changed();
     return saved;
@@ -101,7 +98,12 @@ export function TaskPanel({ due, ...shown }: Shown & { due: string | null }) {
             if (!disabled) void set({ priority: value ? Number(value) : null });
           }}
         />
-        <DateField label={t('task.due')} value={due} disabled={disabled} onSave={(date) => set({ due: date })} />
+        <DueEditor
+          value={before}
+          repeats={planning.dueTime?.repeats ?? false}
+          disabled={disabled}
+          onSave={(due) => set(due)}
+        />
         <DateField
           label={t('task.planned')}
           value={before.planned ?? null}

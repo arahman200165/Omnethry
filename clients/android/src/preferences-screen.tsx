@@ -7,6 +7,7 @@ import { store } from './device/store';
 import { describe } from './errors';
 import { useFormat } from './format';
 import { t } from './i18n';
+import { WorkingHoursPanel } from './today/working-hours';
 import { Body, Button, Panel, Screen, Select } from './ui';
 
 type Values = PreferencesView['values'];
@@ -194,6 +195,7 @@ export function PreferencesScreen() {
         />
         {saved && <Body muted>{t('preferences.saved')}</Body>}
       </Panel>
+      <WorkingHoursPanel />
     </Screen>
   );
 }

@@ -7,6 +7,7 @@ import { HostIndicator } from '../../host-status';
 import { t } from '../../i18n';
 import { Icon } from '../../icon';
 import { useTheme } from '../../theme';
+import { useDueCount } from '../../today/use-due-count';
 import { styles } from '../../ui';
 import { useHeader } from '../../use-header';
 
@@ -24,6 +25,7 @@ export default function TabsLayout() {
   const header = useHeader();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
+  const due = useDueCount();
   // Room for the icon and a label that grows with the system text size.
   const tabBarHeight = touchTarget + spacing.xs + fontSize.small * fontScale + insets.bottom;
 
@@ -49,6 +51,9 @@ export default function TabsLayout() {
               // More has its own stack, which draws its own headers.
               headerShown: name !== 'more',
               tabBarIcon: () => <Icon name={icon} color={colors[icon]} />,
+              tabBarBadge: name === 'index' && due ? due : undefined,
+              tabBarAccessibilityLabel:
+                name === 'index' && due ? `${t(label)}. ${t('phone.today.dueCount', { count: due })}` : undefined,
             }}
           />
         ))}

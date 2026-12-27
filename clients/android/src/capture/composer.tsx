@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { longestText, queue, type QueueState } from '../queue/queue';
 import { uploads } from '../queue/uploads';
 import { useTheme } from '../theme';
+import { AddSheet } from '../today/add-sheet';
 import { Body, Button, Field, Sheet, styles } from '../ui';
 import { useProjects } from '../records/use-projects';
 import { CapturePlanFields, noPlan, planFields, planReady } from './capture-planning';
@@ -54,6 +55,7 @@ export function Composer({ bottom }: { bottom: number }) {
   const { colors } = useTheme();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   // Kept when the editor is closed, so that nothing typed is lost by accident.
   const [text, setText] = useState('');
   const [plan, setPlan] = useState(noPlan);
@@ -133,14 +135,33 @@ export function Composer({ bottom }: { bottom: number }) {
         </View>
       )}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('capture.title')}
-        onPress={() => setOpen(true)}
-        style={[own.button, { backgroundColor: colors.accent }]}
-      >
-        <Text style={[own.buttonText, { color: colors.onAccent }]}>{t('capture.open')}</Text>
-      </Pressable>
+      <View style={own.buttons}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setAdding(true)}
+          style={[own.button, own.other, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong }]}
+        >
+          <Text style={[own.buttonText, { color: colors.text }]}>{t('add.open')}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('capture.title')}
+          onPress={() => setOpen(true)}
+          style={[own.button, { backgroundColor: colors.accent }]}
+        >
+          <Text style={[own.buttonText, { color: colors.onAccent }]}>{t('capture.open')}</Text>
+        </Pressable>
+      </View>
+
+      {adding && (
+        <AddSheet
+          onClose={() => setAdding(false)}
+          onCapture={() => {
+            setAdding(false);
+            setOpen(true);
+          }}
+        />
+      )}
 
       {open && (
         <Sheet title={t('capture.title')} onClose={() => setOpen(false)}>
@@ -204,4 +225,6 @@ const own = StyleSheet.create({
     elevation: 4,
   },
   buttonText: { fontSize: fontSize.body },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.s },
+  other: { borderWidth: 1 },
 });

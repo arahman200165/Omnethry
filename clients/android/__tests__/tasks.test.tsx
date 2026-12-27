@@ -51,7 +51,10 @@ const task = (status: string, over: object = {}) => ({
 /** A task record on the computer, and what planning says about it. */
 function hasTask(info: object) {
   host.routes['GET /api/v1/records/t1'] = () => [200, detail('t1', 'task', 'Synthetic task')];
-  host.routes['GET /api/v1/records/t1/planning'] = () => [200, { task: info, contents: null, project: null }];
+  host.routes['GET /api/v1/records/t1/planning'] = () => [
+    200,
+    { task: info, contents: null, project: null, reminders: [], pinnedOn: [] },
+  ];
 }
 
 /** Every command is applied, each leaving the next revision. */
@@ -264,6 +267,8 @@ describe('a project', () => {
       {
         task: null,
         project: null,
+        reminders: [],
+        pinnedOn: [],
         contents: { status: 'active', outcome: '', targetDate: null, counts: { open: 1, waiting: 0, done: 0 } },
       },
     ];

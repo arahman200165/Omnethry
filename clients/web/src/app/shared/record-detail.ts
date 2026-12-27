@@ -120,7 +120,7 @@ import { RecordTags } from './record-tags';
 
       <div class="actions" role="group" [attr.aria-label]="'record.actions' | t">
         <button type="button" class="button" aria-haspopup="dialog" (click)="recordMenu.open(record.id)">
-          {{ 'menu.more' | t }}
+          {{ 'menu.all' | t }}
         </button>
         @if (record.trashedAt) {
           <button type="button" class="button primary" [disabled]="busy()" (click)="restore()">

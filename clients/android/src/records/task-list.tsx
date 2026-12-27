@@ -22,6 +22,7 @@ import { DateField } from './date-field';
 import { NewTask } from './new-task';
 import { usePlanningChanges } from './planning-changes';
 import { factsLine, priorityKey, projectName, statusKey } from './planning-text';
+import { useRecordMenu } from './record-menu';
 import { useProjects } from './use-projects';
 import { useTaskSearch } from './use-task-search';
 
@@ -83,6 +84,7 @@ export function TaskList({
   header: ReactNode;
 }) {
   const router = useRouter();
+  const menu = useRecordMenu();
   const { colors } = useTheme();
   const owner = useOwner();
   const changes = usePlanningChanges();
@@ -343,6 +345,13 @@ export function TaskList({
                     })}
                     disabled={changes.busy}
                     onPress={() => finish(item)}
+                  />
+                )}
+                {!chosen && (
+                  <Button
+                    label="⋯"
+                    accessibilityLabel={t('menu.open', { title: item.title.text })}
+                    onPress={() => menu.open(item.id)}
                   />
                 )}
               </View>

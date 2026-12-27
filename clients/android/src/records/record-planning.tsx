@@ -1,15 +1,17 @@
-import { choosable, type ProjectSummary, type RecordPlanning } from '@omnethry/contracts/planning';
+import { choosable, type ProjectSummary } from '@omnethry/contracts/planning';
+import { taskFields, type RecordPlanning } from '@omnethry/contracts/today';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDevice, useFollow } from '../device/context';
 import { describe } from '../errors';
 import { t } from '../i18n';
 import { Body, Button, Panel, Select } from '../ui';
 import { fetchPlanning, fetchProjects, type RecordDetail } from './api';
-import { DateField } from './date-field';
+import { DueEditor } from './due-editor';
 import { usePlanningChanges } from './planning-changes';
 import { projectName } from './planning-text';
 import { ProjectPanel } from './project-panel';
 import { TaskPanel } from './task-panel';
+import { ReminderPanel } from '../today/reminder-panel';
 
 /**
  * Everything planning knows about one record: the task or project it is, the project it belongs to,
@@ -50,7 +52,8 @@ export function RecordPlanningPanel({
       });
   }, [link, id]);
 
-  useFollow(['record'], load);
+  // A reminder dismissed or snoozed changes no revision.
+  useFollow(['record', 'planning'], load);
   // A new revision means something was changed, here or elsewhere.
   useEffect(load, [load, revision, kind]);
 
@@ -78,7 +81,7 @@ export function RecordPlanningPanel({
           recordId={id}
           revision={revision}
           task={planning.task}
-          due={planning.due ?? null}
+          planning={planning}
           disabled={disabled}
           changed={after}
         />
@@ -96,12 +99,13 @@ export function RecordPlanningPanel({
       {kind !== 'project' && !trashed && (
         <Panel>
           {kind === 'capture' && (
-            <DateField
-              label={t('task.due')}
-              value={planning.due ?? null}
+            <DueEditor
+              value={taskFields(planning)}
+              repeats={planning.dueTime?.repeats ?? false}
               disabled={disabled || changes.busy}
               onSave={async (due) => {
-                const saved = await changes.update(id, revision, { due }, { due: planning.due ?? null });
+                const before = taskFields(planning);
+                const saved = await changes.update(id, revision, { ...before, ...due }, before);
                 after();
                 return saved;
               }}
@@ -121,6 +125,16 @@ export function RecordPlanningPanel({
             }}
           />
         </Panel>
+      )}
+      {record.sensitivity !== 'restricted' && !trashed && (
+        <ReminderPanel
+          recordId={id}
+          revision={revision}
+          reminders={planning.reminders}
+          dated={!!planning.due && (kind === 'task' || kind === 'capture')}
+          disabled={disabled}
+          changed={after}
+        />
       )}
     </>
   );

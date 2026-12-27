@@ -27,6 +27,7 @@ import { factsLine, priorityKey, statusLabelKey } from './planning-text';
 import { useRecentSearches } from './recent-searches';
 import { kindLabel } from './record-row';
 import { SearchOptions } from './search-options';
+import { useRecordMenu } from './record-menu';
 import { useProjects } from './use-projects';
 
 /** The search in progress. The Library keeps it, so that it is still there on coming back. */
@@ -65,6 +66,7 @@ export function SearchView({
 }) {
   const { link } = useDevice();
   const router = useRouter();
+  const menu = useRecordMenu();
   const { colors } = useTheme();
   const owner = useOwner();
   const format = useFormat();
@@ -381,6 +383,11 @@ export function SearchView({
                   title: row.item.title.text,
                 })}
                 onPress={() => pin(row.item.id)}
+              />
+              <Button
+                label="⋯"
+                accessibilityLabel={t('menu.open', { title: row.item.title.text })}
+                onPress={() => menu.open(row.item.id)}
               />
             </View>
           </>

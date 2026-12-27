@@ -8,7 +8,7 @@ import { Body, Button } from '../ui';
 import { noteSessions } from './sessions';
 
 /** Starts a note. It is created on the computer as soon as something is typed, so it needs one. */
-export function NewNoteButton() {
+export function NewNoteButton({ onStarted }: { onStarted?: () => void }) {
   const { link, host } = useDevice();
   const router = useRouter();
   const { lens } = useLens();
@@ -20,6 +20,7 @@ export function NewNoteButton() {
       const tags = await tagsForNew(link!, lens);
       const id = native.randomUuid();
       noteSessions.begin(link!, id, tags);
+      onStarted?.();
       router.push({ pathname: '/record/[id]', params: { id } });
     });
 

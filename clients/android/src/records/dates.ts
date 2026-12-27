@@ -1,5 +1,7 @@
 /** Civil dates, `yyyy-mm-dd`, in the owner's time zone rather than this phone's. */
 
+import { addDays, clockText, zoned } from '@omnethry/contracts/time';
+
 const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 export function today(timeZone?: string, now = new Date()): string {
@@ -21,11 +23,22 @@ export function today(timeZone?: string, now = new Date()): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-export function addDays(date: string, days: number): string {
-  const moved = new Date(`${date}T00:00:00Z`);
-  moved.setUTCDate(moved.getUTCDate() + days);
-  return moved.toISOString().slice(0, 10);
+export { addDays, clockText };
+
+/** The clock time an instant has in the owner's zone. */
+export function timeOf(instant: string, timeZone?: string, region?: string): string {
+  let found: string;
+  try {
+    found = zoned(instant, timeZone).time;
+  } catch {
+    found = zoned(instant).time;
+  }
+  return clockText(found, region);
 }
+
+/** An instant's date and time as words, where the owner is. */
+export const moment = (instant: string, timeZone?: string, region?: string): string =>
+  `${day(today(timeZone, new Date(instant)), region)}, ${timeOf(instant, timeZone, region)}`;
 
 /** The next day the owner's week starts on. */
 export function nextWeek(from: string, weekStart = 'monday'): string {

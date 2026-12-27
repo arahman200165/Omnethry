@@ -3,8 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Thumbnail } from '../files/record-files';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
+import { Button } from '../ui';
 import type { RecordSummary } from './api';
 import { day } from './dates';
+import { useRecordMenu } from './record-menu';
 
 export const kindLabel = (kind: string): MessageKey =>
   kind === 'capture' || kind === 'note' || kind === 'task' || kind === 'project'
@@ -29,6 +31,7 @@ export function RecordRow({
   onLongPress?: () => void;
 }) {
   const { colors } = useTheme();
+  const menu = useRecordMenu();
   const selecting = selected !== undefined;
   const until = record.inbox?.state === 'deferred' ? record.inbox.until : null;
   const meta = [
@@ -43,35 +46,44 @@ export function RecordRow({
     .join(' · ');
 
   return (
-    <Pressable
-      accessibilityRole={selecting ? 'checkbox' : 'button'}
-      accessibilityState={selecting ? { checked: selected } : undefined}
-      accessibilityLabel={`${record.title}. ${meta}`}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={[own.row, { backgroundColor: colors.surface, borderColor: selected ? colors.focus : colors.border }]}
-    >
-      {selecting && (
-        <View style={[own.box, { borderColor: selected ? colors.focus : colors.borderStrong }]}>
-          {selected && <View style={[own.tick, { backgroundColor: colors.focus }]} />}
-        </View>
-      )}
-      {record.thumbnail ? <Thumbnail id={record.thumbnail} /> : null}
-      <View style={own.words}>
-        <Text numberOfLines={2} style={[own.title, { color: colors.text }]}>
-          {record.title}
-        </Text>
-        {record.preview && record.preview !== record.title ? (
-          <Text numberOfLines={2} style={[own.meta, { color: colors.textMuted }]}>
-            {record.preview}
+    <View style={[own.row, { backgroundColor: colors.surface, borderColor: selected ? colors.focus : colors.border }]}>
+      <Pressable
+        accessibilityRole={selecting ? 'checkbox' : 'button'}
+        accessibilityState={selecting ? { checked: selected } : undefined}
+        accessibilityLabel={`${record.title}. ${meta}`}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        style={own.open}
+      >
+        {selecting && (
+          <View style={[own.box, { borderColor: selected ? colors.focus : colors.borderStrong }]}>
+            {selected && <View style={[own.tick, { backgroundColor: colors.focus }]} />}
+          </View>
+        )}
+        {record.thumbnail ? <Thumbnail id={record.thumbnail} /> : null}
+        <View style={own.words}>
+          <Text numberOfLines={2} style={[own.title, { color: colors.text }]}>
+            {record.title}
           </Text>
-        ) : null}
-        <Text style={[own.meta, { color: colors.textMuted }]}>{meta}</Text>
-        {record.tags?.length ? (
-          <Text style={[own.meta, { color: colors.textMuted }]}>{record.tags.join(', ')}</Text>
-        ) : null}
-      </View>
-    </Pressable>
+          {record.preview && record.preview !== record.title ? (
+            <Text numberOfLines={2} style={[own.meta, { color: colors.textMuted }]}>
+              {record.preview}
+            </Text>
+          ) : null}
+          <Text style={[own.meta, { color: colors.textMuted }]}>{meta}</Text>
+          {record.tags?.length ? (
+            <Text style={[own.meta, { color: colors.textMuted }]}>{record.tags.join(', ')}</Text>
+          ) : null}
+        </View>
+      </Pressable>
+      {!selecting && (
+        <Button
+          label="⋯"
+          accessibilityLabel={t('menu.open', { title: record.title })}
+          onPress={() => menu.open(record.id)}
+        />
+      )}
+    </View>
   );
 }
 
@@ -85,6 +97,7 @@ const own = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.panel,
   },
+  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   words: { flex: 1, gap: spacing.xs },
   title: { fontSize: fontSize.body },
   meta: { fontSize: fontSize.small },
