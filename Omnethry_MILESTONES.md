@@ -137,6 +137,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Projects with outcome, ordered tasks, counts and archive choices.
 - Convert a capture in place and create a linked second action. Keyword ordering by priority, estimate and planned date.
 - From M07: add the project filter to search and saved views.
+- Added 2026-12-27: project status and any-record membership; priority P1 to P4; a web task board; descriptions with note editing and history; every task field in search and saved views; bulk project, status, priority and planned date; an optional project and due date in the capture composer. Tasks and projects sit inside Library (decisions 0026 to 0028).
 - **Done when:** every state transition and correction is covered by tests on both clients.
 
 ### M10 — Today and reminders

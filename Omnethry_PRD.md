@@ -60,7 +60,7 @@ Every view supports keyboard operation and has loading, empty, error, stale, loc
 
 ### Capture and inbox
 
-- Accept a line, multiline text, URL or shared text without a form. Preserve line breaks and source. A title, project, due date and tag are optional, and an unclassified fragment is valid indefinitely.
+- Accept a line, multiline text, URL or shared text without a form. Preserve line breaks and source. A title, project, due date and tag are optional, and an unclassified fragment is valid indefinitely. A capture whose chosen project is gone or closed when it arrives is kept without it, and says so.
 - Accept a JPEG, PNG or PDF up to 25 MiB per capture. A file alone is sufficient. An oversized file leaves the draft intact with a remedy. Content that does not match its type is rejected.
 - Distinguish local save, sending, stored on host, attachment pending, needs review and failed. Show the last successful server contact.
 - Convert a capture to a note or task in place (same ID, source and links), archive it, defer resurfacing or trash it. Create a linked second action from it.
@@ -75,9 +75,12 @@ Every view supports keyboard operation and has loading, empty, error, stale, loc
 
 ### Tasks and planning
 
-- A task has a title, description, one project, estimate, priority, due date, planned date, waiting reason, checklist and completion. Checklist items never count as tasks.
-- Task states are Open, Doing, Waiting, Done and Cancelled. Open, Doing and Waiting move among themselves or to a terminal state. Waiting requires a reason or a linked contact. Reopen returns to Open and records a correction. Completing with unfinished checklist items asks for confirmation. Archive is independent of status. Restoring a trashed task never replays external effects.
-- A project owns an outcome statement, optional target date and ordered task view with open and waiting counts. Archiving a project with open tasks asks whether to detach, move or archive them.
+- A task has a title, description, one project, estimate, priority, due date, planned date, waiting reason, checklist and completion. Checklist items never count as tasks. The description is Markdown with the same editing, drafts, collision handling and history as a note.
+- Priority is none or P1 to P4. Open work is listed by priority, then remaining estimate (smallest first), then planned date, with blanks last.
+- A task turned back into a capture keeps its task details, unseen, and shows them again if it becomes a task.
+- Task states are Open, Doing, Waiting, Done and Cancelled. Open, Doing and Waiting move among themselves or to a terminal state. Waiting requires a reason or a linked contact, and leaving Waiting clears the reason. A finished task changes state only by Reopen, which returns to Open and records a correction. Completing with unfinished checklist items asks for confirmation. Archive is independent of status. Restoring a trashed task never replays external effects.
+- A project owns an outcome statement, optional description and target date, and an ordered view with open and waiting counts. It is Active, On hold, Completed or Cancelled, and archive is separate. Any task, note or capture can belong to one project. A closed project takes nothing new.
+- On hold hides a project's open tasks from the default task list and board. Completing, cancelling, archiving or trashing a project with open tasks asks whether to detach them, move them or end them the same way.
 - Today shows up to three pinned commitments (a fourth asks for a swap), remaining planned items, overdue obligations and available time. Unestimated items are counted separately.
 - Create, resize and move time blocks in day and week views, with overlap and capacity shown before confirmation. Warnings can be acknowledged.
 - Date-only deadlines float on a civil date. A planned date is a preference, a block occupies an interval, a reminder is a delivery request and a timed deadline is an instant with its original zone. None is silently derived or moved from another. Intervals are half-open.
