@@ -1,0 +1,379 @@
+using Npgsql;
+using NpgsqlTypes;
+
+namespace Omnethry.Corpus;
+
+/// <summary>
+/// What was written, and enough about it to ask questions that have answers. The same seed and
+/// size give the same data.
+/// </summary>
+public sealed record Corpus(
+    int Seed,
+    int Records,
+    int Relations,
+    int Revisions,
+    IReadOnlyList<string> CommonWords,
+    IReadOnlyList<string> Words,
+    IReadOnlyList<string> RareWords,
+    IReadOnlyList<string> Phrases,
+    IReadOnlyList<Guid> Ids,
+    IReadOnlyList<Guid> Tags);
+
+/// <summary>
+/// Writes synthetic records straight into the tables, far faster than a command each could, with the
+/// shape of a heavily used installation: captures, notes and tasks, tags, links and note history.
+/// The search index is left empty, to be built the way the owner would build it.
+/// </summary>
+public static class CorpusGenerator
+{
+    private static readonly DateTime Start = new(2022, 12, 27, 0, 0, 0, DateTimeKind.Utc);
+    private const int Minutes = 4 * 365 * 24 * 60;
+
+    private static readonly string[] Common =
+    [
+        "report", "meeting", "invoice", "garden", "kitchen", "review", "plan", "budget", "travel", "health",
+        "project", "idea", "list", "call", "order", "repair", "renew", "letter", "school", "bicycle",
+        "warranty", "receipt", "recipe", "running", "reading", "painting", "insurance", "account", "window",
+        "table", "coffee", "paper", "music", "doctor", "train", "market", "water", "light", "family", "friend",
+    ];
+
+    private static readonly string[] Syllables =
+    [
+        "ba", "co", "du", "fe", "gi", "ha", "jo", "ka", "lu", "me", "ni", "po", "ra", "se", "ti", "vo", "wa",
+        "ze", "cha", "shu", "tra", "plo", "ens", "ard", "ill", "orm", "ant", "ust",
+    ];
+
+    public static async Task<Corpus> WriteAsync(
+        string connectionString, Guid ownerId, int records, int seed, CancellationToken cancellationToken)
+    {
+        var random = new Random(seed);
+        var vocabulary = Vocabulary(random, 20_000);
+        var rare = Enumerable.Range(0, 20).Select(i => $"qorvex{Letters(i)}").ToList();
+        var phrases = new List<string>();
+        var device = Guid.Parse("0193f000-0000-7000-8000-000000000001");
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        var tags = await TagsAsync(connection, ownerId, random, vocabulary, cancellationToken);
+        var made = Enumerable.Range(0, records).Select(i =>
+        {
+            var at = Start.AddMinutes((long)i * Minutes / records).AddSeconds(random.Next(60));
+            // A fifth are tasks, two fifths notes and two fifths captures.
+            var kind = (i % 5) switch { 0 => "task", 1 or 2 => "note", _ => "capture" };
+            return new Made(Id(random, at), kind, at, i);
+        }).ToList();
+
+        // Each rare word goes into a handful of records and nowhere else.
+        var planted = made.Where(m => m.Index % Math.Max(1, records / (rare.Count * 5)) == 3)
+            .Select((m, n) => (m.Index, Word: rare[n % rare.Count]))
+            .ToDictionary(p => p.Index, p => p.Word);
+
+        var texts = new Dictionary<int, (string Title, string Text, string? Body)>();
+        foreach (var record in made)
+        {
+            var title = Sentence(random, vocabulary, random.Next(2, 7));
+            var captured = Sentence(random, vocabulary, random.Next(5, 40));
+            string? body = null;
+            if (record.Kind == "note")
+            {
+                // Mostly a few paragraphs, with a long one now and then.
+                var length = random.Next(200) == 0 ? random.Next(3000, 6000) : random.Next(30, 300);
+                body = Sentence(random, vocabulary, length);
+            }
+
+            if (planted.TryGetValue(record.Index, out var word))
+            {
+                captured = $"{captured} {word}";
+                body = body is null ? null : $"{body} {word}";
+            }
+
+            if (phrases.Count < 40 && record.Index % Math.Max(1, records / 50) == 7)
+            {
+                var words = (body ?? captured).Split(' ');
+                var from = random.Next(Math.Max(1, words.Length - 3));
+                phrases.Add(string.Join(' ', words.Skip(from).Take(3)));
+            }
+
+            texts[record.Index] = (title, captured, body);
+        }
+
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at, "
+            + "archived_at, trashed_at) FROM STDIN (FORMAT BINARY)", cancellationToken))
+        {
+            foreach (var record in made)
+            {
+                var sensitivity = random.Next(100) switch { 0 => "restricted", < 6 => "private", _ => "ordinary" };
+                var updated = record.At.AddMinutes(random.Next(60 * 24 * 30));
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(record.Kind, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(texts[record.Index].Title, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(sensitivity, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(1L, NpgsqlDbType.Bigint, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+                await copy.WriteAsync(updated, NpgsqlDbType.TimestampTz, cancellationToken);
+                await WriteAsync(copy, random.Next(10) == 0 ? updated : null, cancellationToken);
+                await WriteAsync(copy, random.Next(50) == 0 ? updated : null, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.capture (entity_id, text, source, captured_at, received_at) FROM STDIN (FORMAT BINARY)",
+            cancellationToken))
+        {
+            // Every capture, and every task and a few notes, which began as one.
+            foreach (var record in made.Where(m => m.Kind != "note" || m.Index % 10 == 1))
+            {
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(texts[record.Index].Text, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(random.Next(2) == 0 ? "web" : "android", NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.inbox_entry (entity_id, owner_id, filed_at, closed_by_conversion, surfaced_at) "
+            + "FROM STDIN (FORMAT BINARY)", cancellationToken))
+        {
+            foreach (var record in made.Where(m => m.Kind == "capture"))
+            {
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await WriteAsync(copy, random.Next(10) < 3 ? null : record.At, cancellationToken);
+                await copy.WriteAsync(false, NpgsqlDbType.Boolean, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        var revised = made.Where(m => m.Kind == "note" && m.Index % 7 == 1).ToList();
+        var versions = revised.ToDictionary(m => m.Index, _ => random.Next(1, 4));
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.note (entity_id, owner_id, body, version, edited_at, device_id, session_started_at, "
+            + "kept_version) FROM STDIN (FORMAT BINARY)", cancellationToken))
+        {
+            foreach (var record in made.Where(m => m.Kind == "note"))
+            {
+                var kept = versions.GetValueOrDefault(record.Index);
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(texts[record.Index].Body!, NpgsqlDbType.Text, cancellationToken);
+                await copy.WriteAsync((long)kept + 1, NpgsqlDbType.Bigint, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+                await copy.WriteAsync(device, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+                await copy.WriteAsync((long)kept, NpgsqlDbType.Bigint, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        var revisions = 0;
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.note_revision (id, entity_id, owner_id, version, title, body, authored_at, device_id, "
+            + "pinned) FROM STDIN (FORMAT BINARY)", cancellationToken))
+        {
+            foreach (var record in revised)
+            {
+                for (var version = 1; version <= versions[record.Index]; version++, revisions++)
+                {
+                    // An earlier version says mostly the same, with some words since removed.
+                    var body = $"{texts[record.Index].Body} {Sentence(random, vocabulary, random.Next(3, 30))}";
+                    await copy.StartRowAsync(cancellationToken);
+                    await copy.WriteAsync(Id(random, record.At), NpgsqlDbType.Uuid, cancellationToken);
+                    await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                    await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                    await copy.WriteAsync((long)version, NpgsqlDbType.Bigint, cancellationToken);
+                    await copy.WriteAsync(texts[record.Index].Title, NpgsqlDbType.Varchar, cancellationToken);
+                    await copy.WriteAsync(body, NpgsqlDbType.Text, cancellationToken);
+                    await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+                    await copy.WriteAsync(device, NpgsqlDbType.Uuid, cancellationToken);
+                    await copy.WriteAsync(false, NpgsqlDbType.Boolean, cancellationToken);
+                }
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY planning.task (entity_id, owner_id, state, created_at) FROM STDIN (FORMAT BINARY)",
+            cancellationToken))
+        {
+            foreach (var record in made.Where(m => m.Kind == "task"))
+            {
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync("open", NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.tag_membership (entity_id, tag_id, owner_id) FROM STDIN (FORMAT BINARY)",
+            cancellationToken))
+        {
+            foreach (var record in made)
+            {
+                var chosen = Enumerable.Range(0, random.Next(4)).Select(_ => tags[Skewed(random, tags.Count)])
+                    .Distinct();
+                foreach (var tag in chosen)
+                {
+                    await copy.StartRowAsync(cancellationToken);
+                    await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                    await copy.WriteAsync(tag, NpgsqlDbType.Uuid, cancellationToken);
+                    await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                }
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        // Two and a half links for every record.
+        var relations = records * 5 / 2;
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.relation (owner_id, from_id, predicate, to_id, origin, created_at) "
+            + "FROM STDIN (FORMAT BINARY)", cancellationToken))
+        {
+            var seen = new HashSet<(int, int)>();
+            while (seen.Count < relations && seen.Count < (long)records * (records - 1))
+            {
+                var (from, to) = (random.Next(records), random.Next(records));
+                if (from == to || !seen.Add((from, to)))
+                {
+                    continue;
+                }
+
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(made[from].Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync("references", NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(made[to].Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync("manual", NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(made[from].At, NpgsqlDbType.TimestampTz, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+            relations = seen.Count;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new Corpus(
+            seed,
+            records,
+            relations,
+            revisions,
+            Common,
+            [.. Enumerable.Range(0, 200).Select(_ => vocabulary[random.Next(200, 3000)])],
+            rare,
+            phrases,
+            [.. Enumerable.Range(0, 20).Select(_ => made[random.Next(records)].Id)],
+            [.. tags.Take(20)]);
+    }
+
+    private sealed record Made(Guid Id, string Kind, DateTime At, int Index);
+
+    private static async Task WriteAsync(
+        NpgsqlBinaryImporter copy, DateTime? value, CancellationToken cancellationToken)
+    {
+        if (value is { } time)
+        {
+            await copy.WriteAsync(time, NpgsqlDbType.TimestampTz, cancellationToken);
+        }
+        else
+        {
+            await copy.WriteNullAsync(cancellationToken);
+        }
+    }
+
+    private static async Task<List<Guid>> TagsAsync(
+        NpgsqlConnection connection, Guid ownerId, Random random, List<string> vocabulary,
+        CancellationToken cancellationToken)
+    {
+        var tags = new List<(Guid Id, string Path)>();
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var root in Common.Take(20))
+        {
+            paths.Add(root);
+        }
+
+        while (paths.Count < 500)
+        {
+            paths.Add($"{Common[random.Next(20)]}/{vocabulary[random.Next(vocabulary.Count)]}");
+        }
+
+        await using var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.tag (id, owner_id, path, key, created_at) FROM STDIN (FORMAT BINARY)", cancellationToken);
+        foreach (var path in paths)
+        {
+            var id = Id(random, Start);
+            tags.Add((id, path));
+            await copy.StartRowAsync(cancellationToken);
+            await copy.WriteAsync(id, NpgsqlDbType.Uuid, cancellationToken);
+            await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+            await copy.WriteAsync(path, NpgsqlDbType.Varchar, cancellationToken);
+            await copy.WriteAsync(path, NpgsqlDbType.Varchar, cancellationToken);
+            await copy.WriteAsync(Start, NpgsqlDbType.TimestampTz, cancellationToken);
+        }
+
+        await copy.CompleteAsync(cancellationToken);
+        return [.. tags.Select(t => t.Id)];
+    }
+
+    private static List<string> Vocabulary(Random random, int size)
+    {
+        var words = new List<string>(Common);
+        var seen = new HashSet<string>(Common, StringComparer.Ordinal);
+        while (words.Count < size)
+        {
+            var word = string.Concat(
+                Enumerable.Range(0, random.Next(2, 5)).Select(_ => Syllables[random.Next(Syllables.Length)]));
+            if (seen.Add(word))
+            {
+                words.Add(word);
+            }
+        }
+
+        return words;
+    }
+
+    /// <summary>Low numbers far more often than high ones, as words and tags are used.</summary>
+    private static int Skewed(Random random, int count) => (int)(count * Math.Pow(random.NextDouble(), 3));
+
+    private static string Sentence(Random random, List<string> vocabulary, int words) =>
+        string.Join(' ', Enumerable.Range(0, words).Select(_ => vocabulary[Skewed(random, vocabulary.Count)]));
+
+    private static string Letters(int number) => $"{(char)('a' + (number / 26))}{(char)('a' + (number % 26))}";
+
+    /// <summary>A version 7 UUID from the seed, so that a corpus can be made again exactly.</summary>
+    private static Guid Id(Random random, DateTime at)
+    {
+        var bytes = new byte[16];
+        random.NextBytes(bytes);
+        var milliseconds = new DateTimeOffset(at).ToUnixTimeMilliseconds();
+        for (var i = 0; i < 6; i++)
+        {
+            bytes[i] = (byte)(milliseconds >> (8 * (5 - i)));
+        }
+
+        bytes[6] = (byte)((bytes[6] & 0x0F) | 0x70);
+        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
+        return new Guid(bytes, bigEndian: true);
+    }
+}

@@ -587,6 +587,12 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
+      "omnethry.corpus": {
+        "type": "Project",
+        "dependencies": {
+          "Omnethry.Infrastructure": "[1.0.0, )"
+        }
+      },
       "omnethry.host": {
         "type": "Project",
         "dependencies": {

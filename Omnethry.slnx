@@ -26,6 +26,7 @@
     <Project Path="src/Modules/Search/Omnethry.Modules.Search.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Omnethry.Corpus/Omnethry.Corpus.csproj" />
     <Project Path="tests/Omnethry.IntegrationTests/Omnethry.IntegrationTests.csproj" />
     <Project Path="tests/Omnethry.Tests/Omnethry.Tests.csproj" />
   </Folder>

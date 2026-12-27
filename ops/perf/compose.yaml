@@ -1,0 +1,44 @@
+# The reference profile for performance measurements: the host and PostgreSQL sharing 2 CPUs and
+# 2 GiB of memory. Synthetic data only. Run it with `node ops/perf/run.mjs`.
+name: omnethry-perf
+services:
+  postgres:
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ../postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-d', 'omnethry', '-U', 'omnethry_app']
+      interval: 2s
+      retries: 30
+    cpuset: '0,1'
+    mem_limit: 1536m
+    shm_size: 256m
+
+  host:
+    image: mcr.microsoft.com/dotnet/aspnet:10.0
+    working_dir: /app
+    command: ['dotnet', 'Omnethry.Host.dll']
+    environment:
+      ConnectionStrings__Runtime: Host=postgres;Database=omnethry;Username=omnethry_app
+      ConnectionStrings__Migrator: Host=postgres;Database=omnethry;Username=omnethry_migrator
+      Database__MigrateOnStartup: 'true'
+    volumes:
+      - ../../TestResults/perf/host:/app:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpuset: '0,1'
+    mem_limit: 512m
+
+  # The client, on CPUs of its own. It shares the host's network, so the host stays on loopback.
+  bench:
+    image: mcr.microsoft.com/dotnet/aspnet:10.0
+    profiles: ['bench']
+    working_dir: /bench
+    network_mode: service:host
+    volumes:
+      - ../../TestResults/perf/bench:/bench:ro
+      - ../../TestResults/perf/results:/results
+    cpuset: '2,3'
