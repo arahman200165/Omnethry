@@ -140,6 +140,8 @@ public sealed class DeviceRegistry
             .ExecuteUpdateAsync(set => set.SetProperty(d => d.Label, label), cancellationToken) > 0;
         if (renamed)
         {
+            await database.DeviceNames.Where(d => d.DeviceId == deviceId)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.Label, label), cancellationToken);
             await AnnounceAsync(cancellationToken);
         }
 

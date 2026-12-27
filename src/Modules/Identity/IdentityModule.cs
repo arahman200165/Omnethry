@@ -67,6 +67,7 @@ public static class IdentityModule
         services.AddScoped<PreferencesQuery>();
         services.AddScoped<PreferencesWriter>();
         services.AddScoped<IOwnerCalendar, OwnerCalendar>();
+        services.AddScoped<IDeviceNames, DeviceNames>();
         services.AddScoped<HostCodes>();
         services.AddScoped<Throttle>();
         services.AddScoped(provider => new OwnerService(
@@ -91,6 +92,13 @@ public static class IdentityModule
         services.AddScoped<IRetentionTask, IdentityRetention>();
         return services;
     }
+}
+
+internal sealed class DeviceNames(IdentityStoreContext database) : IDeviceNames
+{
+    public async Task<IReadOnlyDictionary<Guid, string>> NamesAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        await database.DeviceNames.AsNoTracking().Where(d => d.OwnerId == ownerId)
+            .ToDictionaryAsync(d => d.DeviceId, d => d.Label, cancellationToken);
 }
 
 internal sealed class IdentityRetention(IdentityStoreContext database, IClock clock) : IRetentionTask

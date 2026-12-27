@@ -126,7 +126,7 @@ internal sealed class RestoreNote(RecordsDbContext database, Notes notes) : ICom
         // Its own editor ID, so that what it replaces is kept and the next edit starts a new entry.
         await notes.ApplyAsync(
             record, note, kept.Title, kept.Body, payload.BaseVersion, command.CommandId!.Value, context,
-            cancellationToken);
+            cancellationToken, restored: kept.Id);
         await database.SaveChangesAsync(cancellationToken);
         return NoteCommandResults.Of(record, note);
     }

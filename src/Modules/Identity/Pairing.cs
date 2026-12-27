@@ -107,6 +107,12 @@ public sealed class PairingService
                 AccessExpiresAt = now + AccessLifetime,
             };
             database.Devices.Add(device);
+            database.DeviceNames.Add(new DeviceName
+            {
+                DeviceId = device.Id,
+                OwnerId = device.OwnerId,
+                Label = name,
+            });
             await database.SaveChangesAsync(cancel);
             await log.RecordAsync(SecurityEventTypes.DevicePaired, SecurityLog.Owner, null, name, cancel);
             await devices.AnnounceAsync(cancel);

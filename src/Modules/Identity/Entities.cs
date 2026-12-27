@@ -135,6 +135,19 @@ internal sealed class Device
 }
 
 /// <summary>
+/// What a device was called. It outlives the pairing, so that history can still say which phone
+/// did something, and it is backed up where the pairing is not.
+/// </summary>
+internal sealed class DeviceName
+{
+    public required Guid DeviceId { get; init; }
+
+    public required Guid OwnerId { get; init; }
+
+    public required string Label { get; set; }
+}
+
+/// <summary>
 /// A device the owner unpaired from elsewhere. Its key is kept so that the host can tell it so, and
 /// only it: a device that is told this deletes what it had not sent.
 /// </summary>

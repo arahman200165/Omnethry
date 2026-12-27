@@ -32,6 +32,8 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
 
     internal DbSet<DraftKey> DraftKeys => Set<DraftKey>();
 
+    internal DbSet<DeviceName> DeviceNames => Set<DeviceName>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -56,6 +58,14 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
             entity.ToTable("security_event");
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.HasIndex(e => e.OccurredAt);
+        });
+
+        modelBuilder.Entity<DeviceName>(entity =>
+        {
+            entity.ToTable("device_name");
+            entity.HasKey(d => d.DeviceId);
+            entity.Property(d => d.DeviceId).ValueGeneratedNever();
+            entity.Property(d => d.Label).HasMaxLength(DeviceRegistry.LongestLabel);
         });
 
         modelBuilder.Entity<Credential>(entity =>

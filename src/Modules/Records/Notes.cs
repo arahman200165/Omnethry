@@ -102,7 +102,7 @@ internal sealed class Notes(
     /// </summary>
     public async Task ApplyAsync(
         StoredRecord record, StoredNote note, string title, string body, long baseVersion, Guid editorId,
-        CommandContext context, CancellationToken cancellationToken)
+        CommandContext context, CancellationToken cancellationToken, Guid? restored = null)
     {
         title = RecordRegistry.Title(title);
         Validate(body);
@@ -140,7 +140,9 @@ internal sealed class Notes(
             await SyncLinksAsync(record.Id, body, context, cancellationToken);
         }
 
-        await records.AcceptAsync(record, RecordEvents.Updated, changed, cancellationToken);
+        await records.AcceptAsync(
+            record, RecordEvents.Updated, changed, cancellationToken,
+            references: restored is { } version ? [version] : null);
     }
 
     /// <summary>Adds the note as it now stands to its history, unless that version is there already.</summary>

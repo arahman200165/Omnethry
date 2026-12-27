@@ -35,6 +35,13 @@ public sealed class StoredEvent
 
     public required List<string> ChangedFields { get; init; }
 
+    public string? SubjectKind { get; init; }
+
+    /// <summary>The command that was asked for, or what it did to this subject.</summary>
+    public string? Action { get; init; }
+
+    public List<Guid>? ReferenceIds { get; init; }
+
     internal RecordedEvent ToRecorded() =>
         new(EventId, Kind, SchemaVersion, SubjectId, Revision, ChangedFields, CorrelationId, CauseId);
 }
@@ -73,6 +80,9 @@ internal sealed class EventLog(
             OwnerId = cause.OwnerId,
             DeviceId = cause.DeviceId,
             ChangedFields = [.. domainEvent.ChangedFields],
+            SubjectKind = domainEvent.SubjectKind,
+            Action = domainEvent.Action ?? cause.Action,
+            ReferenceIds = domainEvent.References.Count == 0 ? null : [.. domainEvent.References],
         };
         database.Events.Add(stored);
         await database.SaveChangesAsync(cancellationToken);

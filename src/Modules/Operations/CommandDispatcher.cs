@@ -105,7 +105,7 @@ public sealed class CommandDispatcher(
 
             scope.Begin(new Cause(
                 commandId, context.ActorId, context.CorrelationId,
-                StoredTime.From(Instant.FromDateTimeOffset(occurredAt)), Cause.Command, context.DeviceId));
+                StoredTime.From(Instant.FromDateTimeOffset(occurredAt)), Cause.Command, context.DeviceId, handler.Type));
             var result = await handler.ExecuteAsync(command, context, cancel);
             receipt = new StoredReceipt
             {

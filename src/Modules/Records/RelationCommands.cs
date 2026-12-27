@@ -41,7 +41,8 @@ internal abstract class RelationCommand(RecordsDbContext database, RecordRegistr
         await database.SaveChangesAsync(cancellationToken);
         await notices.AnnounceAsync(new ChangeNotice(ChangeTopics.Record, payload.ToId), cancellationToken);
         return new CommandResult(
-            await records.AcceptAsync(record, RecordEvents.Updated, ["links"], cancellationToken));
+            await records.AcceptAsync(
+                record, RecordEvents.Updated, ["links"], cancellationToken, references: [payload.ToId]));
     }
 
     /// <summary>Whether anything changed.</summary>

@@ -73,8 +73,8 @@ internal sealed class Tags(RecordsDbContext database, ISearchIndex search, IChan
         return found;
     }
 
-    /// <summary>Whether the record gained any of them.</summary>
-    public async Task<bool> AddAsync(
+    /// <summary>The tags the record gained.</summary>
+    public async Task<List<Guid>> AddAsync(
         Guid recordId, IReadOnlyList<string> paths, CommandContext context, CancellationToken cancellationToken)
     {
         var tags = await EnsureAsync(paths, context, cancellationToken);
@@ -87,11 +87,11 @@ internal sealed class Tags(RecordsDbContext database, ISearchIndex search, IChan
             TagId = t.Id,
             OwnerId = context.ActorId,
         }));
-        return added.Count > 0;
+        return [.. added.Select(t => t.Id)];
     }
 
-    /// <summary>Whether the record lost any of them.</summary>
-    public async Task<bool> RemoveAsync(
+    /// <summary>The tags the record lost.</summary>
+    public async Task<List<Guid>> RemoveAsync(
         Guid recordId, IReadOnlyList<string> paths, CommandContext context, CancellationToken cancellationToken)
     {
         if (paths.Count > PerCommand || paths.Any(p => p is null))
@@ -107,7 +107,7 @@ internal sealed class Tags(RecordsDbContext database, ISearchIndex search, IChan
                 select membership)
             .ToListAsync(cancellationToken);
         database.TagMemberships.RemoveRange(removed);
-        return removed.Count > 0;
+        return [.. removed.Select(m => m.TagId)];
     }
 
     public Task AnnounceAsync(CancellationToken cancellationToken) =>
@@ -133,18 +133,24 @@ internal sealed class TagRecord(RecordsDbContext database, RecordRegistry record
         var payload = command.PayloadAs<TagPayload>();
         var record = await records.LockAsync(subject, context, cancellationToken);
         RecordRegistry.RequireNotTrashed(record);
-        var removed = payload.Remove is { Count: > 0 } remove
-            && await tags.RemoveAsync(subject, remove, context, cancellationToken);
-        var added = payload.Add is { Count: > 0 } add
-            && await tags.AddAsync(subject, add, context, cancellationToken);
-        if (!removed && !added)
+        List<Guid> removed = payload.Remove is { Count: > 0 } remove
+            ? await tags.RemoveAsync(subject, remove, context, cancellationToken)
+            : [];
+        List<Guid> added = payload.Add is { Count: > 0 } add
+            ? await tags.AddAsync(subject, add, context, cancellationToken)
+            : [];
+        if (removed.Count == 0 && added.Count == 0)
         {
             return new CommandResult(record.Revision);
         }
 
         await database.SaveChangesAsync(cancellationToken);
-        return new CommandResult(
-            await records.AcceptAsync(record, RecordEvents.Updated, ["tags"], cancellationToken));
+        var action = removed.Count == 0 ? HistoryActions.Tagged
+            : added.Count == 0 ? HistoryActions.Untagged
+            : HistoryActions.Retagged;
+        return new CommandResult(await records.AcceptAsync(
+            record, RecordEvents.Updated, ["tags"], cancellationToken,
+            references: [.. added, .. removed], action: action));
     }
 }
 

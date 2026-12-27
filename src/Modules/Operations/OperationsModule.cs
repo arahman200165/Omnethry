@@ -26,6 +26,7 @@ public static class OperationsModule
         services.AddScoped<CommandDispatcher>();
         services.AddScoped<ChangeScope>();
         services.AddScoped<IEventLog, EventLog>();
+        services.AddScoped<IHistory, HistoryReader>();
         services.AddScoped<IOutbox, Outbox>();
         services.AddScoped<JobRunner>();
         services.AddScoped<JobQuery>();

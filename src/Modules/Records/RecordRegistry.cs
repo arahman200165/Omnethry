@@ -19,6 +19,22 @@ internal static class RecordEvents
         [Created, Updated, Archived, Unarchived, Trashed, Restored, SensitivityChanged];
 }
 
+/// <summary>What the history calls a change that no one command name describes.</summary>
+internal static class HistoryActions
+{
+    public const string Tagged = "record.tag";
+    public const string Untagged = "record.untag";
+    public const string Retagged = "record.retag";
+    public const string Undeferred = "inbox.undefer";
+}
+
+/// <summary>The note commands that history treats in their own way.</summary>
+internal static class NoteActions
+{
+    public const string Save = SaveNote.Name;
+    public const string Restore = RestoreNote.Name;
+}
+
 internal sealed class RecordRegistry(
     RecordsDbContext database,
     IEventLog events,
@@ -60,7 +76,8 @@ internal sealed class RecordRegistry(
                 throw new RequestRefusedException("record.id_in_use", FailureKind.Conflict);
             }
 
-            await events.AppendAsync(new DomainEvent(RecordEvents.Created, record.Id, 1, []), cancel);
+            await events.AppendAsync(
+                new DomainEvent(RecordEvents.Created, record.Id, 1, []) { SubjectKind = kind.Name }, cancel);
             search.Changed(record.Id);
             return 1L;
         }, cancellationToken);
@@ -105,13 +122,20 @@ internal sealed class RecordRegistry(
 
     /// <summary>Gives the change its revision and its event.</summary>
     internal async Task<long> AcceptAsync(
-        StoredRecord record, string eventKind, IReadOnlyList<string> changed, CancellationToken cancellationToken)
+        StoredRecord record, string eventKind, IReadOnlyList<string> changed, CancellationToken cancellationToken,
+        IReadOnlyList<Guid>? references = null, string? action = null)
     {
         record.Revision++;
         record.UpdatedAt = clock.GetCurrentInstant();
         await database.SaveChangesAsync(cancellationToken);
         await events.AppendAsync(
-            new DomainEvent(eventKind, record.Id, record.Revision, changed), cancellationToken);
+            new DomainEvent(eventKind, record.Id, record.Revision, changed)
+            {
+                SubjectKind = record.Kind,
+                References = references ?? [],
+                Action = action,
+            },
+            cancellationToken);
         search.Changed(record.Id);
         return record.Revision;
     }

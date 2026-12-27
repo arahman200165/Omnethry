@@ -118,25 +118,32 @@ internal sealed class BulkRecords(
                 case BulkAction.Defer:
                     await inbox.DeferAsync(entry!, until, cancellationToken);
                     revision = await records.AcceptAsync(
-                        record, RecordEvents.Updated, ["inbox"], cancellationToken);
+                        record, RecordEvents.Updated, ["inbox"], cancellationToken,
+                        action: until is null ? HistoryActions.Undeferred : DeferInboxEntry.Name);
                     break;
                 case BulkAction.Archive:
                     record.ArchivedAt = clock.GetCurrentInstant();
                     revision = await records.AcceptAsync(
-                        record, RecordEvents.Archived, ["lifecycle"], cancellationToken);
+                        record, RecordEvents.Archived, ["lifecycle"], cancellationToken,
+                        action: ArchiveRecord.Name);
                     break;
                 case BulkAction.Tag:
-                    await tags.AddAsync(item.Id, [tag!], context, cancellationToken);
-                    revision = await records.AcceptAsync(record, RecordEvents.Updated, ["tags"], cancellationToken);
+                    var gained = await tags.AddAsync(item.Id, [tag!], context, cancellationToken);
+                    revision = await records.AcceptAsync(
+                        record, RecordEvents.Updated, ["tags"], cancellationToken,
+                        references: gained, action: HistoryActions.Tagged);
                     break;
                 case BulkAction.Untag:
-                    await tags.RemoveAsync(item.Id, [tag!], context, cancellationToken);
-                    revision = await records.AcceptAsync(record, RecordEvents.Updated, ["tags"], cancellationToken);
+                    var lost = await tags.RemoveAsync(item.Id, [tag!], context, cancellationToken);
+                    revision = await records.AcceptAsync(
+                        record, RecordEvents.Updated, ["tags"], cancellationToken,
+                        references: lost, action: HistoryActions.Untagged);
                     break;
                 default:
                     record.ArchivedAt = null;
                     revision = await records.AcceptAsync(
-                        record, RecordEvents.Unarchived, ["lifecycle"], cancellationToken);
+                        record, RecordEvents.Unarchived, ["lifecycle"], cancellationToken,
+                        action: UnarchiveRecord.Name);
                     break;
             }
 

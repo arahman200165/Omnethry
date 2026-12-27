@@ -628,6 +628,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRecordHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/history/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getHistoryDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/changes": {
         parameters: {
             query?: never;
@@ -817,6 +865,53 @@ export interface components {
         };
         /** @enum {unknown} */
         HealthStatus: "ok" | "unavailable";
+        HistoryDevice: {
+            /** Format: uuid */
+            id: null | string;
+            type: components["schemas"]["HistoryDeviceType"];
+            name?: null | string;
+        };
+        HistoryDeviceList: {
+            items: components["schemas"]["HistoryDevice"][];
+        };
+        /** @enum {unknown} */
+        HistoryDeviceType: "host" | "browser" | "phone";
+        HistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            action: null | string;
+            change: string;
+            /** Format: uuid */
+            recordId: string;
+            state: components["schemas"]["HistoryRecordState"];
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: int32 */
+            count: number;
+            device: components["schemas"]["HistoryDevice"];
+            fields: string[];
+            references: components["schemas"]["HistoryReference"][];
+            kind?: null | string;
+            title?: null | string;
+            /** Format: date-time */
+            since?: null | string;
+        };
+        HistoryPage: {
+            items: components["schemas"]["HistoryEntry"][];
+            nextCursor?: null | string;
+        };
+        /** @enum {unknown} */
+        HistoryRecordState: "available" | "restricted" | "trashed" | "missing";
+        HistoryReference: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["HistoryReferenceType"];
+            title?: null | string;
+        };
+        /** @enum {unknown} */
+        HistoryReferenceType: "record" | "tag" | "version";
         InboxInfo: {
             state: components["schemas"]["InboxState"];
             /** Format: date */
@@ -2057,6 +2152,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedViewList"];
+                };
+            };
+        };
+    };
+    getHistory: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                kind?: string[];
+                action?: string[];
+                device?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+        };
+    };
+    getRecordHistory: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+        };
+    };
+    getHistoryDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryDeviceList"];
                 };
             };
         };

@@ -91,6 +91,11 @@ namespace Omnethry.Modules.Operations.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
+                    b.Property<string>("Action")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("action");
+
                     b.Property<Guid>("CauseId")
                         .HasColumnType("uuid")
                         .HasColumnName("cause_id");
@@ -132,6 +137,10 @@ namespace Omnethry.Modules.Operations.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("recorded_at");
 
+                    b.PrimitiveCollection<List<Guid>>("ReferenceIds")
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("reference_ids");
+
                     b.Property<long>("Revision")
                         .HasColumnType("bigint")
                         .HasColumnName("revision");
@@ -144,6 +153,11 @@ namespace Omnethry.Modules.Operations.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("subject_id");
 
+                    b.Property<string>("SubjectKind")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("subject_kind");
+
                     b.HasKey("EventId")
                         .HasName("pk_event");
 
@@ -152,6 +166,9 @@ namespace Omnethry.Modules.Operations.Migrations
 
                     b.HasIndex("SubjectId", "Revision")
                         .HasDatabaseName("ix_event_subject_id_revision");
+
+                    b.HasIndex("OwnerId", "OccurredAt", "EventId")
+                        .HasDatabaseName("ix_event_owner_id_occurred_at_event_id");
 
                     b.ToTable("event", "operations");
                 });

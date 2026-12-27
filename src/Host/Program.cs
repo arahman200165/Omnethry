@@ -137,6 +137,7 @@ api.MapOwner();
 api.MapDevices();
 api.MapRecords();
 api.MapSearch();
+api.MapHistory();
 api.MapChanges();
 app.MapWebClientFallback();
 

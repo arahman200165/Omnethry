@@ -69,9 +69,12 @@ internal abstract class InboxStateCommand(RecordRegistry records, Inbox inbox) :
 
         RecordRegistry.RequireNotTrashed(record);
         await ApplyAsync(command, entry, cancellationToken);
-        return new CommandResult(
-            await records.AcceptAsync(record, RecordEvents.Updated, ["inbox"], cancellationToken));
+        return new CommandResult(await records.AcceptAsync(
+            record, RecordEvents.Updated, ["inbox"], cancellationToken, action: HistoryAction(command)));
     }
+
+    /// <summary>What the history calls it, where that is not the command's own name.</summary>
+    protected virtual string? HistoryAction(CommandEnvelope command) => null;
 
     protected abstract Func<InboxEntry, bool> Prepare(CommandEnvelope command);
 
@@ -122,6 +125,9 @@ internal sealed class DeferInboxEntry(RecordRegistry records, Inbox inbox) : Inb
     public const string Name = "inbox.defer";
 
     private readonly Inbox inbox = inbox;
+
+    protected override string? HistoryAction(CommandEnvelope command) =>
+        command.PayloadAs<DeferPayload>().Until is null ? HistoryActions.Undeferred : null;
 
     public override string Type => Name;
 

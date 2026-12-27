@@ -48,7 +48,10 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             entity.HasKey(e => e.EventId);
             entity.Property(e => e.EventId).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasMaxLength(100);
+            entity.Property(e => e.SubjectKind).HasMaxLength(50);
+            entity.Property(e => e.Action).HasMaxLength(100);
             entity.HasIndex(e => new { e.SubjectId, e.Revision });
+            entity.HasIndex(e => new { e.OwnerId, e.OccurredAt, e.EventId });
             entity.HasIndex(e => e.RecordedAt);
         });
         modelBuilder.Entity<StoredJob>(entity =>

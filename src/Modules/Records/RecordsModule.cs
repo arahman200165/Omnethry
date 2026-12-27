@@ -40,6 +40,7 @@ public static class RecordsModule
         services.AddScoped<Inbox>();
         services.AddScoped<RecordQueries>();
         services.AddScoped<KnowledgeQueries>();
+        services.AddScoped<HistoryQueries>();
         services.AddScoped<ICommandHandler, CreateCapture>();
         services.AddScoped<ICommandHandler, FileInboxEntry>();
         services.AddScoped<ICommandHandler, ReopenInboxEntry>();

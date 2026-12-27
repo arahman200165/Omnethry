@@ -133,6 +133,28 @@ namespace Omnethry.Modules.Identity.Migrations
                     b.ToTable("device", "identity_secrets");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Identity.DeviceName", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("label");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.HasKey("DeviceId")
+                        .HasName("pk_device_name");
+
+                    b.ToTable("device_name", "identity");
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Identity.DraftKey", b =>
                 {
                     b.Property<Guid>("OwnerId")
