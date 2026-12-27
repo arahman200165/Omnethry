@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M10 Today and reminders:** in progress, plan approved on 2026-12-27. M09 is done.
+**M10 Today and reminders:** built and checked on 2026-12-27, waiting for CI. M09 is done.
 
 Owner decisions: working hours per weekday and a buffer now (from M28); commitments end with their day and unfinished ones are offered again, on any date; anything late is overdue, including passed planned dates, listed apart from passed due dates; one Due field with optional time and zone; reminders on any record, at a time or before due, with simple snooze (from M29); the phone arms local alarms, exact if permitted; an action menu on every item and a global **Add or plan** button; Today cached on the phone as the PRD's optional stale copy.
 
@@ -14,10 +14,37 @@ Tasks:
 2. [x] Host: working hours, commitments, reminders, Today and reminder queries (decision 0028).
 3. [x] Shared action list, then web: Today, due queue, action menu, add button, time inputs; browser test `today.spec.ts`.
 4. [x] Android: the same screens, offline copy, typed time fields (emulator check with task 5).
-5. [ ] Android: opt-in notifications, alarms, background sync, reboot and permission handling.
-6. [ ] Move items in the milestones file (M28, M29), add purge to M11 and export to M13.
+5. [x] Android: opt-in notifications, alarms, background sync, reboot and permission handling.
+6. [x] Move items in the milestones file (M28, M29), add purge to M11 and export to M13.
 
 Done when: DST, half-hour offset, leap day, month end and zone-change tests pass; the queue works on web and emulator with notification permission denied; alarms checked on the emulator (exact, fallback, reboot, completed elsewhere); Today p95 under 500 ms on 100,000 records.
+
+## M10 delivered
+
+- Today for any date on both clients: three commitments, the day's items, past due and planned earlier, a list of timed items, available time against estimates, and the Inbox count. Unfinished commitments are offered again the next day.
+- Due dates with an optional time and zone. A skipped clock time asks for the next valid one; a repeated one means the first unless the second is chosen.
+- Reminders on any record, at a time or before due, with a due queue, snooze and dismiss. The queue is a query over the clock, so nothing has to fire or be cancelled.
+- Android: opt-in notifications reading only "Reminder", set as local alarms; a last Today kept on the phone and marked out of date.
+- An action menu on every item and a global **Add or plan** button.
+- No new third-party dependencies. Decision 0028.
+
+**Done when** was checked by `TodayTests` and the shared time examples (DST gap and overlap, half-hour offset, leap day, month end, zone change), and the queue on the web and on an emulator with notification permission refused.
+
+Also checked: Today p95 69 ms on 100,000 records ([results](performance/m10-today.md)), upgrade from the M09 schema, web flows in browser tests including right-to-left and a narrow window, and on an emulator: exact alarms, late ones without the permission with the app closed, restore after a restart, completion on the computer picked up by the background task, unpairing, opening Today from a notification, working hours, commitments, snooze, a timed deadline, the offline copy and right-to-left.
+
+Found on the emulator and fixed: "Set working hours" opened Preferences with no way back. Found in the tests and fixed: a new database connection for every query used up Windows' outgoing ports, so the fixture now pools them.
+
+## Not verified (M10)
+
+- A physical phone, a release build, a tablet and TalkBack (M18), including how a maker's battery saving treats alarms.
+- Alarms after the app is updated in place, after exact alarms are withdrawn (they wait for the next sync), and the background task on its own schedule; it was forced.
+- Screen readers, Firefox and Safari.
+- With `SCREENSHOTS` set, one file test in the browser run fails when the whole set runs; it passes without it and alone.
+
+## Open (M10)
+
+- A closed phone hears of changes only from the background task, at most every 15 minutes: it can still ring for something just finished on the computer, or miss a reminder set only minutes ahead.
+- The web's first bundle is 516 kB, over its 500 kB warning (error at 1 MB).
 
 ## M09 delivered
 
