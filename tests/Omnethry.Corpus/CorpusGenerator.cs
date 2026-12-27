@@ -20,7 +20,8 @@ public sealed record Corpus(
     IReadOnlyList<Guid> Tags,
     int Files,
     long FileBytes,
-    IReadOnlyList<string> FileNames);
+    IReadOnlyList<string> FileNames,
+    IReadOnlyList<Guid> Projects);
 
 /// <param name="Count">How many attachments to put on records.</param>
 /// <param name="TotalBytes">What they add up to, roughly.</param>
@@ -32,13 +33,14 @@ public sealed record CorpusFiles(int Count, long TotalBytes, string? Folder = nu
 
 /// <summary>
 /// Writes synthetic records straight into the tables, far faster than a command each could, with the
-/// shape of a heavily used installation: captures, notes and tasks, tags, links and note history.
+/// shape of a heavily used installation: captures, notes, tasks and projects, tags, links and note history.
 /// The search index is left empty, to be built the way the owner would build it.
 /// </summary>
 public static class CorpusGenerator
 {
     private static readonly DateTime Start = new(2022, 12, 27, 0, 0, 0, DateTimeKind.Utc);
     private const int Minutes = 4 * 365 * 24 * 60;
+    private const int ProjectEvery = 500;
 
     private static readonly string[] Common =
     [
@@ -72,8 +74,8 @@ public static class CorpusGenerator
         var made = Enumerable.Range(0, records).Select(i =>
         {
             var at = Start.AddMinutes((long)i * Minutes / records).AddSeconds(random.Next(60));
-            // A fifth are tasks, two fifths notes and two fifths captures.
-            var kind = (i % 5) switch { 0 => "task", 1 or 2 => "note", _ => "capture" };
+            // A fifth are tasks, two fifths notes and two fifths captures, but for a project now and then.
+            var kind = i % ProjectEvery == 4 ? "project" : (i % 5) switch { 0 => "task", 1 or 2 => "note", _ => "capture" };
             return new Made(Id(random, at), kind, at, i);
         }).ToList();
 
@@ -140,7 +142,7 @@ public static class CorpusGenerator
             cancellationToken))
         {
             // Every capture, and every task and a few notes, which began as one.
-            foreach (var record in made.Where(m => m.Kind != "note" || m.Index % 10 == 1))
+            foreach (var record in made.Where(m => m.Kind is "capture" or "task" || (m.Kind == "note" && m.Index % 10 == 1)))
             {
                 await copy.StartRowAsync(cancellationToken);
                 await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
@@ -220,21 +222,9 @@ public static class CorpusGenerator
             await copy.CompleteAsync(cancellationToken);
         }
 
-        await using (var copy = await connection.BeginBinaryImportAsync(
-            "COPY planning.task (entity_id, owner_id, state, created_at) FROM STDIN (FORMAT BINARY)",
-            cancellationToken))
-        {
-            foreach (var record in made.Where(m => m.Kind == "task"))
-            {
-                await copy.StartRowAsync(cancellationToken);
-                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
-                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
-                await copy.WriteAsync("open", NpgsqlDbType.Varchar, cancellationToken);
-                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
-            }
-
-            await copy.CompleteAsync(cancellationToken);
-        }
+        // Their own generator too, so that planning changes nothing else in a corpus.
+        var projects = await PlanningAsync(
+            connection, ownerId, made, new Random(seed + 2), vocabulary, cancellationToken);
 
         await using (var copy = await connection.BeginBinaryImportAsync(
             "COPY records.tag_membership (entity_id, tag_id, owner_id) FROM STDIN (FORMAT BINARY)",
@@ -304,7 +294,129 @@ public static class CorpusGenerator
             [.. tags.Take(20)],
             attached,
             files?.TotalBytes ?? 0,
-            names);
+            names,
+            [.. projects.Take(20)]);
+    }
+
+    /// <summary>
+    /// Tasks mostly finished, with priorities, estimates and dates on many of them, and projects that
+    /// hold a good part of the tasks and some of the notes.
+    /// </summary>
+    private static async Task<List<Guid>> PlanningAsync(
+        NpgsqlConnection connection, Guid ownerId, List<Made> made, Random random, List<string> vocabulary,
+        CancellationToken cancellationToken)
+    {
+        var projects = made.Where(m => m.Kind == "project").ToList();
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY planning.project (entity_id, owner_id, state, outcome, target_date, created_at) "
+            + "FROM STDIN (FORMAT BINARY)", cancellationToken))
+        {
+            foreach (var record in projects)
+            {
+                var state = random.Next(10) switch { 0 => "onHold", 1 or 2 => "completed", _ => "active" };
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(state, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(Sentence(random, vocabulary, 8), NpgsqlDbType.Varchar, cancellationToken);
+                await WriteDayAsync(copy, random.Next(2) == 0 ? record.At.AddDays(90) : null, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY planning.task (entity_id, owner_id, state, waiting_reason, priority, estimate_minutes, due, "
+            + "planned, completed_at, created_at) FROM STDIN (FORMAT BINARY)", cancellationToken))
+        {
+            foreach (var record in made.Where(m => m.Kind == "task"))
+            {
+                var state = random.Next(100) switch
+                {
+                    < 60 => "done",
+                    < 62 => "cancelled",
+                    < 67 => "waiting",
+                    < 70 => "doing",
+                    _ => "open",
+                };
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(state, NpgsqlDbType.Varchar, cancellationToken);
+                if (state == "waiting")
+                {
+                    await copy.WriteAsync(Sentence(random, vocabulary, 4), NpgsqlDbType.Varchar, cancellationToken);
+                }
+                else
+                {
+                    await copy.WriteNullAsync(cancellationToken);
+                }
+
+                await WriteNumberAsync(copy, random.Next(2) == 0 ? random.Next(1, 5) : null, cancellationToken);
+                await WriteNumberAsync(copy, random.Next(3) == 0 ? random.Next(1, 17) * 15 : null, cancellationToken);
+                await WriteDayAsync(
+                    copy, random.Next(3) == 0 ? record.At.AddDays(random.Next(60)) : null, cancellationToken);
+                await WriteDayAsync(
+                    copy, random.Next(4) == 0 ? record.At.AddDays(random.Next(30)) : null, cancellationToken);
+                await WriteAsync(copy, state == "done" ? record.At.AddDays(1) : null, cancellationToken);
+                await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        if (projects.Count > 0)
+        {
+            var held = new int[projects.Count];
+            await using var copy = await connection.BeginBinaryImportAsync(
+                "COPY planning.project_item (record_id, owner_id, project_id, position) FROM STDIN (FORMAT BINARY)",
+                cancellationToken);
+            foreach (var record in made.Where(m => m.Kind == "task" || (m.Kind == "note" && m.Index % 8 == 1)))
+            {
+                if (record.Kind == "task" && random.Next(5) < 3)
+                {
+                    continue;
+                }
+
+                var at = Skewed(random, projects.Count);
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(record.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(projects[at].Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(held[at]++, NpgsqlDbType.Integer, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        return [.. projects.Select(p => p.Id)];
+    }
+
+    private static async Task WriteNumberAsync(
+        NpgsqlBinaryImporter copy, int? value, CancellationToken cancellationToken)
+    {
+        if (value is { } number)
+        {
+            await copy.WriteAsync(number, NpgsqlDbType.Integer, cancellationToken);
+        }
+        else
+        {
+            await copy.WriteNullAsync(cancellationToken);
+        }
+    }
+
+    private static async Task WriteDayAsync(
+        NpgsqlBinaryImporter copy, DateTime? value, CancellationToken cancellationToken)
+    {
+        if (value is { } day)
+        {
+            await copy.WriteAsync(DateOnly.FromDateTime(day), NpgsqlDbType.Date, cancellationToken);
+        }
+        else
+        {
+            await copy.WriteNullAsync(cancellationToken);
+        }
     }
 
     /// <summary>

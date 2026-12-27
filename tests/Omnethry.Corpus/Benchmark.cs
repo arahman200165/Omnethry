@@ -13,6 +13,10 @@ public static class QuerySet
 {
     private static readonly string[] Notes = ["note"];
     private static readonly string[] AnyFile = ["any"];
+    private static readonly string[] Tasks = ["task"];
+    private static readonly string[] Unfinished = ["open", "doing", "waiting"];
+    private static readonly string[] No = ["no"];
+    private static readonly string[] Urgent = ["p1", "p2"];
     private static readonly string[] OneQuarter = ["2024-01-01", "2024-03-31"];
 
     public static IReadOnlyList<Query> For(Corpus corpus)
@@ -45,6 +49,31 @@ public static class QuerySet
         Add("filters only", 5, i => new
         {
             filter = new { field = "kind", values = new[] { i % 2 == 0 ? "task" : "capture" } },
+        });
+        // The Tasks list and the board, as the clients ask for them.
+        Add("task list", 6, i => new
+        {
+            filter = new
+            {
+                all = new object[]
+                {
+                    new { field = "kind", values = Tasks },
+                    new { field = "status", values = Unfinished },
+                    new { field = "onHold", values = No },
+                },
+            },
+            sort = "priority",
+            group = i % 2 == 0 ? "status" : "project",
+        });
+        Add("one project", 5, i => new
+        {
+            filter = new { field = "project", values = new[] { corpus.Projects[i % corpus.Projects.Count].ToString() } },
+            sort = "due",
+        });
+        Add("word and planning", 5, i => new
+        {
+            query = Common(i + 15),
+            filter = new { field = "priority", values = Urgent },
         });
         Add("inside a word", 5, i => Text(Word(i + 30)[1..]));
         Add("typo", 4, i =>

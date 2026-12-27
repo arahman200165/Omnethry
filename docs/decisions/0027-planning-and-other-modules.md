@@ -16,4 +16,4 @@ Planning-owned list queries: they would need each record's title and lifecycle, 
 
 ## Consequences
 
-Search results now carry a record's revision and facets. Adding the columns means the index is rebuilt once after upgrading.
+Search results now carry a record's revision and facets. Adding the columns means the index is rebuilt once after upgrading. A small index holds the few projects, because every filtered search and task list looks them up.

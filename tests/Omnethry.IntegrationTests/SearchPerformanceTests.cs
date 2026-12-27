@@ -57,7 +57,7 @@ public sealed class SearchPerformanceTests(PostgresFixture postgres)
         }
 
         var queries = QuerySet.For(corpus);
-        Assert.Equal(110, queries.Count);
+        Assert.Equal(126, queries.Count);
         var timings = await QuerySet.TimeAsync(queries, 1, SearchAsync, Cancel);
         await QuerySet.TimeAsync(QuerySet.Layouts(corpus), 1, SearchAsync, Cancel);
 

@@ -244,6 +244,9 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
         // The order tasks are listed in.
         entity.HasIndex(r => new { r.OwnerId, r.Rank, r.Estimate, r.Planned, r.RecordId });
         entity.HasIndex(r => r.ContainerId);
+        // The few projects among everything, which filtered searches and task lists look up.
+        entity.HasIndex(r => new { r.OwnerId, r.RecordId }, $"projects_{table}")
+            .HasDatabaseName($"ix_document_{table}_projects").HasFilter("kind = 'project'");
     }
 }
 

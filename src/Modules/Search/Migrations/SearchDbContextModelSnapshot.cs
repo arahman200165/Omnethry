@@ -235,6 +235,10 @@ namespace Omnethry.Modules.Search.Migrations
                     b.HasIndex("OwnerId", "Rank", "Estimate", "Planned", "RecordId")
                         .HasDatabaseName("ix_document_a_owner_id_rank_estimate_planned_record_id");
 
+                    b.HasIndex(new[] { "OwnerId", "RecordId" }, "projects_a")
+                        .HasDatabaseName("ix_document_a_projects")
+                        .HasFilter("kind = 'project'");
+
                     b.HasIndex(new[] { "TitleWords" }, "title_near_a")
                         .HasDatabaseName("ix_document_a_title_near");
 
@@ -457,6 +461,10 @@ namespace Omnethry.Modules.Search.Migrations
 
                     b.HasIndex("OwnerId", "Rank", "Estimate", "Planned", "RecordId")
                         .HasDatabaseName("ix_document_b_owner_id_rank_estimate_planned_record_id");
+
+                    b.HasIndex(new[] { "OwnerId", "RecordId" }, "projects_b")
+                        .HasDatabaseName("ix_document_b_projects")
+                        .HasFilter("kind = 'project'");
 
                     b.HasIndex(new[] { "TitleWords" }, "title_near_b")
                         .HasDatabaseName("ix_document_b_title_near");

@@ -1,0 +1,230 @@
+{
+  "measuredAt": "2026-12-27T14:41:10.8849559+00:00",
+  "corpus": {
+    "records": 100000,
+    "seed": 20261227,
+    "relations": 250000,
+    "revisions": 11460,
+    "tags": 500,
+    "files": 10000,
+    "fileBytes": 10737418240,
+    "fileBytesOnDisk": true
+  },
+  "environment": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "architecture": "X64",
+    "postgres": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13\u002B5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "databaseSize": "976 MB",
+    "indexSize": "741 MB",
+    "limits": "host and PostgreSQL on 2 CPUs, 512 MiB and 1536 MiB"
+  },
+  "writeSeconds": 153,
+  "buildSeconds": 95,
+  "distinctQueries": 126,
+  "rounds": 3,
+  "keywordSearch": [
+    {
+      "category": "all",
+      "samples": 378,
+      "p50": 28.4,
+      "p95": 141.6,
+      "max": 226.5,
+      "hits": 38.6
+    },
+    {
+      "category": "common word",
+      "samples": 45,
+      "p50": 13.6,
+      "p95": 67.4,
+      "max": 74.9,
+      "hits": 50
+    },
+    {
+      "category": "word",
+      "samples": 30,
+      "p50": 28.7,
+      "p95": 174.3,
+      "max": 183,
+      "hits": 50
+    },
+    {
+      "category": "prefix",
+      "samples": 30,
+      "p50": 12.2,
+      "p95": 80,
+      "max": 90.8,
+      "hits": 50
+    },
+    {
+      "category": "rare word",
+      "samples": 30,
+      "p50": 27.8,
+      "p95": 33.4,
+      "max": 34.2,
+      "hits": 4.6
+    },
+    {
+      "category": "two words",
+      "samples": 30,
+      "p50": 111.6,
+      "p95": 225.3,
+      "max": 226.5,
+      "hits": 50
+    },
+    {
+      "category": "phrase",
+      "samples": 30,
+      "p50": 61.2,
+      "p95": 83.8,
+      "max": 84.9,
+      "hits": 0.9
+    },
+    {
+      "category": "word and kind",
+      "samples": 15,
+      "p50": 18.1,
+      "p95": 82.9,
+      "max": 82.9,
+      "hits": 50
+    },
+    {
+      "category": "word and tag",
+      "samples": 15,
+      "p50": 107.5,
+      "p95": 137.1,
+      "max": 137.1,
+      "hits": 50
+    },
+    {
+      "category": "word and dates",
+      "samples": 15,
+      "p50": 30.7,
+      "p95": 41.1,
+      "max": 41.1,
+      "hits": 50
+    },
+    {
+      "category": "filters only",
+      "samples": 15,
+      "p50": 3.8,
+      "p95": 6.5,
+      "max": 6.5,
+      "hits": 50
+    },
+    {
+      "category": "task list",
+      "samples": 18,
+      "p50": 65,
+      "p95": 74,
+      "max": 74,
+      "hits": 50
+    },
+    {
+      "category": "one project",
+      "samples": 15,
+      "p50": 56.8,
+      "p95": 79.2,
+      "max": 79.2,
+      "hits": 50
+    },
+    {
+      "category": "word and planning",
+      "samples": 15,
+      "p50": 23.4,
+      "p95": 29.4,
+      "max": 29.4,
+      "hits": 50
+    },
+    {
+      "category": "inside a word",
+      "samples": 15,
+      "p50": 49.3,
+      "p95": 152.5,
+      "max": 152.5,
+      "hits": 50
+    },
+    {
+      "category": "typo",
+      "samples": 12,
+      "p50": 20.6,
+      "p95": 72.3,
+      "max": 72.3,
+      "hits": 2
+    },
+    {
+      "category": "identifier",
+      "samples": 9,
+      "p50": 3.3,
+      "p95": 5,
+      "max": 5,
+      "hits": 1
+    },
+    {
+      "category": "nothing",
+      "samples": 9,
+      "p50": 21,
+      "p95": 23,
+      "max": 23,
+      "hits": 0
+    },
+    {
+      "category": "file name",
+      "samples": 15,
+      "p50": 108,
+      "p95": 132.1,
+      "max": 132.1,
+      "hits": 50
+    },
+    {
+      "category": "word with a file",
+      "samples": 15,
+      "p50": 13.9,
+      "p95": 42.2,
+      "max": 42.2,
+      "hits": 50
+    }
+  ],
+  "otherLayouts": [
+    {
+      "category": "all",
+      "samples": 12,
+      "p50": 15.7,
+      "p95": 1598.3,
+      "max": 1598.3,
+      "hits": 50
+    },
+    {
+      "category": "sorted by title",
+      "samples": 3,
+      "p50": 15.2,
+      "p95": 15.7,
+      "max": 15.7,
+      "hits": 50
+    },
+    {
+      "category": "sorted by change",
+      "samples": 3,
+      "p50": 27.7,
+      "p95": 28,
+      "max": 28,
+      "hits": 50
+    },
+    {
+      "category": "grouped by tag",
+      "samples": 3,
+      "p50": 1591.6,
+      "p95": 1598.3,
+      "max": 1598.3,
+      "hits": 50
+    },
+    {
+      "category": "grouped by month",
+      "samples": 3,
+      "p50": 5,
+      "p95": 5,
+      "max": 5,
+      "hits": 50
+    }
+  ],
+  "fileOverviewMs": 24.9
+}
