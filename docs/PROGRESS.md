@@ -2,38 +2,31 @@
 
 ## Current milestone
 
-**M08 Files and attachments:** in progress (plan approved 2026-12-27).
+**M08 Files and attachments:** built and verified on 2026-12-27, open until CI passes.
 
-Owner decisions:
+## M08 delivered
 
-- Captures, notes and tasks hold up to 10 files of 25 MiB each. A removed file can be restored; its bytes stay until M11.
-- Also in scope: web drag, drop and paste, a phone file picker, sharing several files at once, a "Has file" filter.
-- In-app camera and system camera, with the default chosen in phone settings. A "Remove location" switch, default in settings.
-- Thumbnails are made by the host. The web opens a PDF in its own tab; the phone has a paged viewer.
-- The phone keeps temporary copies, deleted on lock. "Open with" and "Save a copy" warn first.
-- A file that fails the checks is quarantined, to download or delete. A password-protected PDF is accepted without a preview.
-- A total cap and a free-space reserve. The read-only mode is built now; its export moves to M13.
-- Files are stored as plain files. A phone upload continues in the background behind a notification.
+- JPEG, PNG and PDF up to 25 MiB on captures, notes and tasks, up to 10 each. Resumable part uploads, digest and type checks, quarantine, content-addressed storage, previews, removal with restore.
+- Limits and safety: total cap, free-space reserve, read-only mode on a critically full disk, a daily sweep of what nothing refers to.
+- Search by file name and a "Has file" filter.
+- Web: attach, drag and drop, paste, progress, viewing, quarantine, usage and cap.
+- Android: in-app or system camera, file picker, sharing one or several files (also while locked), encrypted staging, upload behind a notification, image and PDF viewers, "Open with" and "Save a copy" with warnings, location removal.
+- New dependencies: `PDFtoImage` (MIT, with PDFium, Apache-2.0), `SkiaSharp` and `SkiaSharp.NativeAssets.Linux.NoDependencies` (MIT). No new JavaScript or Android packages. M18's third-party notices must include them.
+- Decisions 0023 to 0025.
 
-Approved calls: `records` owns file references and `Infrastructure` the disk store; 4 MiB parts, unfinished uploads kept 7 days; text is saved before its files; cap 50 GiB, reserve 5 GiB, read-only below 1 GiB; unreferenced bytes swept after 24 hours; location removed by default, from JPEG and PNG, without re-encoding.
+**Done when** was checked by `FileTests`: disk-full, permission and crash faults injected at each of the six publish steps never leave a file marked ready, and the upload then succeeds. A crash is an injected exception with the check counter left raised; no process is killed.
 
-Tasks:
+Also checked: search at p95 132 ms with 10,000 files totalling 10 GiB ([results](performance/m08-search.md)), upgrade from the M07 schema, web flows in browser tests, and on an emulator: both cameras, picker, share while locked, offline capture and later upload, upload in the background and after a force-stop, viewers, "Open with", "Save a copy", quarantine, location removal, deletion of viewing copies on lock, and right-to-left on the Inbox, capture, record and viewer screens.
 
-- [x] 1. Spike: binary transfer and background upload on Android; a PDF tab under our security headers
-- [x] 2. File store with fault points and a free-space probe
-- [x] 3. Schema, commands, upload API, limits; migration tested from M07
-- [x] 4. Type and size checks, quarantine, previews
-- [x] 5. Low-space and read-only behaviour, orphan sweep, history entries
-- [x] 6. Search by file name, "Has file" filter, 10,000-file corpus, benchmark
-- [x] 7. Web: attach, drop, paste, progress, viewing, quarantine, usage and cap
-- [ ] 8. Android: encrypted staging, queue, upload notification, cameras, picker, share, viewer, wipe paths
-- [ ] 9. Browser and emulator checks, accessibility, records, CI
+Found on the emulator and fixed: a force-stopped phone left a request holding a temporary file, and the host then reported a stored file as failed; a screen under the lock cover fetched its viewing copy again.
 
-Done so far: host (decisions 0023 and 0024, `FileTests`), search and benchmark ([results](performance/m08-search.md)), and the web client (`tests/e2e/specs/attachments.spec.ts`). The setup page and capture dialog now load on demand, which keeps the initial web bundle under its 500 kB budget.
+## Not verified (M08)
 
-Spike results: Edge shows a PDF in its own tab under the API's security headers, so none change. On Android the native side uploads with a token the app gives it, so no JavaScript has to run in the background.
-
-Seen once each, and passing on the next run: `PairingTests.Each_device_has_its_own_receipts` under a full parallel test run, and the browser test "keeps an unsent capture across a lock" (it stayed on the lock screen after Unlock).
+- A physical phone, a release build, a tablet and TalkBack (M18). Control labels were read through the accessibility tree only.
+- A share that starts the app from nothing: the development launcher drops it, as in M05.
+- The `dataSync` service's daily time limit, and uploads of large files over real home Wi-Fi.
+- Screen readers, Firefox and Safari. The web's PDF tab was checked in Edge only.
+- The host's file store on a real full disk or a Linux permission failure; both are injected.
 
 ## M07 delivered
 
@@ -183,6 +176,7 @@ Owner decisions are in decisions 0009 to 0011. No record kind exists until M05, 
 - M18: a release APK cannot be built on Windows, where native paths exceed the limit. CI builds on Linux.
 - M12: leave `identity_secrets` data out of backups (decision 0006).
 - M15: container override for the loopback rule and persisted Data Protection keys (decision 0008).
+- A full local `dotnet test` on Windows can fail one test with "Only one usage of each socket address" while connecting to the test database. It is a different test each time, and each passes alone.
 - M16: run the database tests on Windows too. CI skips them there because Windows runners cannot start Linux containers.
 - Android builds on Windows need `OMNETHRY_CXX_DIR`; a new native library with long paths could need Windows long-path support.
 - `npm audit`: findings in Jest and Expo build tooling, and in the CSS parser of `react-native-svg`, which the app does not import. Recheck when Expo updates.
