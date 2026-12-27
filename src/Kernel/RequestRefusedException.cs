@@ -13,6 +13,12 @@ public enum FailureKind
     Locked,
     PreconditionRequired,
     Throttled,
+
+    /// <summary>The host cannot do this now, but may later.</summary>
+    Unavailable,
+
+    /// <summary>There is no room for it.</summary>
+    InsufficientStorage,
 }
 
 /// <summary>

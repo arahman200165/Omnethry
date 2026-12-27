@@ -136,7 +136,7 @@ internal static class DeviceEndpoints
         var installation = await epoch.InstallationAsync(cancel);
         return new Capabilities(
             installation.InstallationId, installation.Epoch, ContractVersion, ContractVersion, MaximumCommandBytes,
-            [], Addresses(listener), http.Features.Get<DeviceState>()?.DeviceId);
+            ["files"], Addresses(listener), http.Features.Get<DeviceState>()?.DeviceId);
     }
 
     private static NetworkReport Network(

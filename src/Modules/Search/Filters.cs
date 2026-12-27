@@ -102,6 +102,10 @@ internal sealed class FilterCompiler(
             case "source":
                 var sources = wanted.Select(v => One(v, ["web", "android", "androidshare"]));
                 return $"COALESCE(d.source, '') = ANY({values.Texts(sources)})";
+            case "file":
+                return Either(wanted.Select(v => One(v, ["any", "image", "pdf"]) == "any"
+                    ? "cardinality(d.file_kinds) > 0"
+                    : $"d.file_kinds @> {values.Texts([v])}"));
             case "created":
                 return Between("d.created_at", wanted);
             case "updated":

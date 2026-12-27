@@ -11,18 +11,19 @@ internal sealed partial class RetentionService(IServiceScopeFactory scopes, ILog
         using var timer = new PeriodicTimer(TimeSpan.FromDays(1));
         do
         {
-            try
+            await using var scope = scopes.CreateAsyncScope();
+            foreach (var task in scope.ServiceProvider.GetServices<IRetentionTask>())
             {
-                await using var scope = scopes.CreateAsyncScope();
-                foreach (var task in scope.ServiceProvider.GetServices<IRetentionTask>())
+                // One module's failure, such as a disk it cannot read, does not stop the others.
+                try
                 {
                     await task.PruneAsync(stoppingToken);
                 }
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                // Tried again tomorrow. The message can carry connection details.
-                LogFailed(exception.GetType().Name);
+                catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+                {
+                    // Tried again tomorrow. The message can carry connection details.
+                    LogFailed(exception.GetType().Name);
+                }
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

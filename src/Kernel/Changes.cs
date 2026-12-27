@@ -30,6 +30,9 @@ public static class ChangeTopics
     /// <summary>A saved view was made, changed or removed.</summary>
     public const string Views = "views";
 
+    /// <summary>The owner's choices about files changed.</summary>
+    public const string Files = "files";
+
     /// <summary>Keeps an idle connection open.</summary>
     public const string Ping = "ping";
 }

@@ -20,7 +20,8 @@ public static class RecordsModule
             CreateCapture.Name, FileInboxEntry.Name, ReopenInboxEntry.Name, DeferInboxEntry.Name, ConvertRecord.Name,
             RenameRecord.Name, BulkRecords.Name, CreateNote.Name, SaveNote.Name, SaveNoteVersion.Name,
             RestoreNote.Name, AddRelation.Name, RemoveRelation.Name, TagRecord.Name, RenameTag.Name,
-            DeleteTag.Name, SetLens.Name,
+            DeleteTag.Name, SetLens.Name, AddAttachments.Name, RemoveAttachment.Name, RestoreAttachment.Name,
+            DiscardAttachment.Name, SetFileSettings.Name,
         ],
         Events = RecordEvents.All,
     };
@@ -60,6 +61,15 @@ public static class RecordsModule
         services.AddScoped<ICommandHandler, RenameTag>();
         services.AddScoped<ICommandHandler, DeleteTag>();
         services.AddScoped<ICommandHandler, SetLens>();
+        services.AddScoped<Attachments>();
+        services.AddScoped<FileQueries>();
+        services.AddScoped<Uploads>();
+        services.AddScoped<IRetentionTask, FileSweep>();
+        services.AddScoped<ICommandHandler, AddAttachments>();
+        services.AddScoped<ICommandHandler, RemoveAttachment>();
+        services.AddScoped<ICommandHandler, RestoreAttachment>();
+        services.AddScoped<ICommandHandler, DiscardAttachment>();
+        services.AddScoped<ICommandHandler, SetFileSettings>();
         return services;
     }
 }

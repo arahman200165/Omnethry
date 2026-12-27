@@ -35,6 +35,9 @@ public sealed record SearchableRecord(
 
     public IReadOnlyList<Guid> TagIds { get; init; } = [];
 
+    /// <summary>The kinds of file it has: image, pdf.</summary>
+    public IReadOnlyList<string> FileKinds { get; init; } = [];
+
     /// <summary>Whether it has a history whose words can be searched. Without one, any are forgotten.</summary>
     public bool KeepsVersions { get; init; }
 

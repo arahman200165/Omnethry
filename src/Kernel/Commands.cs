@@ -104,6 +104,9 @@ public interface ICommandHandler
     /// </summary>
     bool EndsCredentials => false;
 
+    /// <summary>Whether it may still run when the disk is critically full.</summary>
+    bool AllowedWhenStorageCritical => EndsCredentials;
+
     /// <summary>Runs inside the dispatcher's transaction.</summary>
     Task<CommandResult> ExecuteAsync(CommandEnvelope command, CommandContext context, CancellationToken cancellationToken);
 }

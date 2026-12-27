@@ -596,6 +596,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/quarantine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getQuarantine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reserveUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{id}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putUploadPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attachments/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttachmentContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attachments/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttachmentPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -747,6 +859,26 @@ export interface components {
         AntiforgeryToken: {
             token: string;
         };
+        AttachmentInfo: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            contentType: string;
+            /** Format: int64 */
+            bytes: number;
+            digest: string;
+            state: components["schemas"]["AttachmentState"];
+            hasPreview: boolean;
+            /** Format: date-time */
+            addedAt: string;
+            problem?: null | components["schemas"]["AttachmentProblem"];
+            /** Format: date-time */
+            removedAt?: null | string;
+        };
+        /** @enum {unknown} */
+        AttachmentProblem: "typeMismatch" | "damaged" | "tooManyPixels" | "unreadable" | null;
+        /** @enum {unknown} */
+        AttachmentState: "pending" | "ready" | "quarantined" | "missing";
         Capabilities: {
             /** Format: uuid */
             installationId: string;
@@ -869,6 +1001,21 @@ export interface components {
         DraftKeyReply: {
             key: string;
         };
+        FileOverview: {
+            /** Format: int64 */
+            usedBytes: number;
+            /** Format: int64 */
+            capBytes: number;
+            removeLocation: boolean;
+            /** Format: int64 */
+            revision: number;
+            state: components["schemas"]["StorageState"];
+            /** Format: int64 */
+            maximumFileBytes: number;
+            /** Format: int32 */
+            maximumPerRecord: number;
+            types: string[];
+        };
         FilterNode: {
             field?: null | string;
             values?: null | string[];
@@ -927,7 +1074,7 @@ export interface components {
             title?: null | string;
         };
         /** @enum {unknown} */
-        HistoryReferenceType: "record" | "tag" | "version";
+        HistoryReferenceType: "record" | "tag" | "version" | "file";
         InboxInfo: {
             state: components["schemas"]["InboxState"];
             /** Format: date */
@@ -1067,6 +1214,15 @@ export interface components {
             address: string;
             adapter: string;
         };
+        QuarantinedFile: {
+            file: components["schemas"]["AttachmentInfo"];
+            /** Format: uuid */
+            recordId: string;
+            recordTitle: string;
+        };
+        QuarantineList: {
+            items: components["schemas"]["QuarantinedFile"][];
+        };
         RecordDetail: {
             /** Format: uuid */
             id: string;
@@ -1088,6 +1244,7 @@ export interface components {
             inbox?: null | components["schemas"]["InboxInfo"];
             capture?: null | components["schemas"]["CaptureInfo"];
             note?: null | components["schemas"]["NoteInfo"];
+            files?: null | components["schemas"]["AttachmentInfo"][];
         };
         RecordLinks: {
             outgoing: components["schemas"]["LinkInfo"][];
@@ -1114,6 +1271,13 @@ export interface components {
             /** Format: date-time */
             trashedAt?: null | string;
             tags?: null | string[];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            fileCount: number;
+            /** Format: uuid */
+            thumbnail?: null | string;
         };
         RecoverRequest: {
             code: string;
@@ -1145,6 +1309,13 @@ export interface components {
         };
         /** @enum {unknown} */
         RelationOrigin: "manual" | "text";
+        ReserveUpload: {
+            /** Format: uuid */
+            attachmentId: string;
+            /** Format: int64 */
+            bytes: number;
+            digest: string;
+        };
         SavedView: {
             /** Format: uuid */
             id: string;
@@ -1278,6 +1449,10 @@ export interface components {
             userName: string;
             password: string;
         };
+        /** @enum {unknown} */
+        StorageState: "ok" | "full" | "critical";
+        /** Format: binary */
+        Stream: string;
         TagInfo: {
             /** Format: uuid */
             id: string;
@@ -1292,6 +1467,15 @@ export interface components {
         ThemeChoice: "system" | "dark" | "light";
         UnlockRequest: {
             password: string;
+        };
+        UploadStatus: {
+            state: components["schemas"]["AttachmentState"];
+            /** Format: uuid */
+            uploadId?: null | string;
+            /** Format: int32 */
+            partBytes?: null | number;
+            parts?: null | number[];
+            problem?: null | components["schemas"]["AttachmentProblem"];
         };
         /** @enum {unknown} */
         ViewColumn: "kind" | "tags" | "state" | "source" | "created" | "updated";
@@ -2131,6 +2315,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LensList"];
+                };
+            };
+        };
+    };
+    getFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileOverview"];
+                };
+            };
+        };
+    };
+    getQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantineList"];
+                };
+            };
+        };
+    };
+    reserveUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveUpload"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStatus"];
+                };
+            };
+        };
+    };
+    putUploadPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                part: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": components["schemas"]["Stream"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStatus"];
+                };
+            };
+        };
+    };
+    getAttachmentContent: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["Stream"];
+                };
+            };
+        };
+    };
+    getAttachmentPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["Stream"];
                 };
             };
         };

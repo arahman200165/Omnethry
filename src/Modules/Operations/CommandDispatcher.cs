@@ -29,6 +29,7 @@ public sealed class CommandDispatcher(
     ICredentialCheck credentials,
     IUnitOfWork unitOfWork,
     IFaultPoints faults,
+    IStorageGuard storage,
     IClock clock)
 {
     private readonly Dictionary<(string, int), ICommandHandler> handlers =
@@ -95,6 +96,12 @@ public sealed class CommandDispatcher(
             if (occurredAt < (now - ReceiptRetention.Horizon).ToDateTimeOffset())
             {
                 throw new RequestRefusedException("command.expired", FailureKind.Conflict);
+            }
+
+            // After the receipt, so that a client still hears what became of an earlier command.
+            if (storage.Critical && !handler.AllowedWhenStorageCritical)
+            {
+                throw new RequestRefusedException("storage.critical", FailureKind.Unavailable);
             }
 
             // After the receipt, so that a repeat of an applied command does not ask again.

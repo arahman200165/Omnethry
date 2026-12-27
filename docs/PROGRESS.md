@@ -19,15 +19,21 @@ Approved calls: `records` owns file references and `Infrastructure` the disk sto
 
 Tasks:
 
-- [ ] 1. Spike: binary transfer and background upload on Android; a PDF tab under our security headers
-- [ ] 2. File store with fault points and a free-space probe
-- [ ] 3. Schema, commands, upload API, limits; migration tested from M07
-- [ ] 4. Type and size checks, quarantine, previews
-- [ ] 5. Low-space and read-only behaviour, orphan sweep, history entries
+- [x] 1. Spike: binary transfer and background upload on Android; a PDF tab under our security headers
+- [x] 2. File store with fault points and a free-space probe
+- [x] 3. Schema, commands, upload API, limits; migration tested from M07
+- [x] 4. Type and size checks, quarantine, previews
+- [x] 5. Low-space and read-only behaviour, orphan sweep, history entries
 - [ ] 6. Search by file name, "Has file" filter, 10,000-file corpus, benchmark
 - [ ] 7. Web: attach, drop, paste, progress, viewing, quarantine, usage and cap
 - [ ] 8. Android: encrypted staging, queue, upload notification, cameras, picker, share, viewer, wipe paths
 - [ ] 9. Browser and emulator checks, accessibility, records, CI
+
+Done so far (host): decisions 0023 and 0024, `FileTests`. The "Has file" filter and file names in search are in; the corpus and benchmark are not.
+
+Spike results: Edge shows a PDF in its own tab under the API's security headers, so none change. On Android the native side uploads with a token the app gives it, so no JavaScript has to run in the background.
+
+Seen once under a full parallel test run: `PairingTests.Each_device_has_its_own_receipts` failed; it passed alone and on the next full run.
 
 ## M07 delivered
 

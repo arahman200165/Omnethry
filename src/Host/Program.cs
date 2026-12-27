@@ -10,6 +10,7 @@ using Omnethry.Host.Api;
 using Omnethry.Host.Network;
 using Omnethry.Host.Security;
 using Omnethry.Infrastructure.Database;
+using Omnethry.Infrastructure.Files;
 using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
@@ -30,7 +31,7 @@ builder.Services.AddSingleton<HostCertificate>();
 builder.Services.AddSingleton<INetworkAdapters, NetworkAdapters>();
 builder.Services.AddSingleton<LanListener>();
 
-// No endpoint takes a large body yet. Uploads will raise this for themselves.
+// Commands and upload parts raise this for themselves.
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
     kestrel.Limits.MaxRequestBodySize = DeviceEndpoints.MaximumRequestBytes;
@@ -47,6 +48,7 @@ builder.Services.AddSingleton(new DatabaseOptions(
 builder.Services.AddSingleton<IClock>(SystemClock.Instance);
 builder.Services.AddSingleton<DatabaseMigrator>();
 builder.Services.AddSingleton<DatabaseReadiness>();
+builder.Services.AddFileStorage();
 builder.Services.AddOperationsModule();
 builder.Services.AddSearchModule();
 builder.Services.AddRecordsModule();
@@ -136,6 +138,7 @@ api.MapAuth();
 api.MapOwner();
 api.MapDevices();
 api.MapRecords();
+api.MapFiles();
 api.MapSearch();
 api.MapHistory();
 api.MapChanges();

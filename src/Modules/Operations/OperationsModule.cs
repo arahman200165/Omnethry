@@ -23,6 +23,7 @@ public static class OperationsModule
         services.AddModuleDbContext<OperationsDbContext>(OperationsDbContext.Schema);
         services.AddScoped<IModuleSeeder, InstallationSeeder>();
         services.AddScoped<HostEpoch>();
+        services.AddScoped<IInstallationIdentity>(provider => provider.GetRequiredService<HostEpoch>());
         services.AddScoped<CommandDispatcher>();
         services.AddScoped<ChangeScope>();
         services.AddScoped<IEventLog, EventLog>();

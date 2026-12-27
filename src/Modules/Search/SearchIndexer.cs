@@ -163,9 +163,9 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
             INSERT INTO {table}
                 (record_id, owner_id, kind, sensitivity, created_at, updated_at, archived, trashed, inbox_open,
                  inbox_at, source, title, title_words, body, words, past_words, history_words, history_version,
-                 tag_ids, title_vector, text_vector, stem_vector)
+                 tag_ids, title_vector, text_vector, stem_vector, file_kinds)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-                to_tsvector('simple', $13), to_tsvector('simple', $15), to_tsvector('english', $15))
+                to_tsvector('simple', $13), to_tsvector('simple', $15), to_tsvector('english', $15), $20)
             ON CONFLICT (record_id) DO UPDATE SET
                 owner_id = excluded.owner_id, kind = excluded.kind, sensitivity = excluded.sensitivity,
                 created_at = excluded.created_at, updated_at = excluded.updated_at, archived = excluded.archived,
@@ -174,7 +174,8 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
                 body = excluded.body, words = excluded.words, past_words = excluded.past_words,
                 history_words = excluded.history_words, history_version = excluded.history_version,
                 tag_ids = excluded.tag_ids, title_vector = excluded.title_vector,
-                text_vector = excluded.text_vector, stem_vector = excluded.stem_vector
+                text_vector = excluded.text_vector, stem_vector = excluded.stem_vector,
+                file_kinds = excluded.file_kinds
             """);
         var values = command.Parameters;
         values.Add(new NpgsqlParameter<Guid> { TypedValue = record.Id });
@@ -196,6 +197,7 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
         values.Add(new NpgsqlParameter<string> { TypedValue = history });
         values.Add(new NpgsqlParameter<long> { TypedValue = version });
         values.Add(new NpgsqlParameter<Guid[]> { TypedValue = [.. record.TagIds] });
+        values.Add(new NpgsqlParameter<string[]> { TypedValue = [.. record.FileKinds] });
         return command;
     }
 

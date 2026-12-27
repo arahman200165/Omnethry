@@ -27,6 +27,14 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
 
     public DbSet<StoredLens> Lenses => Set<StoredLens>();
 
+    public DbSet<StoredAttachment> Attachments => Set<StoredAttachment>();
+
+    public DbSet<StoredBlob> Blobs => Set<StoredBlob>();
+
+    public DbSet<StoredUpload> Uploads => Set<StoredUpload>();
+
+    public DbSet<StoredFileSettings> FileSettings => Set<StoredFileSettings>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -69,6 +77,7 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
             entity.HasIndex(e => new { e.OwnerId, e.SurfacedAt, e.EntityId }).HasFilter("filed_at IS NULL");
         });
         KnowledgeModel.Configure(modelBuilder);
+        FileModel.Configure(modelBuilder);
     }
 }
 

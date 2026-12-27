@@ -45,6 +45,13 @@ namespace Omnethry.Modules.Search.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.PrimitiveCollection<string[]>("FileKinds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("file_kinds")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<long>("HistoryVersion")
                         .HasColumnType("bigint")
                         .HasColumnName("history_version");
@@ -131,6 +138,11 @@ namespace Omnethry.Modules.Search.Migrations
                     b.HasKey("RecordId")
                         .HasName("pk_document_a");
 
+                    b.HasIndex("FileKinds")
+                        .HasDatabaseName("ix_document_a_file_kinds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("FileKinds"), "gin");
+
                     b.HasIndex("HistoryWords")
                         .HasDatabaseName("ix_document_a_history_words");
 
@@ -201,6 +213,13 @@ namespace Omnethry.Modules.Search.Migrations
                     b.Property<Instant>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.PrimitiveCollection<string[]>("FileKinds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("file_kinds")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<long>("HistoryVersion")
                         .HasColumnType("bigint")
@@ -287,6 +306,11 @@ namespace Omnethry.Modules.Search.Migrations
 
                     b.HasKey("RecordId")
                         .HasName("pk_document_b");
+
+                    b.HasIndex("FileKinds")
+                        .HasDatabaseName("ix_document_b_file_kinds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("FileKinds"), "gin");
 
                     b.HasIndex("HistoryWords")
                         .HasDatabaseName("ix_document_b_history_words");

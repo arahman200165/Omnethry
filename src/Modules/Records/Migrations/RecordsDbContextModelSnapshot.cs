@@ -61,6 +61,123 @@ namespace Omnethry.Modules.Records.Migrations
                     b.ToTable("inbox_entry", "records");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Instant>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bytes");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("digest")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("problem");
+
+                    b.Property<Instant?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<bool>("WithCapture")
+                        .HasColumnType("boolean")
+                        .HasColumnName("with_capture");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attachment");
+
+                    b.HasIndex("Digest")
+                        .HasDatabaseName("ix_attachment_digest");
+
+                    b.HasIndex("EntityId")
+                        .HasDatabaseName("ix_attachment_entity_id");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_attachment_owner_id")
+                        .HasFilter("state = 'quarantined'");
+
+                    b.ToTable("attachment", "records", t =>
+                        {
+                            t.HasCheckConstraint("ck_attachment_bytes", "bytes > 0 AND bytes <= 26214400");
+
+                            t.HasCheckConstraint("ck_attachment_state", "state IN ('pending', 'ready', 'quarantined')");
+                        });
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredBlob", b =>
+                {
+                    b.Property<string>("Digest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("digest")
+                        .IsFixedLength();
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bytes");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("HasPreview")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_preview");
+
+                    b.HasKey("Digest")
+                        .HasName("pk_blob");
+
+                    b.ToTable("blob", "records");
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Records.StoredCapture", b =>
                 {
                     b.Property<Guid>("EntityId")
@@ -104,6 +221,30 @@ namespace Omnethry.Modules.Records.Migrations
                         {
                             t.HasCheckConstraint("ck_capture_source", "source IN ('web', 'android', 'androidshare')");
                         });
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredFileSettings", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<long>("CapBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cap_bytes");
+
+                    b.Property<bool>("RemoveLocation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("remove_location");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.HasKey("OwnerId")
+                        .HasName("pk_file_settings");
+
+                    b.ToTable("file_settings", "records");
                 });
 
             modelBuilder.Entity("Omnethry.Modules.Records.StoredLens", b =>
@@ -400,6 +541,46 @@ namespace Omnethry.Modules.Records.Migrations
                     b.ToTable("tag_membership", "records");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredUpload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attachment_id");
+
+                    b.Property<int>("Checks")
+                        .HasColumnType("integer")
+                        .HasColumnName("checks");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("Epoch")
+                        .HasColumnType("uuid")
+                        .HasColumnName("epoch");
+
+                    b.Property<int>("PartBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("part_bytes");
+
+                    b.Property<Instant>("TouchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("touched_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_upload");
+
+                    b.HasIndex("AttachmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_upload_attachment_id");
+
+                    b.ToTable("upload", "records");
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Records.InboxEntry", b =>
                 {
                     b.HasOne("Omnethry.Modules.Records.StoredRecord", null)
@@ -408,6 +589,16 @@ namespace Omnethry.Modules.Records.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_inbox_entry_entity_entity_id");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredAttachment", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Records.StoredRecord", null)
+                        .WithMany()
+                        .HasForeignKey("EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_attachment_entity_entity_id");
                 });
 
             modelBuilder.Entity("Omnethry.Modules.Records.StoredCapture", b =>
@@ -465,6 +656,16 @@ namespace Omnethry.Modules.Records.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_tag_membership_tag_tag_id");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredUpload", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Records.StoredAttachment", null)
+                        .WithOne()
+                        .HasForeignKey("Omnethry.Modules.Records.StoredUpload", "AttachmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_upload_attachment_attachment_id");
                 });
 #pragma warning restore 612, 618
         }

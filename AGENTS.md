@@ -64,7 +64,7 @@ Plan approval does not cover these:
 Stack: .NET 10 and ASP.NET Core, Angular, React Native with Expo and small Kotlin modules, PostgreSQL with EF Core and Npgsql. One modular monolith. The repository layout is in the PRD under "Code ownership and repository layout".
 
 - Only the owning module writes its tables. Other modules use its commands, queries and events.
-- Every mutation goes through the authorized command handlers, with command ID, epoch, expected revision and receipt. The exception is ceremonies that carry secrets (claim, sign-in, unlock, recovery, password and recovery codes, pairing and device tokens) and session activity: see `docs/decisions/0007-command-pipeline.md`.
+- Every mutation goes through the authorized command handlers, with command ID, epoch, expected revision and receipt. The exception is ceremonies that carry secrets (claim, sign-in, unlock, recovery, password and recovery codes, pairing and device tokens), session activity and file uploads: see `docs/decisions/0007-command-pipeline.md` and `0024-uploads-outside-the-command-pipeline.md`.
 - Never call the network or run model inference inside a database write transaction. External effects follow durable commit through the outbox.
 - `Kernel` knows nothing about domains. `Host` holds no domain rules.
 - The host is authoritative. Clients do not own scheduling, authorization or ledger calculations.

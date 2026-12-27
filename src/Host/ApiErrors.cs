@@ -81,6 +81,8 @@ internal sealed partial class UnhandledErrorHandler(
             FailureKind.Locked => StatusCodes.Status423Locked,
             FailureKind.PreconditionRequired => StatusCodes.Status428PreconditionRequired,
             FailureKind.Throttled => StatusCodes.Status429TooManyRequests,
+            FailureKind.Unavailable => StatusCodes.Status503ServiceUnavailable,
+            FailureKind.InsufficientStorage => StatusCodes.Status507InsufficientStorage,
             _ => StatusCodes.Status500InternalServerError,
         };
         problem.Extensions["code"] = refusal.Code;

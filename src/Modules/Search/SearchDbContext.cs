@@ -52,6 +52,9 @@ internal abstract class IndexRow
 
     public required Guid[] TagIds { get; init; }
 
+    /// <summary>The kinds of file the record has.</summary>
+    public required string[] FileKinds { get; init; }
+
     public required NpgsqlTsVector TitleVector { get; init; }
 
     public required NpgsqlTsVector TextVector { get; init; }
@@ -203,6 +206,8 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
         entity.HasIndex(r => r.Words).HasMethod("gin").HasOperators("gin_trgm_ops");
         entity.HasIndex(r => r.HistoryWords).HasMethod("gin").HasOperators("gin_trgm_ops");
         entity.HasIndex(r => r.TagIds).HasMethod("gin");
+        entity.Property(r => r.FileKinds).HasDefaultValueSql("'{}'::text[]");
+        entity.HasIndex(r => r.FileKinds).HasMethod("gin");
         entity.HasIndex(r => r.TitleVector).HasMethod("gin");
         entity.HasIndex(r => r.TextVector).HasMethod("gin");
         entity.HasIndex(r => r.StemVector).HasMethod("gin");

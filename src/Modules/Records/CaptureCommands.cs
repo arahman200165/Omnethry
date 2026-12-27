@@ -9,13 +9,16 @@ internal sealed record CapturePayload(
     CaptureSource Source,
     DateTimeOffset CapturedAt,
     string? SourceTitle = null,
-    string? SourceApp = null);
+    string? SourceApp = null,
+    IReadOnlyList<FileDeclaration>? Files = null,
+    string? Title = null);
 
 /// <summary>
 /// Stores a capture once. The client chooses the record's ID, so a repeat of the same capture is
 /// recognised even when its receipt is gone or belongs to an earlier pairing.
 /// </summary>
-internal sealed class CreateCapture(RecordsDbContext database, IRecordRegistry records, IClock clock)
+internal sealed class CreateCapture(
+    RecordsDbContext database, IRecordRegistry records, Attachments attachments, IClock clock)
     : ICommandHandler
 {
     public const string Name = "capture.create";
@@ -36,6 +39,7 @@ internal sealed class CreateCapture(RecordsDbContext database, IRecordRegistry r
             Instant.FromDateTimeOffset(payload.CapturedAt).ToUnixTimeTicks() / 10 * 10);
         var sourceTitle = Blank(payload.SourceTitle);
         var sourceApp = Blank(payload.SourceApp);
+        var files = payload.Files ?? [];
 
         if (await ExistingAsync(id, context, payload, capturedAt, sourceTitle, sourceApp, cancellationToken)
             is { } revision)
@@ -44,7 +48,7 @@ internal sealed class CreateCapture(RecordsDbContext database, IRecordRegistry r
         }
 
         var created = await records.CreateAsync(
-            new NewRecord(id, RecordsModule.CaptureKind, Title(sourceTitle, payload.Text)), context,
+            new NewRecord(id, RecordsModule.CaptureKind, Title(sourceTitle, Named(payload))), context,
             cancellationToken);
         var now = clock.GetCurrentInstant();
         database.Captures.Add(new StoredCapture
@@ -59,6 +63,10 @@ internal sealed class CreateCapture(RecordsDbContext database, IRecordRegistry r
         });
         database.InboxEntries.Add(new InboxEntry { EntityId = id, OwnerId = context.ActorId, SurfacedAt = now });
         await database.SaveChangesAsync(cancellationToken);
+        if (files.Count > 0)
+        {
+            await attachments.AddAsync(id, context.ActorId, files, withCapture: true, cancellationToken);
+        }
         return new CommandResult(created);
     }
 
@@ -73,7 +81,12 @@ internal sealed class CreateCapture(RecordsDbContext database, IRecordRegistry r
                 where record.Id == id && record.OwnerId == context.ActorId
                 select new { record.Revision, Capture = capture })
             .SingleOrDefaultAsync(cancellationToken);
+        var sent = found is null
+            ? []
+            : await database.Attachments.AsNoTracking().Where(a => a.EntityId == id && a.WithCapture)
+                .ToListAsync(cancellationToken);
         return found is not null
+            && Attachments.Same(sent, payload.Files ?? [])
             && found.Capture.Text == payload.Text
             && found.Capture.Source == payload.Source
             && found.Capture.CapturedAt == capturedAt
@@ -83,9 +96,15 @@ internal sealed class CreateCapture(RecordsDbContext database, IRecordRegistry r
                 : null;
     }
 
+    /// <summary>What a capture with no words of its own is named after.</summary>
+    private static string Named(CapturePayload payload) =>
+        !string.IsNullOrWhiteSpace(payload.Text) ? payload.Text
+        : Blank(payload.Title) ?? payload.Files![0].Name;
+
     private static void Validate(CapturePayload payload)
     {
-        if (string.IsNullOrWhiteSpace(payload.Text))
+        Attachments.Validate(payload.Files ?? []);
+        if (string.IsNullOrWhiteSpace(payload.Text) && payload.Files is not { Count: > 0 })
         {
             throw RequestRefusedException.Field("text", "text.required");
         }
@@ -98,9 +117,15 @@ internal sealed class CreateCapture(RecordsDbContext database, IRecordRegistry r
         // PostgreSQL text cannot hold it.
         if (payload.Text.Contains('\0', StringComparison.Ordinal)
             || payload.SourceTitle?.Contains('\0', StringComparison.Ordinal) == true
-            || payload.SourceApp?.Contains('\0', StringComparison.Ordinal) == true)
+            || payload.SourceApp?.Contains('\0', StringComparison.Ordinal) == true
+            || payload.Title?.Contains('\0', StringComparison.Ordinal) == true)
         {
             throw RequestRefusedException.Field("text", "text.invalid");
+        }
+
+        if (payload.Title?.Length > StoredRecord.TitleLength)
+        {
+            throw RequestRefusedException.Field("title", "title.too_long");
         }
 
         if (payload.SourceTitle?.Length > StoredRecord.TitleLength)

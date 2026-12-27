@@ -53,7 +53,9 @@ public sealed record RecordSummary(
     InboxInfo? Inbox = null,
     DateTimeOffset? ArchivedAt = null,
     DateTimeOffset? TrashedAt = null,
-    IReadOnlyList<string>? Tags = null);
+    IReadOnlyList<string>? Tags = null,
+    int FileCount = 0,
+    Guid? Thumbnail = null);
 
 /// <param name="NextCursor">Asks for the items after these, or null when there are none.</param>
 public sealed record RecordPage(IReadOnlyList<RecordSummary> Items, string? NextCursor = null);
@@ -72,7 +74,8 @@ public sealed record RecordDetail(
     DateTimeOffset? TrashedAt = null,
     InboxInfo? Inbox = null,
     CaptureInfo? Capture = null,
-    NoteInfo? Note = null);
+    NoteInfo? Note = null,
+    IReadOnlyList<AttachmentInfo>? Files = null);
 
 /// <summary>Reads records for their owner. A record that is not theirs does not exist.</summary>
 public sealed class RecordQueries
@@ -85,9 +88,11 @@ public sealed class RecordQueries
     private readonly RecordsDbContext database;
     private readonly IClock clock;
     private readonly KnowledgeQueries knowledge;
+    private readonly FileQueries files;
 
-    public RecordQueries(RecordsDbContext database, IClock clock, KnowledgeQueries knowledge)
+    public RecordQueries(RecordsDbContext database, IClock clock, KnowledgeQueries knowledge, FileQueries files)
     {
+        this.files = files;
         this.database = database;
         this.clock = clock;
         this.knowledge = knowledge;
@@ -112,6 +117,7 @@ public sealed class RecordQueries
             : null;
         var tags = await knowledge.TagPathsAsync([id], cancellationToken);
         var links = await knowledge.LinksAsync(id, ownerId, cancellationToken);
+        var attached = await files.ForRecordAsync(id, cancellationToken);
         return new RecordDetail(
             r.Id, r.Kind, r.Title, r.Sensitivity, r.Revision, r.CreatedAt.ToDateTimeOffset(),
             r.UpdatedAt.ToDateTimeOffset(), [.. tags[id]], links, r.ArchivedAt?.ToDateTimeOffset(),
@@ -122,7 +128,8 @@ public sealed class RecordQueries
                 : new CaptureInfo(
                     c.Text, c.Source, c.CapturedAt.ToDateTimeOffset(), c.ReceivedAt.ToDateTimeOffset(),
                     c.SourceTitle, c.SourceApp),
-            note is null ? null : new NoteInfo(note.Body, note.Version, note.EditedAt.ToDateTimeOffset()));
+            note is null ? null : new NoteInfo(note.Body, note.Version, note.EditedAt.ToDateTimeOffset()),
+            attached);
     }
 
     /// <summary>
@@ -264,12 +271,29 @@ public sealed class RecordQueries
         var bodies = await database.Notes.Where(n => notes.Contains(n.EntityId))
             .Select(n => new { n.EntityId, Start = n.Body.Substring(0, Math.Min(n.Body.Length, PreviewLength)) })
             .ToDictionaryAsync(n => n.EntityId, n => n.Start, cancellationToken);
+        var attached = (await database.Attachments.AsNoTracking()
+                .Where(a => ids.Contains(a.EntityId) && a.RemovedAt == null)
+                .OrderBy(a => a.AddedAt).ThenBy(a => a.Position)
+                .Select(a => new
+                {
+                    a.Id,
+                    a.EntityId,
+                    Previewed = a.State == AttachmentState.Ready
+                        && database.Blobs.Any(b => b.Digest == a.Digest && b.HasPreview),
+                })
+                .ToListAsync(cancellationToken))
+            .ToLookup(a => a.EntityId);
         var items = rows.Take(size)
             .Select(x => new RecordSummary(
                 x.Record.Id, x.Record.Kind, x.Record.Title, x.Record.Revision, x.At.ToDateTimeOffset(),
                 bodies.TryGetValue(x.Record.Id, out var body) ? body : x.Preview, x.Source, Info(x.Entry, now),
                 x.Record.ArchivedAt?.ToDateTimeOffset(), x.Record.TrashedAt?.ToDateTimeOffset(),
-                [.. tags[x.Record.Id]]))
+                [.. tags[x.Record.Id]],
+                attached[x.Record.Id].Count(),
+                // A restricted record shows nothing of its files in a list.
+                x.Record.Sensitivity == Sensitivity.Restricted
+                    ? null
+                    : attached[x.Record.Id].FirstOrDefault(a => a.Previewed)?.Id))
             .ToList();
         var next = rows.Count > size ? Encode(rows[size - 1].At, rows[size - 1].Record.Id) : null;
         return new RecordPage(items, next);

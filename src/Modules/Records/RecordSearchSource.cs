@@ -1,5 +1,6 @@
 using Markdig;
 using Microsoft.EntityFrameworkCore;
+using Omnethry.Infrastructure.Files;
 using Omnethry.Kernel;
 
 namespace Omnethry.Modules.Records;
@@ -21,6 +22,13 @@ internal sealed class RecordSearchSource(RecordsDbContext database, KnowledgeQue
         var tags = (await database.TagMemberships.AsNoTracking().Where(m => wanted.Contains(m.EntityId))
                 .ToListAsync(cancellationToken))
             .ToLookup(m => m.EntityId, m => m.TagId);
+
+        var files = (await database.Attachments.AsNoTracking()
+                .Where(a => wanted.Contains(a.EntityId) && a.RemovedAt == null)
+                .OrderBy(a => a.AddedAt).ThenBy(a => a.Position)
+                .Select(a => new { a.EntityId, a.Name, a.ContentType, a.State })
+                .ToListAsync(cancellationToken))
+            .ToLookup(a => a.EntityId);
 
         // A note turned back into a capture keeps its text unseen, so neither it nor its history is found.
         var notes = records.Where(r => r.Kind == RecordsModule.NoteKind).Select(r => r.Id).ToArray();
@@ -57,6 +65,8 @@ internal sealed class RecordSearchSource(RecordsDbContext database, KnowledgeQue
                     }
                 }
 
+                details.AddRange(files[record.Id].Select(f => f.Name));
+
                 return new SearchableRecord(
                     record.Id, record.OwnerId, record.Kind, record.Title, record.Sensitivity, record.CreatedAt,
                     record.UpdatedAt, text ?? string.Empty)
@@ -67,6 +77,11 @@ internal sealed class RecordSearchSource(RecordsDbContext database, KnowledgeQue
                     InboxAt = entry?.SurfacedAt,
                     Source = capture is null ? null : capture.Source.ToString().ToLowerInvariant(),
                     Details = details,
+                    FileKinds =
+                    [
+                        .. files[record.Id].Where(f => f.State != AttachmentState.Quarantined)
+                            .Select(f => f.ContentType == FileInspector.Pdf ? "pdf" : "image").Distinct().Order(),
+                    ],
                     TagIds = [.. tags[record.Id]],
                     KeepsVersions = isNote,
                     Versions = versions[record.Id].ToList(),

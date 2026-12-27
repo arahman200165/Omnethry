@@ -35,6 +35,7 @@ public enum HistoryReferenceType
     Record,
     Tag,
     Version,
+    File,
 }
 
 /// <param name="Title">The record's title or the tag's name, where it may be shown and still exists.</param>
@@ -167,6 +168,13 @@ public sealed class HistoryQueries(
         var tags = await database.Tags.AsNoTracking().Where(t => t.OwnerId == ownerId && tagIds.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, t => t.Path, cancellationToken);
 
+        var fileIds = groups.SelectMany(g => g).Where(r => TypeOf(r) == HistoryReferenceType.File)
+            .SelectMany(r => r.References).Distinct().ToList();
+        var files = await database.Attachments.AsNoTracking()
+            .Where(a => a.OwnerId == ownerId && fileIds.Contains(a.Id))
+            .Select(a => new { a.Id, a.Name, a.EntityId })
+            .ToDictionaryAsync(a => a.Id, cancellationToken);
+
         HistoryRecordState State(Guid id) => !records.TryGetValue(id, out var found) ? HistoryRecordState.Missing
             : found.TrashedAt is not null ? HistoryRecordState.Trashed
             : found.Sensitivity == Sensitivity.Restricted ? HistoryRecordState.Restricted
@@ -189,6 +197,9 @@ public sealed class HistoryQueries(
                         {
                             HistoryReferenceType.Record => Title(r.Id),
                             HistoryReferenceType.Tag => tags.GetValueOrDefault(r.Id),
+                            // A file's name is shown only where its record's title would be.
+                            HistoryReferenceType.File => files.TryGetValue(r.Id, out var file)
+                                && State(newest.SubjectId) == HistoryRecordState.Available ? file.Name : null,
                             _ => null,
                         }))
                     .ToList();
@@ -217,6 +228,8 @@ public sealed class HistoryQueries(
     {
         HistoryActions.Tagged or HistoryActions.Untagged or HistoryActions.Retagged => HistoryReferenceType.Tag,
         NoteActions.Restore => HistoryReferenceType.Version,
+        AddAttachments.Name or RemoveAttachment.Name or RestoreAttachment.Name or DiscardAttachment.Name =>
+            HistoryReferenceType.File,
         _ => HistoryReferenceType.Record,
     };
 

@@ -19,6 +19,12 @@ internal static class HostFactory
             builder.UseSetting("ConnectionStrings:Runtime", runtime);
             builder.UseSetting("ConnectionStrings:Migrator", migrator);
             builder.UseSetting("Web:RootPath", webRoot);
+
+            // Files go to a folder of this host's own, and no test depends on how full the disk is.
+            builder.UseSetting(
+                "Data:Directory", Path.Combine(Path.GetTempPath(), "omnethry-tests", Guid.NewGuid().ToString("N")));
+            builder.UseSetting("Files:ReserveBytes", "0");
+            builder.UseSetting("Files:CriticalBytes", "0");
             configure?.Invoke(builder);
             builder.ConfigureTestServices(services =>
             {

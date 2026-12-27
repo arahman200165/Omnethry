@@ -1008,6 +1008,220 @@
         }
       }
     },
+    "/api/v1/files": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "getFiles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/quarantine": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "getQuarantine",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuarantineList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uploads": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "reserveUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uploads/{id}/parts/{part}": {
+      "put": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "putUploadPart",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/uploads/{id}/complete": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "completeUpload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attachments/{id}/content": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "getAttachmentContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attachments/{id}/preview": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "getAttachmentPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search": {
       "post": {
         "tags": [
@@ -1298,6 +1512,82 @@
             "type": "string"
           }
         }
+      },
+      "AttachmentInfo": {
+        "required": [
+          "id",
+          "name",
+          "contentType",
+          "bytes",
+          "digest",
+          "state",
+          "hasPreview",
+          "addedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AttachmentState"
+          },
+          "hasPreview": {
+            "type": "boolean"
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttachmentProblem"
+              }
+            ]
+          },
+          "removedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AttachmentProblem": {
+        "enum": [
+          "typeMismatch",
+          "damaged",
+          "tooManyPixels",
+          "unreadable",
+          null
+        ]
+      },
+      "AttachmentState": {
+        "enum": [
+          "pending",
+          "ready",
+          "quarantined",
+          "missing"
+        ]
       },
       "Capabilities": {
         "required": [
@@ -1717,6 +2007,53 @@
           }
         }
       },
+      "FileOverview": {
+        "required": [
+          "usedBytes",
+          "capBytes",
+          "removeLocation",
+          "revision",
+          "state",
+          "maximumFileBytes",
+          "maximumPerRecord",
+          "types"
+        ],
+        "type": "object",
+        "properties": {
+          "usedBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "capBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "removeLocation": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StorageState"
+          },
+          "maximumFileBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maximumPerRecord": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "FilterNode": {
         "type": "object",
         "properties": {
@@ -1966,7 +2303,8 @@
         "enum": [
           "record",
           "tag",
-          "version"
+          "version",
+          "file"
         ]
       },
       "InboxInfo": {
@@ -2504,6 +2842,40 @@
           }
         }
       },
+      "QuarantinedFile": {
+        "required": [
+          "file",
+          "recordId",
+          "recordTitle"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/AttachmentInfo"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordTitle": {
+            "type": "string"
+          }
+        }
+      },
+      "QuarantineList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuarantinedFile"
+            }
+          }
+        }
+      },
       "RecordDetail": {
         "required": [
           "id",
@@ -2595,6 +2967,15 @@
                 "$ref": "#/components/schemas/NoteInfo"
               }
             ]
+          },
+          "files": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AttachmentInfo"
+            }
           }
         }
       },
@@ -2715,6 +3096,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "fileCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "thumbnail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -2821,6 +3214,27 @@
           "manual",
           "text"
         ]
+      },
+      "ReserveUpload": {
+        "required": [
+          "attachmentId",
+          "bytes",
+          "digest"
+        ],
+        "type": "object",
+        "properties": {
+          "attachmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "digest": {
+            "type": "string"
+          }
+        }
       },
       "SavedView": {
         "required": [
@@ -3325,6 +3739,17 @@
           }
         }
       },
+      "StorageState": {
+        "enum": [
+          "ok",
+          "full",
+          "critical"
+        ]
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
       "TagInfo": {
         "required": [
           "id",
@@ -3375,6 +3800,51 @@
         "properties": {
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "UploadStatus": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/AttachmentState"
+          },
+          "uploadId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "partBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "parts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttachmentProblem"
+              }
+            ]
           }
         }
       },
@@ -3478,6 +3948,9 @@
     },
     {
       "name": "Records"
+    },
+    {
+      "name": "Files"
     },
     {
       "name": "Search"

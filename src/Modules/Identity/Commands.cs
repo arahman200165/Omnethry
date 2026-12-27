@@ -101,6 +101,8 @@ internal sealed class LockSession(Sessions sessions, SecurityLog log) : ICommand
 {
     public const string Name = "session.lock";
 
+    public bool AllowedWhenStorageCritical => true;
+
     public string Type => Name;
 
     public async Task<CommandResult> ExecuteAsync(

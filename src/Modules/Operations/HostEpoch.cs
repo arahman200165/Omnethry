@@ -6,8 +6,11 @@ namespace Omnethry.Modules.Operations;
 public sealed record InstallationIdentity(Guid InstallationId, Guid Epoch);
 
 /// <summary>Every authenticated mutation states the epoch it was prepared against.</summary>
-public sealed class HostEpoch(OperationsDbContext database)
+public sealed class HostEpoch(OperationsDbContext database) : IInstallationIdentity
 {
+    public async Task<Guid> InstallationIdAsync(CancellationToken cancellationToken) =>
+        (await InstallationAsync(cancellationToken)).InstallationId;
+
     public Task<InstallationIdentity> InstallationAsync(CancellationToken cancellationToken) =>
         database.Installations.Select(i => new InstallationIdentity(i.Id, i.Epoch)).SingleAsync(cancellationToken);
 
