@@ -41,6 +41,13 @@ internal static class OwnerEndpoints
             .WithName("getPreferences");
         preferences.MapGet("/options", () => PreferenceOptions.Current).WithName("getPreferenceOptions");
 
+        api.MapGet("/shortcuts",
+                (HttpContext http, ShortcutQuery shortcuts, CancellationToken cancel) => shortcuts.GetAsync(
+                    http.Features.Get<DeviceState>()?.OwnerId
+                        ?? http.Features.GetRequiredFeature<SessionState>().OwnerId,
+                    cancel))
+            .WithName("getShortcuts").WithTags("Preferences").RequireAuthorization();
+
         // Not a command: the answer is a secret, and nothing the owner did changes.
         api.MapPost("/drafts/key",
                 (HttpContext http, DraftKeys keys, CancellationToken cancel) =>

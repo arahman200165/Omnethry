@@ -368,6 +368,26 @@
         }
       }
     },
+    "/api/v1/shortcuts": {
+      "get": {
+        "tags": [
+          "Preferences"
+        ],
+        "operationId": "getShortcuts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortcutBindings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/drafts/key": {
       "post": {
         "tags": [
@@ -3271,6 +3291,25 @@
           null
         ]
       },
+      "ShortcutBindings": {
+        "required": [
+          "revision",
+          "bindings"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SignInRequest": {
         "required": [
           "userName",
@@ -3429,6 +3468,9 @@
       "name": "Jobs"
     },
     {
+      "name": "Preferences"
+    },
+    {
       "name": "Security"
     },
     {
@@ -3445,9 +3487,6 @@
     },
     {
       "name": "Changes"
-    },
-    {
-      "name": "Preferences"
     }
   ]
 }

@@ -292,6 +292,31 @@ namespace Omnethry.Modules.Identity.Migrations
                     b.ToTable("preferences", "identity");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Identity.OwnerShortcuts", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Bindings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("bindings");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("OwnerId")
+                        .HasName("pk_shortcuts");
+
+                    b.ToTable("shortcuts", "identity");
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Identity.RecoveryCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -473,6 +498,16 @@ namespace Omnethry.Modules.Identity.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_preferences_owner_owner_id");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Identity.OwnerShortcuts", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Identity.Owner", null)
+                        .WithOne()
+                        .HasForeignKey("Omnethry.Modules.Identity.OwnerShortcuts", "OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shortcuts_owner_owner_id");
                 });
 
             modelBuilder.Entity("Omnethry.Modules.Identity.RecoveryCode", b =>

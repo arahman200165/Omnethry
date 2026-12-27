@@ -16,7 +16,7 @@ public static class IdentityModule
         Commands =
         [
             UpdatePreferences.Name, CompleteSetup.Name, ConfirmRecoveryCodes.Name, LockSession.Name,
-            RevokeSession.Name, RevokeAllSessions.Name, RenameDevice.Name, RevokeDevice.Name,
+            RevokeSession.Name, RevokeAllSessions.Name, RenameDevice.Name, RevokeDevice.Name, SetShortcuts.Name,
         ],
     };
 
@@ -66,6 +66,8 @@ public static class IdentityModule
         services.AddScoped<ISecurityAudit>(provider => provider.GetRequiredService<SecurityLog>());
         services.AddScoped<PreferencesQuery>();
         services.AddScoped<PreferencesWriter>();
+        services.AddScoped(provider => new ShortcutQuery(provider.GetRequiredService<IdentityStoreContext>()));
+        services.AddScoped<ICommandHandler, SetShortcuts>();
         services.AddScoped<IOwnerCalendar, OwnerCalendar>();
         services.AddScoped<IDeviceNames, DeviceNames>();
         services.AddScoped<HostCodes>();

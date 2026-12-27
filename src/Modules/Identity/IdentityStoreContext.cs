@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Omnethry.Infrastructure.Database;
 
@@ -34,6 +36,8 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
 
     internal DbSet<DeviceName> DeviceNames => Set<DeviceName>();
 
+    internal DbSet<OwnerShortcuts> Shortcuts => Set<OwnerShortcuts>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -58,6 +62,21 @@ public sealed class IdentityStoreContext(DbContextOptions<IdentityStoreContext> 
             entity.ToTable("security_event");
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.HasIndex(e => e.OccurredAt);
+        });
+
+        modelBuilder.Entity<OwnerShortcuts>(entity =>
+        {
+            entity.ToTable("shortcuts");
+            entity.HasKey(s => s.OwnerId);
+            entity.HasOne<Owner>().WithOne().HasForeignKey<OwnerShortcuts>(s => s.OwnerId);
+            entity.Property(s => s.Bindings).HasColumnType("jsonb")
+                .HasConversion(
+                    bindings => JsonSerializer.Serialize(bindings, JsonSerializerOptions.Default),
+                    json => JsonSerializer.Deserialize<Dictionary<string, string>>(json, JsonSerializerOptions.Default)!,
+                    new ValueComparer<Dictionary<string, string>>(
+                        (a, b) => ReferenceEquals(a, b),
+                        bindings => bindings.GetHashCode(),
+                        bindings => new Dictionary<string, string>(bindings)));
         });
 
         modelBuilder.Entity<DeviceName>(entity =>
