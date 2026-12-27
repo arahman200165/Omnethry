@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M09 Tasks and projects:** built and checked locally on 2026-12-27; waiting for CI.
+**M09 Tasks and projects:** done on 2026-12-27. CI passes. M10 needs an approved plan.
 
 ## M09 delivered
 
