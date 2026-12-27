@@ -6,6 +6,7 @@ import { DeviceProvider, useDevice } from '../device/context';
 import { t } from '../i18n';
 import { LockProvider } from '../lock';
 import { LensProvider } from '../records/lens';
+import { PlanningPromptsProvider } from '../records/planning-prompts';
 import { TriageProvider } from '../records/triage';
 import { ThemeProvider, useTheme } from '../theme';
 import { Body, Button, Panel, Screen, styles } from '../ui';
@@ -63,12 +64,14 @@ export default function RootLayout() {
     <ThemeProvider>
       <DeviceProvider>
         <LockProvider>
-          <TriageProvider>
-            <LensProvider>
-              <Navigation />
-              <ShareReceiver />
-            </LensProvider>
-          </TriageProvider>
+          <PlanningPromptsProvider>
+            <TriageProvider>
+              <LensProvider>
+                <Navigation />
+                <ShareReceiver />
+              </LensProvider>
+            </TriageProvider>
+          </PlanningPromptsProvider>
         </LockProvider>
       </DeviceProvider>
     </ThemeProvider>

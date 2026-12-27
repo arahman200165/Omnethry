@@ -1,13 +1,8 @@
 import { effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { Ending, OpenTasksChoice, PlanningQuestions } from '@omnethry/contracts/planning';
 import { Session } from './session';
 
-export interface OpenTasksChoice {
-  openTasks: 'detach' | 'move' | 'close';
-  moveTo?: string;
-}
-
-/** What happens to a project that is being ended or put away, which decides what closing means. */
-export type Ending = 'complete' | 'cancel' | 'archive' | 'trash';
+export type { Ending, OpenTasksChoice };
 
 export type Question =
   | { kind: 'reason'; current: string; answer(value: string | null): void }
@@ -16,7 +11,7 @@ export type Question =
 
 /** Asks what the host will not guess. One question is on screen at a time. */
 @Injectable({ providedIn: 'root' })
-export class PlanningPrompts {
+export class PlanningPrompts implements PlanningQuestions {
   private readonly current = signal<Question | null>(null);
   readonly question = this.current.asReadonly();
 

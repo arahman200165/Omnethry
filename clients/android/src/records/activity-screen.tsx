@@ -118,7 +118,7 @@ export function ActivityScreen() {
                 onChange={setKind}
                 options={[
                   any,
-                  ...(['capture', 'note', 'task'] as const).map((value) => ({
+                  ...(['capture', 'note', 'task', 'project'] as const).map((value) => ({
                     value: value as string,
                     label: t(`record.kind.${value}`),
                   })),

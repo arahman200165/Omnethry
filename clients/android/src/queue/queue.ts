@@ -23,6 +23,8 @@ export interface CapturePayload {
   /** Names the record where nothing was written. */
   title?: string;
   files?: FileDeclaration[];
+  projectId?: string;
+  due?: string;
 }
 
 export interface Draft {
@@ -31,6 +33,8 @@ export interface Draft {
   sourceTitle?: string | null;
   sourceApp?: string | null;
   files?: StagedFile[];
+  projectId?: string;
+  due?: string;
 }
 
 /**
@@ -110,6 +114,9 @@ function cut(value: string | null | undefined, limit: number): string | null {
   return text.slice(0, code >= 0xd800 && code < 0xdc00 ? limit - 1 : limit);
 }
 
+/** Set when a capture was stored without the project chosen for it, until the owner has read that. */
+const unfiledKey = 'capture.unfiled';
+
 const list = () =>
   store.use(
     async (db) => (await db.getAllAsync<Row>('SELECT * FROM capture ORDER BY queued_at, rowid')).map(read),
@@ -167,6 +174,8 @@ async function add(draft: Draft, pairing: Pairing): Promise<string> {
     capturedAt: now,
     sourceTitle: cut(draft.sourceTitle, longestTitle),
     sourceApp: cut(draft.sourceApp, longestApp),
+    projectId: draft.projectId,
+    due: draft.due,
   };
   if (attached.length) {
     payload.files = attached.map(files.declaration);
@@ -299,12 +308,14 @@ async function send(link: HostLink, item: QueuedCapture): Promise<void> {
 
   // Written before the request leaves, so that an app killed mid-way asks first next time.
   await run('UPDATE capture SET uncertain = 1 WHERE id = ?', item.id);
-  await link.command('capture.create', item.payload, {
+  const receipt = await link.command('capture.create', item.payload, {
     subjectId: item.id,
     commandId: item.commandId,
     occurredAt: item.occurredAt,
     epoch: item.epoch,
   });
+  // Kept, so that it is said even if nobody was looking when the capture arrived.
+  if (receipt.warnings?.includes('capture.project_unavailable')) await store.write(unfiledKey, true);
   await done();
 }
 
@@ -381,6 +392,14 @@ async function report(link: HostLink): Promise<void> {
 }
 
 export const queue = {
+  /** Whether a capture was stored without its project and the owner has not yet read so. */
+  async unfiled(): Promise<boolean> {
+    return (await store.read<boolean>(unfiledKey)) === true;
+  },
+  async seenUnfiled(): Promise<void> {
+    await store.write(unfiledKey, false);
+    changed();
+  },
   add,
   list,
   count,

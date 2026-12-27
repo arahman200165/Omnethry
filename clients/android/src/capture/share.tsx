@@ -11,6 +11,7 @@ import { useLock } from '../lock';
 import { longestText, queue } from '../queue/queue';
 import { uploads } from '../queue/uploads';
 import { Body, Button, Field, Sheet, styles } from '../ui';
+import { CapturePlanFields, noPlan, planFields, planReady } from './capture-planning';
 
 type Shared = SharedText & { chosen: Chosen };
 
@@ -68,6 +69,7 @@ export function ShareReceiver() {
 function Review({ shared, onClose }: { shared: Shared; onClose: (saved: boolean) => void }) {
   const { pairing, send, host } = useDevice();
   const [text, setText] = useState(shared.text);
+  const [plan, setPlan] = useState(noPlan);
   const attached = useAttachments(shared.chosen.files);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -90,7 +92,14 @@ function Review({ shared, onClose }: { shared: Shared; onClose: (saved: boolean)
     try {
       const files = await prepare(attached.files, attached.removeLocation);
       await queue.add(
-        { text, source: 'androidShare', sourceTitle: shared.title, sourceApp: shared.app, files },
+        {
+          text,
+          source: 'androidShare',
+          sourceTitle: shared.title,
+          sourceApp: shared.app,
+          files,
+          ...planFields(plan),
+        },
         pairing,
       );
       ToastAndroid.show(t('phone.share.saved'), ToastAndroid.SHORT);
@@ -113,6 +122,7 @@ function Review({ shared, onClose }: { shared: Shared; onClose: (saved: boolean)
         multiline
         error={tooLong ? t('capture.tooLong', { limit: longestText }) : undefined}
       />
+      <CapturePlanFields plan={plan} onChange={setPlan} />
       <Attacher
         files={attached.files}
         onChange={(change) => {
@@ -133,7 +143,7 @@ function Review({ shared, onClose }: { shared: Shared; onClose: (saved: boolean)
         <Button
           label={t(saving ? 'capture.saving' : 'capture.save')}
           primary
-          disabled={saving || (!text.trim() && !attached.files.length) || tooLong}
+          disabled={saving || (!text.trim() && !attached.files.length) || tooLong || !planReady(plan)}
           onPress={() => void save()}
         />
         <Button label={t('common.cancel')} onPress={() => onClose(false)} />

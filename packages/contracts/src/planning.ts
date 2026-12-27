@@ -90,3 +90,129 @@ export function estimateMessage(minutes: number) {
   if (!parts.hours) return { key: 'estimate.minutes' as const, values: parts };
   return { key: parts.minutes ? ('estimate.both' as const) : ('estimate.hours' as const), values: parts };
 }
+
+/** Those that can still be given something, and the one a record is already in. */
+export const choosable = (projects: ProjectSummary[], current?: string | null): ProjectSummary[] =>
+  projects.filter((project) => project.id === current || (!project.archived && !ended(project.status)));
+
+/** How a project is being left: what becomes of its open tasks depends on it. */
+export type Ending = 'complete' | 'cancel' | 'archive' | 'trash';
+
+export interface OpenTasksChoice {
+  openTasks: 'detach' | 'move' | 'close';
+  moveTo?: string;
+}
+
+/** What the owner is asked when the host will not go on without an answer. */
+export interface PlanningQuestions {
+  /** Whether to complete although checklist items are unchecked. */
+  confirmUnfinished(): Promise<boolean>;
+  /** What becomes of a project's open tasks. Null if the owner turned back. */
+  openTasks(projectId: string, ending: Ending): Promise<OpenTasksChoice | null>;
+}
+
+// By its code, which is all an ApiError is matched on here.
+const refusedFor = (error: unknown, code: string) => (error as { code?: string } | null)?.code === code;
+
+interface Receipt {
+  revision?: number | string | null;
+}
+
+/**
+ * Takes a task through `steps`, asking once if completing it leaves items unchecked. Returns the
+ * revision reached, or null if the owner turned back.
+ */
+export async function takeSteps(
+  steps: Step[],
+  revision: number,
+  send: (step: Step, revision: number) => Promise<Receipt>,
+  ask: PlanningQuestions,
+): Promise<number | null> {
+  let current = revision;
+  for (const step of steps) {
+    let receipt: Receipt;
+    try {
+      receipt = await send(step, current);
+    } catch (error) {
+      if (!refusedFor(error, 'task.items_unfinished')) throw error;
+      if (!(await ask.confirmUnfinished())) return null;
+      receipt = await send({ ...step, payload: { ...step.payload, confirmUnfinished: true } }, current);
+    }
+    current = Number(receipt.revision ?? current);
+  }
+
+  return current;
+}
+
+/**
+ * Sends a change to a project, asking about its open tasks or their checklists if the host does.
+ * Returns what was finally sent and received, or null if the owner turned back.
+ */
+export async function decideProject<R>(
+  projectId: string,
+  ending: Ending,
+  payload: Record<string, unknown>,
+  send: (payload: Record<string, unknown>) => Promise<R>,
+  ask: PlanningQuestions,
+): Promise<{ receipt: R; payload: Record<string, unknown> } | null> {
+  let body = payload;
+  for (;;) {
+    try {
+      return { receipt: await send(body), payload: body };
+    } catch (error) {
+      if (refusedFor(error, 'project.has_open_tasks') && !('openTasks' in body)) {
+        const choice = await ask.openTasks(projectId, ending);
+        if (!choice) return null;
+        body = { ...body, ...choice };
+      } else if (refusedFor(error, 'task.items_unfinished') && !body['confirmUnfinished']) {
+        if (!(await ask.confirmUnfinished())) return null;
+        body = { ...body, confirmUnfinished: true };
+      } else {
+        throw error;
+      }
+    }
+  }
+}
+
+export type BulkPlanningAction = 'project' | 'status' | 'priority' | 'planned';
+
+/** One record a bulk change covers, with what it has now so that the change can be undone. */
+export interface BulkRecord {
+  id: string;
+  revision: number;
+  status?: TaskState | null;
+  waitingReason?: string | null;
+  priority?: number | null;
+  planned?: string | null;
+}
+
+export interface BulkValues {
+  projectId?: string | null;
+  status?: TaskState;
+  priority?: number | null;
+  planned?: string | null;
+}
+
+/** What a bulk change did, and the items that put back what it changed. */
+export function bulkOutcome(records: BulkRecord[], items: components['schemas']['CommandItem'][]) {
+  const changed = items.filter((item) => item.outcome === 'changed');
+  const before = new Map(records.map((record) => [record.id, record]));
+  return {
+    changed: changed.length,
+    refused: items.filter((item) => item.outcome === 'refused').length,
+    /** Changed elsewhere, or gone. */
+    skipped: items.filter((item) => item.outcome === 'conflict' || item.outcome === 'missing').length,
+    back: changed.map((item) => {
+      const had = before.get(item.id)!;
+      return {
+        id: item.id,
+        revision: Number(item.revision),
+        projectId: item.previousContainerId ?? null,
+        status: had.status ?? undefined,
+        waitingReason: had.waitingReason ?? undefined,
+        priority: had.priority ?? null,
+        planned: had.planned ?? null,
+      };
+    }),
+  };
+}

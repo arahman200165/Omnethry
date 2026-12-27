@@ -15,8 +15,26 @@ export interface HistoryFilter {
 
 /** The actions, grouped as an owner would look for them. */
 export const actionGroups = {
-  created: ['capture.create', 'note.create'],
-  edited: ['note.save', 'note.save_version', 'note.restore', 'record.rename', 'record.convert'],
+  created: ['capture.create', 'note.create', 'task.create', 'project.create'],
+  edited: [
+    'note.save',
+    'note.save_version',
+    'note.restore',
+    'record.rename',
+    'record.convert',
+    'task.update',
+    'task.set_status',
+    'task.complete',
+    'task.cancel',
+    'task.reopen',
+    'task.add_item',
+    'task.change_item',
+    'task.remove_item',
+    'task.move_item',
+    'task.bulk',
+    'project.update',
+    'project.set_status',
+  ],
   inbox: ['inbox.file', 'inbox.reopen', 'inbox.defer', 'inbox.undefer'],
   organised: [
     'record.tag',
@@ -25,9 +43,11 @@ export const actionGroups = {
     'relation.add',
     'relation.remove',
     'record.set_sensitivity',
+    'project.assign',
+    'project.move_item',
   ],
   files: ['attachment.add', 'attachment.remove', 'attachment.restore', 'attachment.discard'],
-  removed: ['record.archive', 'record.unarchive', 'record.trash', 'record.restore'],
+  removed: ['record.archive', 'record.unarchive', 'record.trash', 'record.restore', 'project.put_away'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ActionGroupName = keyof typeof actionGroups;

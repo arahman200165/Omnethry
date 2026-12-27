@@ -1032,5 +1032,13 @@
   "history.action.project.set_status": "Changed the project status",
   "history.action.project.put_away": "Put the project away",
   "history.action.project.assign": "Changed the project of this",
-  "history.action.project.move_item": "Reordered the project"
+  "history.action.project.move_item": "Reordered the project",
+  "phone.bulk.resultRefused": "Changed: {changed, number}. Could not change: {refused, number}.",
+  "phone.bulk.previewProject": "Move these to another project? Selected: {count, number}",
+  "phone.bulk.previewStatus": "Change their status? Selected: {count, number}",
+  "phone.bulk.previewPriority": "Change their priority? Selected: {count, number}",
+  "phone.bulk.previewPlanned": "Change their planned date? Selected: {count, number}",
+  "phone.task.checklistEdit": "Edit checklist",
+  "phone.task.checklistDone": "Done editing",
+  "phone.task.clearDate": "Clear the date"
 }

@@ -1,3 +1,4 @@
+import type { ProjectSummary } from '@omnethry/contracts/planning';
 import type { TagInfo } from './api';
 import {
   fieldNames,
@@ -25,11 +26,13 @@ const fieldLabel = (field: FilterFieldName) => t(`filter.field.${field}` as Mess
 export function SearchOptions({
   criteria,
   tags,
+  projects,
   change,
   onClose,
 }: {
   criteria: Criteria;
   tags: TagInfo[];
+  projects: ProjectSummary[];
   change: (patch: Partial<Criteria>) => void;
   onClose: () => void;
 }) {
@@ -41,7 +44,7 @@ export function SearchOptions({
           <Button label={t('filter.replace')} onPress={() => change({ custom: null })} />
         </>
       ) : (
-        <Filters form={criteria.filters} tags={tags} changed={(filters) => change({ filters })} />
+        <Filters form={criteria.filters} tags={tags} projects={projects} changed={(filters) => change({ filters })} />
       )}
       <Select
         label={t('search.sort')}
@@ -75,14 +78,29 @@ export function SearchOptions({
   );
 }
 
-function Filters({ form, tags, changed }: { form: FilterForm; tags: TagInfo[]; changed: (form: FilterForm) => void }) {
+function Filters({
+  form,
+  tags,
+  projects,
+  changed,
+}: {
+  form: FilterForm;
+  tags: TagInfo[];
+  projects: ProjectSummary[];
+  changed: (form: FilterForm) => void;
+}) {
   const patch = (index: number, row: Partial<FilterRow>) =>
     changed({ ...form, rows: form.rows.map((old, at) => (at === index ? { ...old, ...row } : old)) });
 
-  const options = (field: FilterFieldName) =>
-    field === 'tag'
-      ? tags.map((tag) => ({ value: tag.id, label: tag.path }))
-      : filterFields[field].map((value) => ({ value, label: t(`filter.value.${field}.${value}` as MessageKey) }));
+  const options = (field: FilterFieldName) => {
+    if (field === 'tag') return tags.map((tag) => ({ value: tag.id, label: tag.path }));
+    const fixed = filterFields[field].map((value) => ({
+      value: value as string,
+      label: t(`filter.value.${field}.${value}` as MessageKey),
+    }));
+    if (field !== 'project') return fixed;
+    return [...projects.map((project) => ({ value: project.id, label: project.title })), ...fixed];
+  };
 
   return (
     <>

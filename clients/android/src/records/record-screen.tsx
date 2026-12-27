@@ -9,6 +9,7 @@ import { RecordFiles } from '../files/record-files';
 import { useFormat, useOwner } from '../format';
 import { t } from '../i18n';
 import { DraftCard } from '../notes/drafts-list';
+import { MarkdownView } from '../notes/markdown-view';
 import { NoteEditor } from '../notes/note-editor';
 import { noteSessions, type Opened, type Session } from '../notes/sessions';
 import { useTheme } from '../theme';
@@ -17,8 +18,10 @@ import { fetchRecord, savedNote, type RecordDetail } from './api';
 import { day } from './dates';
 import { DeferChoice } from './defer-choice';
 import { RecordHistory } from './history';
+import { RecordPlanningPanel } from './record-planning';
 import { LastContact } from './inbox-screen';
 import { LinksPanel } from './links-panel';
+import { NewTask } from './new-task';
 import { kindLabel } from './record-row';
 import { TagsPanel } from './tags-panel';
 import { UndoBar, useTriage } from './triage';
@@ -93,7 +96,10 @@ export function RecordScreen({ id }: { id: string }) {
   const opened = useNote(id, record, error, offline);
   const session = opened && 'session' in opened ? opened.session : null;
   const orphan = opened && 'orphan' in opened ? opened.orphan : null;
-  const editor = session && (!record || record.kind === 'note' || session.sync.dirty) && (
+  // A task's or project's description is a note's text, opened only when asked for.
+  const [describing, setDescribing] = useState(false);
+  const described = !!record?.note && record.kind !== 'note';
+  const editor = session && (!record || record.kind === 'note' || session.sync.dirty || (described && describing)) && (
     <NoteEditor
       key={session.noteId}
       session={session}
@@ -138,7 +144,26 @@ export function RecordScreen({ id }: { id: string }) {
         {/* The editor keeps its place as the record around it arrives, or the keyboard would be lost. */}
         {/* A note's editor already shows its title, and nothing may push it down while it is typed in. */}
         {record && record.kind !== 'note' ? (
-          <Heading record={record} session={session} offline={offline} reload={reload} />
+          <Heading
+            record={record}
+            session={session}
+            offline={offline}
+            reload={reload}
+            // The open description has the title in it.
+            titled={!!editor}
+          />
+        ) : null}
+        {described && !describing && !session?.sync.dirty ? (
+          <Panel title={t('task.description')}>
+            {record!.note!.body ? (
+              <MarkdownView
+                body={record!.note!.body}
+                links={record!.links?.outgoing ?? []}
+                onOpen={(other) => router.push({ pathname: '/record/[id]', params: { id: other } })}
+              />
+            ) : null}
+            <Button label={t('task.descriptionEdit')} onPress={() => setDescribing(true)} />
+          </Panel>
         ) : null}
         {editor}
         {record && record.kind === 'note' ? (
@@ -177,8 +202,8 @@ function useAct({ record, session, reload }: Shown) {
   };
 }
 
-/** What the record is, and a task's title. */
-function Heading(shown: Shown) {
+/** What the record is, and a task's or project's title. */
+function Heading({ titled, ...shown }: Shown & { titled?: boolean }) {
   const { record, offline } = shown;
   const triage = useTriage();
   const owner = useOwner();
@@ -203,7 +228,7 @@ function Heading(shown: Shown) {
   return (
     <Panel title={kind === 'note' ? undefined : record.title}>
       <Body muted>{state}</Body>
-      {kind === 'task' && !trashed && (
+      {(kind === 'task' || kind === 'project') && !trashed && !titled && (
         <>
           <Field label={t('record.title')} value={title} onChangeText={setTyped} maxLength={500} autoCorrect />
           <Button
@@ -228,6 +253,8 @@ function Details(shown: Shown) {
   const [deferring, setDeferring] = useState(false);
   const [copied, setCopied] = useState(false);
   const [linked, setLinked] = useState(false);
+  const [acting, setActing] = useState(false);
+  const router = useRouter();
   const { capture, inbox, kind } = record;
   const trashed = !!record.trashedAt;
   const archived = !!record.archivedAt;
@@ -259,6 +286,8 @@ function Details(shown: Shown) {
           ) : null}
         </Panel>
       )}
+
+      <RecordPlanningPanel record={record} offline={offline} reload={reload} />
 
       <RecordFiles record={record} offline={offline} reload={reload} />
 
@@ -317,6 +346,9 @@ function Details(shown: Shown) {
                   onPress={() => void act((target) => triage.convert(target, 'capture', kind))}
                 />
               )}
+              {(kind === 'capture' || kind === 'note') && (
+                <Button label={t('task.linked')} disabled={disabled} onPress={() => setActing(true)} />
+              )}
               <Button
                 label={t(archived ? 'triage.unarchive' : 'triage.archive')}
                 disabled={disabled}
@@ -327,6 +359,17 @@ function Details(shown: Shown) {
           </>
         )}
       </Panel>
+
+      {acting && (
+        <NewTask
+          fromId={record.id}
+          onClose={() => setActing(false)}
+          onCreated={(id) => {
+            setActing(false);
+            router.push({ pathname: '/record/[id]', params: { id } });
+          }}
+        />
+      )}
 
       {!trashed && <TagsPanel id={record.id} tags={record.tags ?? []} disabled={offline} reload={reload} />}
       <LinksPanel record={record} disabled={offline} reload={reload} />

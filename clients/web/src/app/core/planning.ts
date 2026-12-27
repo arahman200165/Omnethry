@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { MessageKey } from '@omnethry/design';
 import {
+  choosable,
   estimateMessage,
   ProjectMember,
   ProjectState,
@@ -11,6 +12,8 @@ import {
 import { call } from './api';
 import { API_CLIENT } from './api-client';
 import { translate } from './i18n';
+
+export { choosable };
 
 /** Reading tasks and projects. Every change to one is a command. */
 @Injectable({ providedIn: 'root' })
@@ -42,14 +45,6 @@ export const priorityKey = (priority: number | null | undefined): MessageKey =>
 export function estimateText(minutes: number): string {
   const { key, values } = estimateMessage(minutes);
   return translate(key, values);
-}
-
-/** Those that can still be given something, and the one a record is already in. */
-export function choosable(projects: ProjectSummary[], current?: string | null): ProjectSummary[] {
-  return projects.filter(
-    (project) =>
-      project.id === current || (!project.archived && (project.status === 'active' || project.status === 'onHold')),
-  );
 }
 
 export function projectName(project: ProjectSummary): string {

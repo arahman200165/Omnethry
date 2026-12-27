@@ -42,6 +42,7 @@ import { HistoryList } from '../shared/history-list';
             <option value="capture">{{ 'record.kind.capture' | t }}</option>
             <option value="note">{{ 'record.kind.note' | t }}</option>
             <option value="task">{{ 'record.kind.task' | t }}</option>
+            <option value="project">{{ 'record.kind.project' | t }}</option>
           </select>
         </div>
       </div>

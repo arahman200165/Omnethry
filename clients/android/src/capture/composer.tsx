@@ -11,6 +11,8 @@ import { longestText, queue, type QueueState } from '../queue/queue';
 import { uploads } from '../queue/uploads';
 import { useTheme } from '../theme';
 import { Body, Button, Field, Sheet, styles } from '../ui';
+import { useProjects } from '../records/use-projects';
+import { CapturePlanFields, noPlan, planFields, planReady } from './capture-planning';
 
 /** What became of the capture just saved. Nothing once it was discarded. */
 function useSaved(id: string | null): QueueState | 'stored' | null {
@@ -33,6 +35,19 @@ function useSaved(id: string | null): QueueState | 'stored' | null {
   return state?.id === id ? state.is : 'pending';
 }
 
+/** Whether a capture arrived without its project and the owner has not yet said they know. */
+function useUnfiled(): boolean {
+  const [unfiled, setUnfiled] = useState(false);
+
+  useEffect(() => {
+    const load = () => void queue.unfiled().then(setUnfiled, () => undefined);
+    load();
+    return queue.subscribe(load);
+  }, []);
+
+  return unfiled;
+}
+
 /** The capture button on every tab, its editor, and the word on what was just saved. */
 export function Composer({ bottom }: { bottom: number }) {
   const { pairing, send, host } = useDevice();
@@ -41,7 +56,11 @@ export function Composer({ bottom }: { bottom: number }) {
   const [open, setOpen] = useState(false);
   // Kept when the editor is closed, so that nothing typed is lost by accident.
   const [text, setText] = useState('');
+  const [plan, setPlan] = useState(noPlan);
   const attached = useAttachments();
+  // Read while a tab is up, so that the list is on the phone for capturing without the computer.
+  useProjects();
+  const unfiled = useUnfiled();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
@@ -56,8 +75,9 @@ export function Composer({ bottom }: { bottom: number }) {
     try {
       // Only once this returns is it on the phone for good.
       const files = await prepare(attached.files, attached.removeLocation);
-      const id = await queue.add({ text, source: 'android', files }, pairing);
+      const id = await queue.add({ text, source: 'android', files, ...planFields(plan) }, pairing);
       setText('');
+      setPlan(noPlan);
       attached.reset();
       setOpen(false);
       setSaved(id);
@@ -72,7 +92,18 @@ export function Composer({ bottom }: { bottom: number }) {
 
   return (
     <View pointerEvents="box-none" style={[own.dock, { bottom: bottom + spacing.m }]}>
-      {state && (
+      {unfiled && (
+        <View style={[own.notice, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong }]}>
+          <Text accessibilityLiveRegion="polite" style={[own.text, { color: colors.text }]}>
+            {t('capture.savedWithoutProject')}
+          </Text>
+          <View style={styles.actions}>
+            <Button label={t('undo.dismiss')} onPress={() => void queue.seenUnfiled()} />
+          </View>
+        </View>
+      )}
+
+      {state && !(unfiled && state === 'stored') && (
         <View style={[own.notice, { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong }]}>
           <Text accessibilityLiveRegion="polite" style={[own.text, { color: colors.text }]}>
             {t(
@@ -116,6 +147,7 @@ export function Composer({ bottom }: { bottom: number }) {
             autoCorrect
             error={tooLong ? t('capture.tooLong', { limit: longestText }) : undefined}
           />
+          <CapturePlanFields plan={plan} onChange={setPlan} />
           <Attacher
             files={attached.files}
             onChange={attached.setFiles}
@@ -128,17 +160,18 @@ export function Composer({ bottom }: { bottom: number }) {
             <Button
               label={t(saving ? 'capture.saving' : 'capture.save')}
               primary
-              disabled={saving || (!text.trim() && !attached.files.length) || tooLong}
+              disabled={saving || (!text.trim() && !attached.files.length) || tooLong || !planReady(plan)}
               onPress={() => void save()}
             />
             <Button label={t('capture.close')} onPress={() => setOpen(false)} />
             <Button
               label={t('capture.discard')}
-              disabled={!text && !attached.files.length}
+              disabled={!text && !attached.files.length && !plan.project && !plan.due}
               onPress={() => {
                 void drop(attached.files);
                 attached.reset();
                 setText('');
+                setPlan(noPlan);
                 setError('');
                 setOpen(false);
               }}

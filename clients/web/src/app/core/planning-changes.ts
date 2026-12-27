@@ -1,15 +1,25 @@
 import { inject, Injectable } from '@angular/core';
 import { components } from '@omnethry/contracts';
-import { ProjectState, statusSteps, TaskState } from '@omnethry/contracts/planning';
+import {
+  BulkPlanningAction,
+  BulkRecord,
+  bulkOutcome,
+  BulkValues,
+  decideProject,
+  Ending,
+  ProjectState,
+  statusSteps,
+  takeSteps,
+  TaskState,
+} from '@omnethry/contracts/planning';
 import { ApiError, describe, describeFields } from './api';
 import { statusKey } from './planning';
-import { Ending, PlanningPrompts } from './planning-prompts';
+import { PlanningPrompts } from './planning-prompts';
 import { Session } from './session';
 import { translate } from './i18n';
 import { Undo } from './undo';
 
 type Receipt = components['schemas']['CommandReceipt'];
-type BulkItem = components['schemas']['CommandItem'];
 
 export interface TaskTarget {
   id: string;
@@ -26,24 +36,8 @@ export interface TaskFields {
   planned?: string | null;
 }
 
-export type BulkAction = 'project' | 'status' | 'priority' | 'planned';
-
-/** One record a bulk change covers, with what it has now so that the change can be undone. */
-export interface BulkRecord {
-  id: string;
-  revision: number;
-  status?: TaskState | null;
-  waitingReason?: string | null;
-  priority?: number | null;
-  planned?: string | null;
-}
-
-export interface BulkValues {
-  projectId?: string | null;
-  status?: TaskState;
-  priority?: number | null;
-  planned?: string | null;
-}
+export type BulkAction = BulkPlanningAction;
+export type { BulkRecord, BulkValues };
 
 /**
  * The changes an owner makes to tasks and projects. Each reports what it did and, where the host
@@ -63,24 +57,20 @@ export class PlanningChanges {
       if (reason === null) return false;
     }
 
-    let revision = task.revision;
+    let revision: number | null;
     try {
-      for (const step of statusSteps(task.status, to, reason ?? undefined)) {
-        let receipt: Receipt;
-        try {
-          receipt = await this.send(step.type, step.payload, task.id, revision);
-        } catch (error) {
-          if (!isCode(error, 'task.items_unfinished')) throw error;
-          if (!(await this.prompts.confirmUnfinished())) return false;
-          receipt = await this.send(step.type, { ...step.payload, confirmUnfinished: true }, task.id, revision);
-        }
-        revision = Number(receipt.revision ?? revision);
-      }
+      revision = await takeSteps(
+        statusSteps(task.status, to, reason ?? undefined),
+        task.revision,
+        (step, current) => this.send(step.type, step.payload, task.id, current),
+        this.prompts,
+      );
     } catch (error) {
       this.failed(error);
       return false;
     }
 
+    if (revision === null) return false;
     if (revision === task.revision) return true;
     const previous = { id: task.id, revision, status: task.status, waitingReason: task.waitingReason };
     this.undo.show({ key: 'done.status', values: { status: translate(statusKey(to)) } }, () =>
@@ -140,8 +130,12 @@ export class PlanningChanges {
     const payload: Record<string, unknown> = { status: to };
     const ending: Ending = to === 'completed' ? 'complete' : 'cancel';
     try {
-      const done = await this.deciding(id, ending, payload, (body) =>
-        this.send('project.set_status', body, id, revision),
+      const done = await decideProject(
+        id,
+        ending,
+        payload,
+        (body) => this.send('project.set_status', body, id, revision),
+        this.prompts,
       );
       if (!done) return false;
       // What happened to its tasks cannot be taken back with one command, so then nothing is offered.
@@ -167,7 +161,14 @@ export class PlanningChanges {
     const choice = await this.prompts.openTasks(id, how);
     if (!choice) return false;
     try {
-      await this.deciding(id, how, { how, ...choice }, (body) => this.send('project.put_away', body, id, revision));
+      const done = await decideProject(
+        id,
+        how,
+        { how, ...choice },
+        (body) => this.send('project.put_away', body, id, revision),
+        this.prompts,
+      );
+      if (!done) return false;
       this.undo.show({ key: how === 'archive' ? 'done.archived' : 'done.trashed' });
       return true;
     } catch (error) {
@@ -199,7 +200,7 @@ export class PlanningChanges {
         receipt = await this.session.command('task.bulk', { ...payload, confirmUnfinished: true });
       }
 
-      this.report(action, records, receipt.items ?? []);
+      this.report(action, records, receipt.items);
       return true;
     } catch (error) {
       this.failed(error);
@@ -213,58 +214,16 @@ export class PlanningChanges {
     this.undo.show(field ? { key: field } : describe(error));
   }
 
-  private report(action: BulkAction, records: BulkRecord[], items: BulkItem[]): void {
-    const changed = items.filter((item) => item.outcome === 'changed');
-    const refused = items.filter((item) => item.outcome === 'refused').length;
-    const skipped = items.filter((item) => item.outcome === 'conflict' || item.outcome === 'missing').length;
-    const before = new Map(records.map((record) => [record.id, record]));
-    const back = changed.map((item) => {
-      const had = before.get(item.id)!;
-      return {
-        id: item.id,
-        revision: Number(item.revision),
-        projectId: item.previousContainerId ?? null,
-        status: had.status ?? undefined,
-        waitingReason: had.waitingReason ?? undefined,
-        priority: had.priority ?? null,
-        planned: had.planned ?? null,
-      };
-    });
-
+  private report(action: BulkAction, records: BulkRecord[], items: Receipt['items']): void {
+    const { changed, refused, skipped, back } = bulkOutcome(records, items ?? []);
     this.undo.show(
       refused
-        ? { key: 'bulk.resultRefused', values: { changed: changed.length, refused: refused + skipped } }
-        : { key: skipped ? 'bulk.resultSkipped' : 'bulk.result', values: { changed: changed.length, skipped } },
-      changed.length
+        ? { key: 'bulk.resultRefused', values: { changed, refused: refused + skipped } }
+        : { key: skipped ? 'bulk.resultSkipped' : 'bulk.result', values: { changed, skipped } },
+      changed
         ? () => this.attempt(() => this.session.command('task.bulk', { action, undo: true, items: back }))
         : undefined,
     );
-  }
-
-  /** Sends a project change, and asks about its open tasks or their checklists if the host does. */
-  private async deciding(
-    id: string,
-    ending: Ending,
-    payload: Record<string, unknown>,
-    send: (payload: Record<string, unknown>) => Promise<Receipt>,
-  ): Promise<{ receipt: Receipt; payload: Record<string, unknown> } | null> {
-    let body = payload;
-    for (;;) {
-      try {
-        return { receipt: await send(body), payload: body };
-      } catch (error) {
-        if (isCode(error, 'project.has_open_tasks') && !('openTasks' in body)) {
-          const choice = await this.prompts.openTasks(id, ending);
-          if (!choice) return null;
-          body = { ...body, ...choice };
-        } else if (isCode(error, 'task.items_unfinished') && !body['confirmUnfinished']) {
-          if (!(await this.prompts.confirmUnfinished())) return null;
-          body = { ...body, confirmUnfinished: true };
-        } else {
-          throw error;
-        }
-      }
-    }
   }
 
   private send(type: string, payload: object, id: string, revision: number): Promise<Receipt> {

@@ -1,3 +1,4 @@
+import { decideProject } from '@omnethry/contracts/planning';
 import type { MessageKey, MessageValues } from '@omnethry/design';
 import { fontSize, radius, spacing } from '@omnethry/design';
 import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -10,6 +11,7 @@ import { t } from '../i18n';
 import { useTheme } from '../theme';
 import { Button } from '../ui';
 import { day } from './dates';
+import { usePlanningPrompts } from './planning-prompts';
 
 /** What the owner was looking at when they asked for a change. */
 export interface Target {
@@ -23,10 +25,18 @@ interface Notice {
   undo?: () => Promise<void>;
 }
 
+/** Says what a change did, and how to put it back. */
+export type Say = (notice: Notice) => void;
+
 interface Triage {
   notice: Notice | null;
   busy: boolean;
   dismiss(): void;
+  /**
+   * One change at a time, with what it says about itself. A refusal is explained; returning false
+   * says the owner turned back, and nothing is said.
+   */
+  perform(work: (say: Say) => Promise<boolean | void>): Promise<boolean>;
   file(target: Target): Promise<boolean>;
   reopen(target: Target): Promise<boolean>;
   defer(target: Target, until: string | null, before: string | null): Promise<boolean>;
@@ -69,16 +79,16 @@ export function TriageProvider({ children }: { children: ReactNode }) {
   const setNotice = useCallback((next: Notice | null) => setSaid(next && { link, notice: next }), [link]);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
+  const ask = usePlanningPrompts();
 
   const attempt = useCallback(
-    async (work: () => Promise<void>): Promise<boolean> => {
+    async (work: () => Promise<boolean | void>): Promise<boolean> => {
       if (working.current) return false;
       working.current = true;
       setBusy(true);
       setNotice(null);
       try {
-        await work();
-        return true;
+        return (await work()) !== false;
       } catch (error) {
         const text = explain(error);
         setNotice(text ? { text, failed: true } : null);
@@ -116,10 +126,42 @@ export function TriageProvider({ children }: { children: ReactNode }) {
         setNotice({ text: t(done, values), undo: undoing(() => send(inverse[0], inverse[1], changed)) });
       });
 
+    // A project with open tasks is not put away without saying what becomes of them.
+    const away = async (target: Target, how: 'archive' | 'trash', inverse: string) => {
+      const type = how === 'trash' ? 'record.trash' : 'record.archive';
+      return attempt(async () => {
+        try {
+          const receipt = await send(type, {}, target);
+          const changed = { id: target.id, revision: receipt.revision ?? target.revision };
+          setNotice({
+            text: t(how === 'trash' ? 'done.trashed' : 'done.archived'),
+            undo: undoing(() => send(inverse, {}, changed)),
+          });
+          return true;
+        } catch (error) {
+          if ((error as { code?: string }).code !== 'project.has_open_tasks') throw error;
+          const choice = await ask.openTasks(target.id, how);
+          if (!choice) return false;
+          const done = await decideProject(
+            target.id,
+            how,
+            { how, ...choice },
+            (body) => send('project.put_away', body, target),
+            ask,
+          );
+          if (!done) return false;
+          // What happened to its tasks cannot be taken back with one command.
+          setNotice({ text: t(how === 'trash' ? 'done.trashed' : 'done.archived') });
+          return true;
+        }
+      });
+    };
+
     return {
       notice,
       busy,
       dismiss: () => setNotice(null),
+      perform: (work) => attempt(() => work(setNotice)),
       file: (target) => run(target, 'inbox.file', {}, 'done.filed', ['inbox.reopen', {}]),
       reopen: (target) => run(target, 'inbox.reopen', {}, 'done.reopened', ['inbox.file', {}]),
       defer: (target, until, before) =>
@@ -135,9 +177,9 @@ export function TriageProvider({ children }: { children: ReactNode }) {
         run(target, 'record.convert', { to }, 'done.converted', ['record.convert', { to: from }]),
       rename: (target, title, before) =>
         run(target, 'record.rename', { title }, 'record.renamed', ['record.rename', { title: before }]),
-      archive: (target) => run(target, 'record.archive', {}, 'done.archived', ['record.unarchive', {}]),
+      archive: (target) => away(target, 'archive', 'record.unarchive'),
       unarchive: (target) => run(target, 'record.unarchive', {}, 'done.unarchived', ['record.archive', {}]),
-      trash: (target) => run(target, 'record.trash', {}, 'done.trashed', ['record.restore', {}]),
+      trash: (target) => away(target, 'trash', 'record.restore'),
       restore: (target) => run(target, 'record.restore', {}, 'done.restored', ['record.trash', {}]),
       bulk: (action, targets, { until, tag } = {}) =>
         attempt(async () => {
@@ -149,15 +191,19 @@ export function TriageProvider({ children }: { children: ReactNode }) {
           const items = receipt.items ?? [];
           const changed = items.filter((item) => item.outcome === 'changed');
           const skipped = items.filter((item) => item.outcome === 'conflict' || item.outcome === 'missing').length;
+          // A project with open tasks is not archived here: it asks what becomes of them.
+          const refused = items.filter((item) => item.outcome === 'refused').length;
           const back = changed.map((item) => ({
             id: item.id,
             revision: item.revision!,
             until: action === 'defer' ? (item.previousUntil ?? null) : undefined,
           }));
           setNotice({
-            text: skipped
-              ? t('phone.bulk.resultSkipped', { changed: changed.length, skipped })
-              : t('phone.bulk.result', { changed: changed.length }),
+            text: refused
+              ? t('phone.bulk.resultRefused', { changed: changed.length, refused: refused + skipped })
+              : skipped
+                ? t('phone.bulk.resultSkipped', { changed: changed.length, skipped })
+                : t('phone.bulk.result', { changed: changed.length }),
             undo:
               changed.length === 0
                 ? undefined
@@ -165,7 +211,7 @@ export function TriageProvider({ children }: { children: ReactNode }) {
           });
         }),
     };
-  }, [link, owner, notice, setNotice, busy, attempt]);
+  }, [link, owner, notice, setNotice, busy, attempt, ask]);
 
   return <TriageContext value={value}>{children}</TriageContext>;
 }

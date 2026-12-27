@@ -51,6 +51,14 @@ export const fetchRevisions = (link: HostLink, id: string, cursor?: string) =>
 export const fetchRevision = (link: HostLink, id: string, revisionId: string) =>
   call(link.client.GET('/api/v1/records/{id}/revisions/{revisionId}', { params: { path: { id, revisionId } } }));
 
+export const fetchPlanning = (link: HostLink, id: string) =>
+  call(link.client.GET('/api/v1/records/{id}/planning', { params: { path: { id } } }));
+
+export const fetchProjects = (link: HostLink) => call(link.client.GET('/api/v1/projects')).then((list) => list.items);
+
+export const fetchMembers = (link: HostLink, id: string) =>
+  call(link.client.GET('/api/v1/projects/{id}/items', { params: { path: { id } } })).then((list) => list.items);
+
 export const fetchTags = (link: HostLink) => call(link.client.GET('/api/v1/tags'));
 
 export const fetchLenses = (link: HostLink) => call(link.client.GET('/api/v1/lenses'));

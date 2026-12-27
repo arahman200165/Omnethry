@@ -272,9 +272,11 @@ export const styles = StyleSheet.create({
   // Room for the capture button, which floats over the bottom of a tab.
   clear: { paddingBottom: touchTarget * 2 },
   multiline: { minHeight: touchTarget * 3, paddingVertical: spacing.s, textAlignVertical: 'top' },
-  segments: { flexDirection: 'row', gap: spacing.s },
+  segments: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
   segment: {
-    flex: 1,
+    flexGrow: 1,
+    // Up to three in a row, so that more of them wrap rather than squeeze.
+    flexBasis: '30%',
     minHeight: touchTarget,
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,3 +1,4 @@
+import { choosable } from '@omnethry/contracts/planning';
 import { spacing } from '@omnethry/design';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -5,13 +6,16 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { useFormat, useOwner } from '../format';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
-import { Body, Button, Panel, styles } from '../ui';
+import { Body, Button, Panel, Select, styles } from '../ui';
 import type { LensName, ListName } from './api';
 import { day } from './dates';
 import { DeferChoice } from './defer-choice';
+import { usePlanningChanges } from './planning-changes';
+import { projectName } from './planning-text';
 import { RecordRow } from './record-row';
 import { TagField } from './tag-field';
 import { useTriage, type BulkAction, type Target } from './triage';
+import { useProjects } from './use-projects';
 import { useRecords } from './use-records';
 
 /** What one command may change at once. */
@@ -21,7 +25,9 @@ type Asking =
   | { action: 'archive' }
   | { action: 'defer'; until?: string }
   /** `typed` while choosing, `tag` once chosen and previewed. */
-  | { action: 'tag' | 'untag'; typed: string; tag?: string };
+  | { action: 'tag' | 'untag'; typed: string; tag?: string }
+  /** `project` is set once chosen, and empty for no project. */
+  | { action: 'project'; project?: string };
 
 /**
  * A list from the computer. Where bulk changes are offered, a long press or the Select button starts
@@ -37,7 +43,7 @@ export function RecordList({
   list: ListName;
   /** What to say when there is nothing to show. */
   empty: string;
-  actions?: BulkAction[];
+  actions?: (BulkAction | 'project')[];
   header?: ReactNode;
   lens?: LensName | null;
 }) {
@@ -47,6 +53,8 @@ export function RecordList({
   const owner = useOwner();
   const { bulk, busy } = useTriage();
   const records = useRecords(list, lens);
+  const planning = usePlanningChanges();
+  const { projects } = useProjects();
   // The revision each had when it was chosen: what changed since is left alone.
   const [chosen, setChosen] = useState<Map<string, number> | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -74,8 +82,16 @@ export function RecordList({
     records.reload();
   };
 
+  const move = async (project: string) => {
+    if (await planning.bulk('project', targets, { projectId: project || null })) stop();
+    records.reload();
+  };
+
   const preview = (chosenAction: Asking): string | null => {
     const count = targets.length;
+    if (chosenAction.action === 'project') {
+      return chosenAction.project === undefined ? null : t('phone.bulk.previewProject', { count });
+    }
     if (chosenAction.action === 'archive') return t('phone.bulk.previewArchive', { count });
     if (chosenAction.action === 'defer') {
       return chosenAction.until
@@ -120,6 +136,13 @@ export function RecordList({
                 />
               ),
           )}
+          {actions.includes('project') && (
+            <Button
+              label={t('bulk.project')}
+              disabled={busy || targets.length === 0}
+              onPress={() => setAsking({ action: 'project' })}
+            />
+          )}
           <Button
             label={t('list.selectAll')}
             onPress={() => setChosen(new Map(items.slice(0, most).map((item) => [item.id, item.revision])))}
@@ -148,6 +171,23 @@ export function RecordList({
           </View>
         </>
       )}
+      {asking?.action === 'project' && asking.project === undefined && (
+        <>
+          <Select
+            label={t('project.field')}
+            value="-"
+            options={[
+              { value: '-', label: t('filter.choose') },
+              { value: '', label: t('project.none') },
+              ...choosable(projects ?? []).map((each) => ({ value: each.id, label: projectName(each) })),
+            ]}
+            onChange={(project) => {
+              if (project !== '-') setAsking({ action: 'project', project });
+            }}
+          />
+          <Button label={t('common.cancel')} onPress={() => setAsking(null)} />
+        </>
+      )}
       {asking && question && (
         <>
           <Body>{question}</Body>
@@ -157,10 +197,12 @@ export function RecordList({
               primary
               disabled={busy || targets.length === 0}
               onPress={() =>
-                void apply(asking.action, {
-                  until: asking.action === 'defer' ? asking.until : undefined,
-                  tag: asking.action === 'tag' || asking.action === 'untag' ? asking.tag : undefined,
-                })
+                void (asking.action === 'project'
+                  ? move(asking.project!)
+                  : apply(asking.action, {
+                      until: asking.action === 'defer' ? asking.until : undefined,
+                      tag: asking.action === 'tag' || asking.action === 'untag' ? asking.tag : undefined,
+                    }))
               }
             />
             <Button label={t('common.cancel')} onPress={() => setAsking(null)} />

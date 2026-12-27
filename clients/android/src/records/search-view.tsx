@@ -8,6 +8,7 @@ import {
   type SavedView,
   type SearchItem,
   type SearchPage,
+  type ViewColumn,
 } from '@omnethry/contracts/search';
 import { fontSize, isMessageKey, radius, spacing, touchTarget, type MessageKey } from '@omnethry/design';
 import { useRouter } from 'expo-router';
@@ -22,9 +23,11 @@ import { useTheme } from '../theme';
 import { Body, Button, Checkbox, Field, Panel, Sheet, styles } from '../ui';
 import { fetchTags, fetchViews, searchRecords, type TagInfo } from './api';
 import { Excerpt } from './excerpt';
+import { factsLine, priorityKey, statusLabelKey } from './planning-text';
 import { useRecentSearches } from './recent-searches';
 import { kindLabel } from './record-row';
 import { SearchOptions } from './search-options';
+import { useProjects } from './use-projects';
 
 /** The search in progress. The Library keeps it, so that it is still there on coming back. */
 export interface Searching {
@@ -72,6 +75,7 @@ export function SearchView({
   const [busy, setBusy] = useState(false);
   const [views, setViews] = useState<SavedView[]>([]);
   const [tags, setTags] = useState<TagInfo[]>([]);
+  const { projects } = useProjects();
   const [options, setOptions] = useState(false);
   const [naming, setNaming] = useState<{ as: 'new' | 'rename'; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -185,6 +189,11 @@ export function SearchView({
     if (criteria.group === 'kind') return t(kindLabel(group));
     if (criteria.group === 'state') return t(`filter.value.state.${group}` as MessageKey);
     if (criteria.group === 'tag') return group || t('search.untagged');
+    if (criteria.group === 'status') return group ? t(statusLabelKey(group)) : t('record.kind.other');
+    if (criteria.group === 'priority') {
+      return !group || group === 'none' ? t('search.noPriority') : t(priorityKey(Number(group.slice(1))));
+    }
+    if (criteria.group === 'project') return group || t('search.noProject');
     return new Intl.DateTimeFormat(owner?.region, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
       new Date(`${group}-01T00:00:00Z`),
     );
@@ -203,6 +212,23 @@ export function SearchView({
     }),
   ];
 
+  /** The task details among the chosen columns. */
+  const planFacts = ({ plan }: SearchItem) => {
+    if (!plan) return null;
+    const shown = <T,>(column: ViewColumn, value: T) => (criteria.columns.includes(column) ? value : null);
+    return factsLine(
+      {
+        status: shown('status', plan.status),
+        priority: shown('priority', plan.priority),
+        estimateMinutes: shown('estimate', plan.estimateMinutes),
+        due: shown('due', plan.due),
+        planned: shown('planned', plan.planned),
+        projectTitle: shown('project', plan.projectTitle),
+      },
+      owner?.region,
+    );
+  };
+
   const meta = (item: SearchItem) =>
     [
       criteria.columns.includes('kind') ? t(kindLabel(item.kind)) : null,
@@ -211,6 +237,7 @@ export function SearchView({
         : null,
       item.sensitivity === 'restricted' ? t('search.restricted') : null,
       criteria.columns.includes('source') && item.source ? known(sourceMessage(item.source)) : null,
+      planFacts(item),
       criteria.columns.includes('created') ? t('search.createdAt', { when: format(item.createdAt) }) : null,
       criteria.columns.includes('updated') ? t('search.updatedAt', { when: format(item.updatedAt) }) : null,
       item.match === 'listed' ? null : t(`search.match.${item.match}` as MessageKey),
@@ -359,7 +386,15 @@ export function SearchView({
           </>
         )}
       />
-      {options && <SearchOptions criteria={criteria} tags={tags} change={change} onClose={() => setOptions(false)} />}
+      {options && (
+        <SearchOptions
+          criteria={criteria}
+          tags={tags}
+          projects={projects ?? []}
+          change={change}
+          onClose={() => setOptions(false)}
+        />
+      )}
       {naming && (
         <Sheet title={t(naming.as === 'rename' ? 'views.rename' : 'views.saveNew')} onClose={() => setNaming(null)}>
           <Field

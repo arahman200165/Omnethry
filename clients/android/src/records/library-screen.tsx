@@ -9,8 +9,10 @@ import { useTheme } from '../theme';
 import { Body, Button, Panel, Screen, Segments, styles } from '../ui';
 import { LastContact } from './inbox-screen';
 import { LensSwitcher, useLens } from './lens';
+import { ProjectList } from './project-list';
 import { RecordList } from './record-list';
 import { SearchView, type Searching } from './search-view';
+import { taskChoice, TaskList } from './task-list';
 import { UndoBar } from './triage';
 
 const views = {
@@ -19,7 +21,18 @@ const views = {
   trashed: { label: 'library.trash', empty: 'library.trash.empty' },
 } as const;
 
-type ViewName = keyof typeof views | 'search';
+type ViewName = keyof typeof views | 'tasks' | 'projects' | 'search';
+
+const viewNames = ['active', 'tasks', 'projects', 'search', 'archived', 'trashed'] as const;
+
+const viewLabel = (view: ViewName) =>
+  view === 'tasks'
+    ? 'library.tasks'
+    : view === 'projects'
+      ? 'library.projects'
+      : view === 'search'
+        ? 'search.title'
+        : views[view].label;
 
 const fresh = (): Searching => ({ criteria: emptyCriteria(), includeRestricted: false, viewId: null });
 
@@ -30,6 +43,7 @@ export function LibraryScreen() {
   const [view, setView] = useState<ViewName>('active');
   // Kept here, so that a look at another list does not lose it.
   const [searching, setSearching] = useState(fresh);
+  const [tasks, setTasks] = useState(taskChoice);
 
   if (host !== 'ready' && host !== 'checking') {
     return (
@@ -52,10 +66,7 @@ export function LibraryScreen() {
       label={t('library.views')}
       value={view}
       onChange={setView}
-      options={(['active', 'search', 'archived', 'trashed'] as const).map((value) => ({
-        value,
-        label: t(value === 'search' ? 'search.title' : views[value].label),
-      }))}
+      options={viewNames.map((value) => ({ value, label: t(viewLabel(value)) }))}
     />
   );
 
@@ -64,6 +75,10 @@ export function LibraryScreen() {
       <UndoBar />
       {view === 'search' ? (
         <SearchView searching={searching} setSearching={setSearching} fresh={fresh} header={tabs} />
+      ) : view === 'tasks' ? (
+        <TaskList choice={tasks} setChoice={setTasks} header={tabs} />
+      ) : view === 'projects' ? (
+        <ProjectList header={tabs} />
       ) : (
         <RecordList
           // A selection belongs to the view and lens it was made in.
@@ -71,7 +86,7 @@ export function LibraryScreen() {
           list={view}
           lens={lens}
           empty={name ? t('lens.empty', { lens: name }) : t(views[view].empty)}
-          actions={view === 'active' ? ['archive', 'tag', 'untag'] : []}
+          actions={view === 'active' ? ['archive', 'tag', 'untag', 'project'] : []}
           header={
             <>
               {tabs}

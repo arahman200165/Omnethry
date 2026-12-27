@@ -7,7 +7,9 @@ import type { RecordSummary } from './api';
 import { day } from './dates';
 
 export const kindLabel = (kind: string): MessageKey =>
-  kind === 'capture' || kind === 'note' || kind === 'task' ? `record.kind.${kind}` : 'record.kind.other';
+  kind === 'capture' || kind === 'note' || kind === 'task' || kind === 'project'
+    ? `record.kind.${kind}`
+    : 'record.kind.other';
 
 /** One record in a list. While selecting, it is a checkbox; otherwise a long press starts selecting. */
 export function RecordRow({
