@@ -1,0 +1,186 @@
+{
+  "measuredAt": "2026-12-27T06:34:06.8425118+00:00",
+  "corpus": {
+    "records": 100000,
+    "seed": 20261227,
+    "relations": 250000,
+    "revisions": 11417,
+    "tags": 500
+  },
+  "environment": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "architecture": "X64",
+    "postgres": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13\u002B5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "databaseSize": "944 MB",
+    "indexSize": "720 MB",
+    "limits": "host and PostgreSQL on 2 CPUs, 512 MiB and 1536 MiB"
+  },
+  "writeSeconds": 7,
+  "buildSeconds": 89,
+  "distinctQueries": 100,
+  "rounds": 3,
+  "keywordSearch": [
+    {
+      "category": "all",
+      "samples": 300,
+      "p50": 28,
+      "p95": 130.7,
+      "max": 161.7,
+      "hits": 35.7
+    },
+    {
+      "category": "common word",
+      "samples": 45,
+      "p50": 17.5,
+      "p95": 80.3,
+      "max": 116.9,
+      "hits": 50
+    },
+    {
+      "category": "word",
+      "samples": 30,
+      "p50": 39.8,
+      "p95": 139.9,
+      "max": 143.1,
+      "hits": 50
+    },
+    {
+      "category": "prefix",
+      "samples": 30,
+      "p50": 19.2,
+      "p95": 92.3,
+      "max": 100.7,
+      "hits": 50
+    },
+    {
+      "category": "rare word",
+      "samples": 30,
+      "p50": 29.3,
+      "p95": 36,
+      "max": 42.1,
+      "hits": 4.6
+    },
+    {
+      "category": "two words",
+      "samples": 30,
+      "p50": 104.3,
+      "p95": 145.4,
+      "max": 161.7,
+      "hits": 50
+    },
+    {
+      "category": "phrase",
+      "samples": 30,
+      "p50": 65.3,
+      "p95": 90.2,
+      "max": 109.9,
+      "hits": 0.9
+    },
+    {
+      "category": "word and kind",
+      "samples": 15,
+      "p50": 18.7,
+      "p95": 92.3,
+      "max": 92.3,
+      "hits": 50
+    },
+    {
+      "category": "word and tag",
+      "samples": 15,
+      "p50": 17.6,
+      "p95": 98.5,
+      "max": 98.5,
+      "hits": 50
+    },
+    {
+      "category": "word and dates",
+      "samples": 15,
+      "p50": 29.3,
+      "p95": 42,
+      "max": 42,
+      "hits": 50
+    },
+    {
+      "category": "filters only",
+      "samples": 15,
+      "p50": 3.7,
+      "p95": 4.3,
+      "max": 4.3,
+      "hits": 50
+    },
+    {
+      "category": "inside a word",
+      "samples": 15,
+      "p50": 42.4,
+      "p95": 140.9,
+      "max": 140.9,
+      "hits": 50
+    },
+    {
+      "category": "typo",
+      "samples": 12,
+      "p50": 22,
+      "p95": 78.5,
+      "max": 78.5,
+      "hits": 2
+    },
+    {
+      "category": "identifier",
+      "samples": 9,
+      "p50": 3.1,
+      "p95": 6.6,
+      "max": 6.6,
+      "hits": 1
+    },
+    {
+      "category": "nothing",
+      "samples": 9,
+      "p50": 21.8,
+      "p95": 24.5,
+      "max": 24.5,
+      "hits": 0
+    }
+  ],
+  "otherLayouts": [
+    {
+      "category": "all",
+      "samples": 12,
+      "p50": 16.9,
+      "p95": 1524.6,
+      "max": 1524.6,
+      "hits": 50
+    },
+    {
+      "category": "sorted by title",
+      "samples": 3,
+      "p50": 15.7,
+      "p95": 16.9,
+      "max": 16.9,
+      "hits": 50
+    },
+    {
+      "category": "sorted by change",
+      "samples": 3,
+      "p50": 27.8,
+      "p95": 31.5,
+      "max": 31.5,
+      "hits": 50
+    },
+    {
+      "category": "grouped by tag",
+      "samples": 3,
+      "p50": 1520.4,
+      "p95": 1524.6,
+      "max": 1524.6,
+      "hits": 50
+    },
+    {
+      "category": "grouped by month",
+      "samples": 3,
+      "p50": 5,
+      "p95": 5.4,
+      "max": 5.4,
+      "hits": 50
+    }
+  ]
+}
