@@ -1,28 +1,38 @@
 import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { ApiError, describe, Message } from './api';
+import { choose, Chosen, Files, Prepared, Uploads } from './files';
+import { translate } from './i18n';
 import { textLimit } from './records';
 import { Session } from './session';
 import { Undo } from './undo';
 
-/** One attempt to store a draft. A retry of unchanged text repeats it, so it cannot store twice. */
+/** One attempt to store a draft. A retry of the same one repeats it, so it cannot store twice. */
 interface Attempt {
-  text: string;
+  draft: string;
   id: string;
   commandId: string;
   occurredAt: string;
 }
 
 /**
- * The capture being written. It is held in memory only, so it survives a lock, an expired session
- * or an unreachable host, and is gone when the owner signs out or closes the page.
+ * The capture being written, with the files chosen for it. It is held in memory only, so it survives
+ * a lock, an expired session or an unreachable host, and is gone when the owner signs out or closes
+ * the page.
  */
 @Injectable({ providedIn: 'root' })
 export class Capture {
   private readonly session = inject(Session);
   private readonly undo = inject(Undo);
+  private readonly store = inject(Files);
+  private readonly uploads = inject(Uploads);
   private attempt: Attempt | null = null;
+  /** Whether the owner has chosen for this capture, so that the host's setting no longer applies. */
+  private located = false;
 
   readonly text = signal('');
+  readonly files = signal<Chosen[]>([]);
+  readonly refused = signal<Message[]>([]);
+  readonly removeLocation = signal(true);
   readonly open = signal(false);
   readonly saving = signal(false);
   readonly failure = signal<Message | null>(null);
@@ -40,7 +50,7 @@ export class Capture {
     });
 
     const warn = (event: BeforeUnloadEvent) => {
-      if (this.text().trim()) event.preventDefault();
+      if (this.text().trim() || this.files().length) event.preventDefault();
     };
     addEventListener('beforeunload', warn);
     inject(DestroyRef).onDestroy(() => removeEventListener('beforeunload', warn));
@@ -48,23 +58,54 @@ export class Capture {
 
   discard(): void {
     this.text.set('');
+    this.files.set([]);
+    this.refused.set([]);
+    this.located = false;
     this.failure.set(null);
     this.open.set(false);
     this.attempt = null;
   }
 
-  /** Stores the draft. Until the host has it, the text stays. */
+  add(picked: Iterable<File>): void {
+    const { chosen, refused } = choose(picked, this.files().length);
+    if (!this.files().length && chosen.length && !this.located) {
+      // The owner's default, read when first needed.
+      void this.store
+        .overview()
+        .then((overview) => {
+          if (!this.located) this.removeLocation.set(overview.removeLocation);
+        })
+        .catch(() => undefined);
+    }
+    this.files.update((files) => [...files, ...chosen]);
+    this.refused.set(refused);
+  }
+
+  remove(id: string): void {
+    this.files.update((files) => files.filter((file) => file.id !== id));
+    this.refused.set([]);
+  }
+
+  locate(remove: boolean): void {
+    this.located = true;
+    this.removeLocation.set(remove);
+  }
+
+  /** Stores the draft. Until the host has it, the text and files stay. */
   async save(): Promise<boolean> {
     const text = this.text();
-    if (this.saving() || !text.trim()) return false;
+    const files = this.files();
+    if (this.saving() || (!text.trim() && !files.length)) return false;
     if (text.length > textLimit) {
       this.failure.set({ key: 'capture.tooLong', values: { limit: textLimit } });
       return false;
     }
 
-    if (this.attempt?.text !== text) {
+    const removeLocation = this.removeLocation();
+    const draft = JSON.stringify([text, removeLocation, files.map((file) => file.id)]);
+    if (this.attempt?.draft !== draft) {
       this.attempt = {
-        text,
+        draft,
         id: crypto.randomUUID(),
         commandId: crypto.randomUUID(),
         occurredAt: new Date().toISOString(),
@@ -74,13 +115,33 @@ export class Capture {
     this.saving.set(true);
     this.failure.set(null);
     try {
+      const prepared: Prepared[] = [];
+      for (const file of files) {
+        try {
+          const { prepare } = await import('./file-bytes');
+          prepared.push(await prepare(file, removeLocation));
+        } catch {
+          this.failure.set({ key: 'file.refused.unreadable', values: { name: file.name } });
+          return false;
+        }
+      }
+
+      const pictures = files.some((file) => file.type !== 'application/pdf');
       await this.session.command(
         'capture.create',
-        { text, source: 'web', capturedAt: occurredAt },
+        {
+          text,
+          source: 'web',
+          capturedAt: occurredAt,
+          // With nothing written, the record is named for what it holds.
+          title: text.trim() ? undefined : translate(pictures ? 'file.title.photo' : 'file.title.pdf'),
+          files: prepared.length ? prepared.map((each) => each.declaration) : undefined,
+        },
         { subjectId: id, commandId, occurredAt },
       );
+      if (prepared.length) this.uploads.send(id, prepared);
       // Typed on while it was being sent: that text is a new capture, not yet stored.
-      if (this.text() === text) this.discard();
+      if (this.text() === text && this.files() === files) this.discard();
       this.undo.show({ key: 'capture.saved' });
       return true;
     } catch (error) {

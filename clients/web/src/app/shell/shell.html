@@ -50,15 +50,19 @@
       </button>
       }
     </header>
+    @if (uploads.active(); as count) {
+    <p class="hint" role="status">{{ 'file.uploading' | t: { count: count } }}</p>
+    }
     <router-outlet />
     @if (!drawerOpen()) {
     <app-undo-bar />
     }
   </main>
 
-  @if (capture.open()) {
+  <!-- Fetched while idle, so that it is there when asked for without delaying sign-in. -->
+  @defer (when capture.open(); prefetch on idle) { @if (capture.open()) {
   <app-capture-dialog />
-  } @defer (when panel() === 'palette') { @if (panel() === 'palette') {
+  } } @defer (when panel() === 'palette') { @if (panel() === 'palette') {
   <app-palette (dismissed)="panel.set(null)" />
   } } @defer (when panel() === 'help') { @if (panel() === 'help') {
   <app-shortcut-help (dismissed)="panel.set(null)" />

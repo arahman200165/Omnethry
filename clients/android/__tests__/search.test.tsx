@@ -142,7 +142,7 @@ describe('activity', () => {
     }
     await press(/^What happened:/);
     const groups = screen.getAllByRole('radio');
-    expect(groups).toHaveLength(6);
+    expect(groups).toHaveLength(7);
     await fireEvent.press(groups[1]!);
 
     await waitFor(() => expect(sent('/api/v1/history').at(-1)?.path).toContain('action=capture.create'));

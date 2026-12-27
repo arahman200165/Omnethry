@@ -26,6 +26,7 @@ import { Selection } from '../core/selection';
 import { Session } from '../core/session';
 import { announced, bindable, pressed, Shortcuts } from '../core/shortcuts';
 import { CaptureDialog } from '../shared/capture-dialog';
+import { carried, Uploads } from '../core/files';
 import { Palette } from '../shared/palette';
 import { ShortcutHelp } from '../shared/shortcut-help';
 import { UndoBar } from '../shared/undo-bar';
@@ -52,7 +53,12 @@ import { Inspector } from './inspector';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   styleUrl: './shell.css',
-  host: { '(document:keydown)': 'shortcut($event)' },
+  host: {
+    '(document:keydown)': 'shortcut($event)',
+    '(document:dragover)': 'dragged($event)',
+    '(document:drop)': 'dropped($event)',
+    '(document:paste)': 'pasted($event)',
+  },
 })
 export class Shell {
   private readonly dialog = inject(Dialog);
@@ -66,6 +72,7 @@ export class Shell {
   private drawer: DialogRef<unknown, Inspector> | undefined;
   protected readonly drawerOpen = signal(false);
   protected readonly capture = inject(Capture);
+  protected readonly uploads = inject(Uploads);
   protected readonly lenses = inject(Lenses);
 
   protected readonly session = inject(Session);
@@ -162,6 +169,30 @@ export class Shell {
     // A dialog that is open has the keys to itself.
     if (!id || this.document.querySelector('dialog[open]')) return;
     if (this.actions.run(id)) event.preventDefault();
+  }
+
+  /** Without this the browser would leave the app to show a file dropped beside its target. */
+  protected dragged(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+  }
+
+  /** Files dropped or pasted where nothing else takes them start a capture. */
+  protected dropped(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes('Files') !== true) return;
+    const taken = event.defaultPrevented && !!(event.target as Element).closest('app-file-chooser, app-record-files');
+    event.preventDefault();
+    if (!taken) this.captureFiles(carried(event.dataTransfer));
+  }
+
+  protected pasted(event: ClipboardEvent): void {
+    if (!event.defaultPrevented) this.captureFiles(carried(event.clipboardData));
+  }
+
+  private captureFiles(files: File[]): void {
+    // A dialog that is open, other than the capture itself, is left alone.
+    if (!files.length || this.document.querySelector('dialog[open]')) return;
+    this.capture.add(files);
+    this.capture.open.set(true);
   }
 
   private go(path: string): Promise<boolean> {

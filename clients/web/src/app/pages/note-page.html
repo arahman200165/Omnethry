@@ -148,6 +148,12 @@
   @if (record(); as record) {
   <aside aria-labelledby="note-details">
     <h2 id="note-details" class="visually-hidden">{{ 'inspector.title' | t }}</h2>
+    <app-record-files
+      [recordId]="record.id"
+      [files]="record.files ?? []"
+      [readOnly]="trashed()"
+      (changed)="retryRecord()"
+    />
     <app-record-tags [recordId]="record.id" [tags]="record.tags" [readOnly]="trashed()" (changed)="retryRecord()" />
     <app-record-links
       [recordId]="record.id"

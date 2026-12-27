@@ -90,6 +90,9 @@
       queryParamsHandling="merge"
       [attr.aria-current]="selection.id() === item.id ? 'true' : null"
     >
+      @if (item.thumbnail) {
+      <img class="thumbnail" [src]="'/api/v1/attachments/' + item.thumbnail + '/preview'" alt="" loading="lazy" />
+      }
       <strong dir="auto">{{ item.title }}</strong>
       @if (excerpt(item); as excerpt) {
       <span class="excerpt" dir="auto">{{ excerpt }}</span>
@@ -99,6 +102,8 @@
         <span class="badge">{{ kind(item.kind) | t }}</span>
         } @if (item.source) {
         <span>{{ source(item.source) | t }}</span>
+        } @if (item.fileCount) {
+        <span>{{ 'file.count' | t: { count: item.fileCount } }}</span>
         }
         <time [attr.datetime]="item.at" [title]="exact(item.at)">{{ when(item) }}</time>
       </span>

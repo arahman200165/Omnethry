@@ -25,6 +25,13 @@ const messages: Partial<Record<string, MessageKey>> = {
   'record.not_note': 'note.blocked.notNote',
   'tag.exists': 'error.tagExists',
   'network.off': 'pair.needsNetwork',
+  'files.quota_exceeded': 'error.quota',
+  'files.disk_reserve': 'error.diskReserve',
+  'storage.critical': 'error.storageCritical',
+  'files.storage_failed': 'error.storageFailed',
+  'file.removed': 'error.changedElsewhere',
+  'file.unavailable': 'error.changedElsewhere',
+  'file.not_quarantined': 'error.changedElsewhere',
 };
 
 export function describe(error: unknown): Message {
@@ -47,6 +54,8 @@ const fieldMessages: Partial<Record<string, MessageKey>> = {
   'tag.too_long': 'error.tagTooLong',
   'tag.inside_itself': 'error.tagInside',
   'relation.self': 'error.linkSelf',
+  'file.count': 'file.refused.tooMany',
+  'files.cap_out_of_range': 'files.capInvalid',
 };
 
 export function describeFields(error: unknown): Record<string, MessageKey> {

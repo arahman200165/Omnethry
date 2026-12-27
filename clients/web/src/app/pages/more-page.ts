@@ -23,6 +23,9 @@ import { DeviceTheme, deviceThemes, Theme } from '../core/theme';
         <a routerLink="tags" queryParamsHandling="preserve">{{ 'nav.tags' | t }}</a>
       </li>
       <li>
+        <a routerLink="files" queryParamsHandling="preserve">{{ 'files.title' | t }}</a>
+      </li>
+      <li>
         <a routerLink="activity" queryParamsHandling="preserve">{{ 'nav.activity' | t }}</a>
       </li>
       <li>

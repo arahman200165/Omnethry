@@ -35,6 +35,7 @@ import { NoteHistory } from '../shared/note-history';
 import { RecordHistory } from '../shared/record-history';
 import { RecordLinksPanel } from '../shared/record-links';
 import { RecordPicker } from '../shared/record-picker';
+import { RecordFiles } from '../shared/record-files';
 import { RecordTags } from '../shared/record-tags';
 
 const bodyLimit = 100_000;
@@ -70,6 +71,7 @@ interface Spot {
     RecordHistory,
     RecordLinksPanel,
     RecordPicker,
+    RecordFiles,
     RecordTags,
     RouterLink,
     TranslatePipe,

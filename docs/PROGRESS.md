@@ -24,16 +24,16 @@ Tasks:
 - [x] 3. Schema, commands, upload API, limits; migration tested from M07
 - [x] 4. Type and size checks, quarantine, previews
 - [x] 5. Low-space and read-only behaviour, orphan sweep, history entries
-- [ ] 6. Search by file name, "Has file" filter, 10,000-file corpus, benchmark
-- [ ] 7. Web: attach, drop, paste, progress, viewing, quarantine, usage and cap
+- [x] 6. Search by file name, "Has file" filter, 10,000-file corpus, benchmark
+- [x] 7. Web: attach, drop, paste, progress, viewing, quarantine, usage and cap
 - [ ] 8. Android: encrypted staging, queue, upload notification, cameras, picker, share, viewer, wipe paths
 - [ ] 9. Browser and emulator checks, accessibility, records, CI
 
-Done so far (host): decisions 0023 and 0024, `FileTests`. The "Has file" filter and file names in search are in; the corpus and benchmark are not.
+Done so far: host (decisions 0023 and 0024, `FileTests`), search and benchmark ([results](performance/m08-search.md)), and the web client (`tests/e2e/specs/attachments.spec.ts`). The setup page and capture dialog now load on demand, which keeps the initial web bundle under its 500 kB budget.
 
 Spike results: Edge shows a PDF in its own tab under the API's security headers, so none change. On Android the native side uploads with a token the app gives it, so no JavaScript has to run in the background.
 
-Seen once under a full parallel test run: `PairingTests.Each_device_has_its_own_receipts` failed; it passed alone and on the next full run.
+Seen once each, and passing on the next run: `PairingTests.Each_device_has_its_own_receipts` under a full parallel test run, and the browser test "keeps an unsent capture across a lock" (it stayed on the lock screen after Unlock).
 
 ## M07 delivered
 

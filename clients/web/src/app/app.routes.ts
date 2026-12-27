@@ -63,6 +63,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/devices-page').then((module) => module.DevicesPage),
     data: { titleKey: 'nav.devices' } satisfies PageData,
   },
+  {
+    path: 'more/files',
+    loadComponent: () => import('./pages/files-page').then((module) => module.FilesPage),
+    data: { titleKey: 'files.title', inspector: true } satisfies PageData,
+  },
   page('more/review', { titleKey: 'nav.review', messageKey: 'review.empty' }),
   {
     path: 'more/system',

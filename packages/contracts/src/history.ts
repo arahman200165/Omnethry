@@ -26,6 +26,7 @@ export const actionGroups = {
     'relation.remove',
     'record.set_sensitivity',
   ],
+  files: ['attachment.add', 'attachment.remove', 'attachment.restore', 'attachment.discard'],
   removed: ['record.archive', 'record.unarchive', 'record.trash', 'record.restore'],
 } as const satisfies Record<string, readonly string[]>;
 

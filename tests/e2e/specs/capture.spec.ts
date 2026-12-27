@@ -40,7 +40,7 @@ test('captures from anywhere, keeps line breaks and triages with undo', async ({
   });
   await expectNoViolations(page, 'inbox with a capture shown');
 
-  await detail(page).getByRole('button', { name: 'File' }).click();
+  await detail(page).getByRole('button', { name: 'File', exact: true }).click();
   await expect(rows(page)).toHaveCount(0);
   await expect(outcome(page)).toHaveText('Filed');
   await undo(page).click();
@@ -124,7 +124,7 @@ test('previews a bulk change and leaves alone what changed elsewhere', async ({ 
   await other.setViewportSize({ width: 1440, height: 900 });
   await other.goto('/inbox');
   await row(other, 'Synthetic bulk one').getByRole('link').click();
-  await detail(other).getByRole('button', { name: 'File' }).click();
+  await detail(other).getByRole('button', { name: 'File', exact: true }).click();
   await expect(row(other, 'Synthetic bulk one')).toHaveCount(0);
   // Live updates reach the first window without a reload.
   await expect(row(page, 'Synthetic bulk one')).toHaveCount(0);
@@ -175,7 +175,7 @@ test('works with the keyboard in a narrow window, with the record as a drawer', 
 
   // Filing from the drawer goes back to the list, where Undo can be reached.
   await link.click();
-  await drawer.getByRole('button', { name: 'File' }).click();
+  await drawer.getByRole('button', { name: 'File', exact: true }).click();
   await expect(drawer).toHaveCount(0);
   await undo(page).click();
   await expect(row(page, 'Synthetic from elsewhere')).toBeVisible();

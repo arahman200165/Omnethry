@@ -15,6 +15,7 @@ import { Undo } from '../core/undo';
 import { DeferChoice } from './defer-choice';
 import { FormMessage } from './form-message';
 import { MarkdownView } from './markdown-view';
+import { RecordFiles } from './record-files';
 import { RecordHistory } from './record-history';
 import { RecordLinksPanel } from './record-links';
 import { RecordTags } from './record-tags';
@@ -26,6 +27,7 @@ import { RecordTags } from './record-tags';
     DeferChoice,
     FormMessage,
     MarkdownView,
+    RecordFiles,
     RecordHistory,
     RecordLinksPanel,
     RecordTags,
@@ -90,8 +92,10 @@ import { RecordTags } from './record-tags';
             · {{ 'record.fromApp' | t: { app: capture.sourceApp } }}
           }
         </p>
-        <h4>{{ 'record.original' | t }}</h4>
-        <p class="original" dir="auto">{{ capture.text }}</p>
+        @if (capture.text) {
+          <h4>{{ 'record.original' | t }}</h4>
+          <p class="original" dir="auto">{{ capture.text }}</p>
+        }
         @if (address(); as address) {
           <a class="button" [href]="address" target="_blank" rel="noopener noreferrer">{{ 'records.openLink' | t }}</a>
         }
@@ -153,6 +157,12 @@ import { RecordTags } from './record-tags';
         <app-defer-choice [busy]="busy()" (chosen)="defer($event)" />
       }
 
+      <app-record-files
+        [recordId]="record.id"
+        [files]="record.files ?? []"
+        [readOnly]="!!record.trashedAt"
+        (changed)="load()"
+      />
       <app-record-tags [recordId]="record.id" [tags]="record.tags" [readOnly]="!!record.trashedAt" (changed)="load()" />
       <app-record-links
         [recordId]="record.id"

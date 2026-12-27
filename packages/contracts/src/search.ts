@@ -40,6 +40,7 @@ export const filterFields = {
   tag: [],
   lens: ['work', 'personal'],
   source: ['web', 'android', 'androidshare'],
+  file: ['any', 'image', 'pdf'],
   created: [],
   updated: [],
 } as const satisfies Record<string, readonly string[]>;

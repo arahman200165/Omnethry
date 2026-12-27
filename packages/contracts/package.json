@@ -10,7 +10,8 @@
     "./compare": "./src/compare.ts",
     "./note-sync": "./src/note-sync.ts",
     "./search": "./src/search.ts",
-    "./history": "./src/history.ts"
+    "./history": "./src/history.ts",
+    "./files": "./src/files.ts"
   },
   "scripts": {
     "generate": "openapi-typescript openapi.json -o src/schema.d.ts",

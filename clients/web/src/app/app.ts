@@ -38,7 +38,10 @@ const gateTitles: Partial<Record<View, MessageKey>> = {
         }
       }
       @case ('setup') {
-        <app-setup-page />
+        <!-- Used once in the life of an installation, so it is not part of what every visit loads. -->
+        @defer (on immediate) {
+          <app-setup-page />
+        }
       }
       @case ('signIn') {
         <app-sign-in-page />

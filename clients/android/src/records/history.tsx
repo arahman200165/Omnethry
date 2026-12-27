@@ -48,6 +48,12 @@ export function HistoryRowView({ entry, showRecord }: { entry: HistoryEntry; sho
               {t('history.hiddenRecord')}
             </Body>
           )
+        ) : reference.type === 'file' ? (
+          reference.title ? (
+            <Body key={reference.id} muted>
+              {reference.title}
+            </Body>
+          ) : null
         ) : reference.type === 'tag' ? (
           <Body key={reference.id} muted>
             {reference.title ?? t('history.removedTag')}

@@ -27,6 +27,10 @@ import { kindKey } from '../core/records';
                 }}</a>
               } @else if (reference.type === 'record') {
                 <span>{{ 'history.hiddenRecord' | t }}</span>
+              } @else if (reference.type === 'file') {
+                @if (reference.title) {
+                  <span dir="auto">{{ reference.title }}</span>
+                }
               } @else if (reference.type === 'tag') {
                 <span class="badge" dir="auto">{{ reference.title ?? ('history.removedTag' | t) }}</span>
               }

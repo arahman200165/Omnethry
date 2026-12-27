@@ -1,17 +1,19 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Capture } from '../core/capture';
+import { carried, sizeText } from '../core/files';
 import { translate, TranslatePipe } from '../core/i18n';
+import { FileChooser } from './file-chooser';
 import { FormMessage } from './form-message';
 import { Modal } from './modal';
 
-/** A line, several lines or a link, with nothing else to fill in. */
+/** A line, several lines, a link or some files, with nothing else to fill in. */
 @Component({
   selector: 'app-capture-dialog',
-  imports: [FormMessage, Modal, TranslatePipe],
+  imports: [FileChooser, FormMessage, Modal, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal [heading]="title" (dismissed)="close()">
-      <form class="form" novalidate (submit)="save($event)">
+      <form class="form" novalidate (submit)="save($event)" (paste)="paste($event)">
         <div class="field">
           <label for="capture-text">{{ 'capture.label' | t }}</label>
           <textarea
@@ -28,29 +30,94 @@ import { Modal } from './modal';
           ></textarea>
           <p class="hint" id="capture-hint">{{ 'capture.hint' | t }}</p>
         </div>
+        <app-file-chooser [disabled]="capture.saving()" (picked)="capture.add($event)" />
+        @for (refusal of capture.refused(); track $index) {
+          <app-form-message [message]="refusal" />
+        }
+        @if (capture.files().length) {
+          <ul class="chosen" [attr.aria-label]="'file.chosen' | t">
+            @for (file of capture.files(); track file.id) {
+              <li>
+                <span dir="auto">{{ file.name }}</span>
+                <span class="hint">{{ size(file.file.size) }}</span>
+                <button
+                  type="button"
+                  class="button"
+                  [disabled]="capture.saving()"
+                  [attr.aria-label]="'file.unchoose' | t: { name: file.name }"
+                  (click)="capture.remove(file.id)"
+                >
+                  {{ 'file.remove' | t }}
+                </button>
+              </li>
+            }
+          </ul>
+          <label class="check">
+            <input
+              #locate
+              type="checkbox"
+              [checked]="capture.removeLocation()"
+              (change)="capture.locate(locate.checked)"
+            />
+            {{ 'file.removeLocation' | t }}
+          </label>
+        }
         <app-form-message [message]="capture.failure()" />
         <p role="status" [class.visually-hidden]="!capture.saving()">
           {{ capture.saving() ? ('capture.saving' | t) : '' }}
         </p>
-        @if (capture.text()) {
+        @if (capture.text() || capture.files().length) {
           <p class="hint">{{ 'capture.kept' | t }}</p>
         }
         <div class="actions">
-          <button type="submit" class="button primary" [disabled]="capture.saving() || !capture.text().trim()">
+          <button
+            type="submit"
+            class="button primary"
+            [disabled]="capture.saving() || (!capture.text().trim() && !capture.files().length)"
+          >
             {{ 'capture.save' | t }}
           </button>
           <button type="button" class="button" (click)="close()">{{ 'capture.close' | t }}</button>
-          @if (capture.text()) {
+          @if (capture.text() || capture.files().length) {
             <button type="button" class="button" (click)="capture.discard()">{{ 'capture.discard' | t }}</button>
           }
         </div>
       </form>
     </app-modal>
   `,
+  styles: `
+    .chosen {
+      display: grid;
+      gap: var(--space-xs);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .chosen li {
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+      overflow-wrap: anywhere;
+    }
+
+    .chosen span[dir] {
+      flex: 1;
+    }
+  `,
 })
 export class CaptureDialog {
   protected readonly capture = inject(Capture);
   protected readonly title = translate('capture.title');
+  protected readonly size = sizeText;
+
+  /** A picture or file pasted anywhere in the form is attached. Pasted text goes into the text. */
+  protected paste(event: ClipboardEvent): void {
+    const files = carried(event.clipboardData);
+    if (!files.length) return;
+    event.preventDefault();
+    this.capture.add(files);
+  }
 
   protected save(event: Event): void {
     event.preventDefault();
