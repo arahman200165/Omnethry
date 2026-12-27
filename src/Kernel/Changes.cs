@@ -24,6 +24,12 @@ public static class ChangeTopics
     /// <summary>The home-network listener was turned on or off, or failed to start.</summary>
     public const string Network = "network";
 
+    /// <summary>The search index began or finished building.</summary>
+    public const string Search = "search";
+
+    /// <summary>A saved view was made, changed or removed.</summary>
+    public const string Views = "views";
+
     /// <summary>Keeps an idle connection open.</summary>
     public const string Ping = "ping";
 }

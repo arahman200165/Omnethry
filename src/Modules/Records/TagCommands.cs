@@ -5,7 +5,7 @@ using Omnethry.Kernel;
 namespace Omnethry.Modules.Records;
 
 /// <summary>The owner's tags and which records carry them.</summary>
-internal sealed class Tags(RecordsDbContext database, IChangeNotices notices, IClock clock)
+internal sealed class Tags(RecordsDbContext database, ISearchIndex search, IChangeNotices notices, IClock clock)
 {
     /// <summary>How many tags one command may name.</summary>
     public const int PerCommand = 20;
@@ -31,7 +31,7 @@ internal sealed class Tags(RecordsDbContext database, IChangeNotices notices, IC
         var wanted = paths.Select(p => TagPaths.Clean(p, "tags")).DistinctBy(TagPaths.Key).ToList();
         var all = await database.Tags.Where(t => t.OwnerId == context.ActorId)
             .ToDictionaryAsync(t => t.Key, cancellationToken);
-        var created = false;
+        var created = new List<StoredTag>();
         var found = new List<StoredTag>();
         foreach (var path in wanted)
         {
@@ -54,7 +54,7 @@ internal sealed class Tags(RecordsDbContext database, IChangeNotices notices, IC
                     };
                     database.Tags.Add(tag);
                     all[key] = tag;
-                    created = true;
+                    created.Add(tag);
                 }
 
                 spelled = [.. tag.Path.Split('/')];
@@ -63,9 +63,10 @@ internal sealed class Tags(RecordsDbContext database, IChangeNotices notices, IC
             found.Add(tag!);
         }
 
-        if (created)
+        if (created.Count > 0)
         {
             await database.SaveChangesAsync(cancellationToken);
+            await search.PutTagsAsync([.. created.Select(t => new SearchTag(t.Id, t.OwnerId, t.Path))], cancellationToken);
             await AnnounceAsync(cancellationToken);
         }
 
@@ -151,7 +152,7 @@ internal sealed class TagRecord(RecordsDbContext database, RecordRegistry record
 /// <param name="Merge">Whether to join tags that already have the new names.</param>
 internal sealed record RenameTagPayload(string Path, bool Merge = false);
 
-internal sealed class RenameTag(RecordsDbContext database, Tags tags) : ICommandHandler
+internal sealed class RenameTag(RecordsDbContext database, ISearchIndex search, Tags tags) : ICommandHandler
 {
     public const string Name = "tag.rename";
 
@@ -224,6 +225,9 @@ internal sealed class RenameTag(RecordsDbContext database, Tags tags) : ICommand
         }
 
         await database.SaveChangesAsync(cancellationToken);
+        await search.PutTagsAsync(
+            [.. moves.Where(m => !staying.ContainsKey(m.Key)).Select(m => new SearchTag(m.Tag.Id, context.ActorId, m.Path))],
+            cancellationToken);
         await tags.AnnounceAsync(cancellationToken);
         return new CommandResult();
     }
@@ -254,11 +258,12 @@ internal sealed class RenameTag(RecordsDbContext database, Tags tags) : ICommand
         // The memberships go first, since they point at the tag.
         await database.SaveChangesAsync(cancellationToken);
         database.Tags.Remove(from);
+        await search.MergeTagAsync(from.Id, into.Id, cancellationToken);
     }
 }
 
 /// <summary>Removes a tag and those under it from every record. The records themselves stay.</summary>
-internal sealed class DeleteTag(RecordsDbContext database, Tags tags) : ICommandHandler
+internal sealed class DeleteTag(RecordsDbContext database, ISearchIndex search, Tags tags) : ICommandHandler
 {
     public const string Name = "tag.delete";
 
@@ -287,6 +292,7 @@ internal sealed class DeleteTag(RecordsDbContext database, Tags tags) : ICommand
 
         database.Tags.RemoveRange(removed);
         await database.SaveChangesAsync(cancellationToken);
+        await search.RemoveTagsAsync(ids, cancellationToken);
         await tags.AnnounceAsync(cancellationToken);
         return new CommandResult();
     }

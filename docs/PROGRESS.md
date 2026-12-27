@@ -19,12 +19,12 @@ Owner decisions:
 
 Tasks:
 
-- [ ] 1. `Search` module and index, text contributed through `Kernel`, backfill
-- [ ] 2. `POST /api/v1/search` with filters, ID lookup, snippets, paging
-- [ ] 3. Ranking tiers
-- [ ] 4. Online rebuild, index age
+- [x] 1. `Search` module and index, text contributed through `Kernel`, backfill
+- [x] 2. `POST /api/v1/search` with filters, ID lookup, snippets, paging
+- [x] 3. Ranking tiers
+- [x] 4. Online rebuild, index age
 - [ ] 5. Corpus generator and benchmark, before any UI
-- [ ] 6. Saved views
+- [x] 6. Saved views
 - [ ] 7. History: action and referenced ID on events, names of revoked devices, autosave grouping
 - [ ] 8. Web: search, views, commands, palette, help, rebinding, history
 - [ ] 9. Android: search, views, history, Activity, ID-only links

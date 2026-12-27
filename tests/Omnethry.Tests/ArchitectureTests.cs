@@ -6,6 +6,7 @@ using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
 using Omnethry.Modules.Planning;
 using Omnethry.Modules.Records;
+using Omnethry.Modules.Search;
 
 namespace Omnethry.Tests;
 
@@ -38,7 +39,10 @@ public sealed class ArchitectureTests
         var identity = ReferencesOf(typeof(IdentityStoreContext).Assembly);
         var records = ReferencesOf(typeof(RecordsDbContext).Assembly);
         var planning = ReferencesOf(typeof(PlanningDbContext).Assembly);
+        var search = ReferencesOf(typeof(SearchDbContext).Assembly);
 
+        Assert.DoesNotContain(search, name => name.StartsWith("Omnethry.Modules", StringComparison.Ordinal)
+            || name == "Omnethry.Host");
         Assert.DoesNotContain(planning, name => name.StartsWith("Omnethry.Modules", StringComparison.Ordinal)
             || name == "Omnethry.Host");
         Assert.DoesNotContain(records, name => name.StartsWith("Omnethry.Modules", StringComparison.Ordinal)
@@ -87,7 +91,9 @@ public sealed class ArchitectureTests
         using var identity = IdentityContext();
         using var records = RecordsContext();
         using var planning = PlanningContext();
+        using var search = SearchContext();
 
+        Assert.False(search.Database.HasPendingModelChanges());
         Assert.False(planning.Database.HasPendingModelChanges());
         Assert.False(records.Database.HasPendingModelChanges());
         Assert.False(operations.Database.HasPendingModelChanges());
@@ -99,6 +105,13 @@ public sealed class ArchitectureTests
         var options = new DbContextOptionsBuilder<RecordsDbContext>();
         options.UseModuleDatabase("Host=unused", RecordsDbContext.Schema);
         return new RecordsDbContext(options.Options);
+    }
+
+    private static SearchDbContext SearchContext()
+    {
+        var options = new DbContextOptionsBuilder<SearchDbContext>();
+        options.UseModuleDatabase("Host=unused", SearchDbContext.Schema);
+        return new SearchDbContext(options.Options);
     }
 
     private static PlanningDbContext PlanningContext()

@@ -1,0 +1,583 @@
+using System.Buffers.Text;
+using System.Data;
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using NodaTime;
+using Npgsql;
+using NpgsqlTypes;
+using Omnethry.Kernel;
+
+namespace Omnethry.Modules.Search;
+
+/// <summary>
+/// Searches the index for its owner. Results come in tiers: the ID, the exact title, the start of a
+/// title, then matches in the text from the closest kind to the loosest, newest first within each.
+/// </summary>
+public sealed class SearchQueries
+{
+    public const int DefaultPageSize = 50;
+    public const int LargestPageSize = 100;
+    public const int PinLimit = 50;
+
+    private const int SnippetRead = 2000;
+
+    /// <summary>Lower than the default, so that a swapped or missing letter is still found.</summary>
+    private const string TypoThreshold = "0.45";
+
+    private readonly NpgsqlConnection connection;
+    private readonly SearchDbContext database;
+    private readonly ISearchSource source;
+    private readonly IOwnerCalendar calendar;
+    private readonly IClock clock;
+
+    internal SearchQueries(
+        NpgsqlConnection connection, SearchDbContext database, ISearchSource source, IOwnerCalendar calendar,
+        IClock clock)
+    {
+        this.connection = connection;
+        this.database = database;
+        this.source = source;
+        this.calendar = calendar;
+        this.clock = clock;
+    }
+
+    public async Task<SearchIndexStatus> StatusAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        var state = await database.State.AsNoTracking().SingleAsync(cancellationToken);
+        var records = await source.CountAsync(cancellationToken);
+        return Status(state, records);
+    }
+
+    private static SearchIndexStatus Status(IndexState state, long? records) => new(
+        state.State == IndexState.Building, state.State == IndexState.Failed, state.BuiltAt?.ToDateTimeOffset(),
+        records ?? 0);
+
+    public async Task<SearchPage> SearchAsync(
+        SearchRequest request, Guid ownerId, CancellationToken cancellationToken)
+    {
+        var size = request.Limit switch
+        {
+            null => DefaultPageSize,
+            >= 1 and <= LargestPageSize => request.Limit.Value,
+            _ => throw RequestRefusedException.Field("limit", "limit.out_of_range"),
+        };
+        var pinned = request.Pinned?.Distinct().ToList() ?? [];
+        if (pinned.Count > PinLimit)
+        {
+            throw RequestRefusedException.Field("pinned", "items.count");
+        }
+
+        var typed = request.Query?.Trim() ?? string.Empty;
+        var id = AsId(typed);
+        var terms = id is null ? QueryText.Parse(typed, request.Literal) : [];
+        var cursor = ReadCursor(request.Cursor);
+
+        // Read before the transaction, through other modules' own contexts.
+        var lenses = new Dictionary<string, Guid[]>();
+        foreach (var lens in FilterCompiler.LensesIn(request.Filter))
+        {
+            lenses[lens] = [.. await source.LensTagsAsync(lens, ownerId, cancellationToken)];
+        }
+
+        var zone = await calendar.ZoneAsync(cancellationToken);
+        var state = await database.State.AsNoTracking().SingleAsync(cancellationToken);
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        try
+        {
+            // One picture of the index for every statement, even if a rebuild swaps it meanwhile.
+            await using var transaction = await connection.BeginTransactionAsync(
+                IsolationLevel.RepeatableRead, cancellationToken);
+            await using (var settings = new NpgsqlCommand(
+                $"SET LOCAL statement_timeout = '5s'; SET LOCAL pg_trgm.word_similarity_threshold = {TypoThreshold}",
+                connection))
+            {
+                await settings.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            var run = await RunAsync(request, ownerId, state.Active, zone, lenses, cancellationToken);
+            var page = await run.PageAsync(id, typed, terms, pinned, cursor, size, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return page with { Index = Status(state, null) };
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.QueryCanceled)
+        {
+            throw new RequestRefusedException("search.timed_out", FailureKind.Throttled);
+        }
+    }
+
+    /// <summary>Checks a filter as it would be run, without running it.</summary>
+    internal async Task CheckAsync(FilterNode filter, Guid ownerId, CancellationToken cancellationToken)
+    {
+        var tags = await database.Tags.AsNoTracking().Where(t => t.OwnerId == ownerId)
+            .ToDictionaryAsync(t => t.Id, cancellationToken);
+        var lenses = FilterCompiler.LensesIn(filter).ToDictionary(l => l, _ => Array.Empty<Guid>());
+        new FilterCompiler(new SqlValues(), tags, lenses, DateTimeZone.Utc, clock.GetCurrentInstant())
+            .Compile(filter);
+    }
+
+    private async Task<Run> RunAsync(
+        SearchRequest request, Guid ownerId, string table, DateTimeZone zone,
+        IReadOnlyDictionary<string, Guid[]> lenses, CancellationToken cancellationToken)
+    {
+        var tags = new Dictionary<Guid, IndexedTag>();
+        await using (var command = new NpgsqlCommand("SELECT id, path FROM search.tag WHERE owner_id = $1", connection))
+        {
+            command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = ownerId });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var tag = new IndexedTag { Id = reader.GetGuid(0), OwnerId = ownerId, Path = reader.GetString(1) };
+                tags[tag.Id] = tag;
+            }
+        }
+
+        var values = new SqlValues();
+        var now = clock.GetCurrentInstant();
+        var compiler = new FilterCompiler(values, tags, lenses, zone, now);
+        var owner = values.Id(ownerId);
+        List<string> scope = [$"d.owner_id = {owner}"];
+        if (request.Filter is { } filter)
+        {
+            scope.Add(compiler.Compile(filter));
+        }
+
+        // Archived, trashed and restricted records appear only when asked for.
+        var visible = request.IncludeRestricted ? "true" : "d.sensitivity <> 'restricted'";
+        scope.Add(visible);
+        if (!compiler.NamesState)
+        {
+            scope.Add("NOT d.archived AND NOT d.trashed");
+        }
+
+        return new Run(
+            connection, values, SearchIndexer.Table(table), string.Join(" AND ", scope),
+            $"d.owner_id = {owner} AND {visible} AND NOT d.trashed", tags, request, zone, now);
+    }
+
+    private static Guid? AsId(string typed)
+    {
+        var text = typed.StartsWith("omn:", StringComparison.OrdinalIgnoreCase) ? typed[4..] : typed;
+        return Guid.TryParseExact(text, "D", out var id) ? id : null;
+    }
+
+    private sealed record Cursor(int Stage, string[] Keys);
+
+    private static string Encode(Cursor cursor) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(cursor));
+
+    private static Cursor? ReadCursor(string? cursor)
+    {
+        if (string.IsNullOrEmpty(cursor))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<Cursor>(Base64Url.DecodeFromChars(cursor)) is { Keys: not null } read
+                ? read
+                : throw Bad();
+        }
+        catch (Exception exception) when (exception is FormatException or JsonException or ArgumentException)
+        {
+            throw Bad();
+        }
+
+        static RequestRefusedException Bad() => RequestRefusedException.Field("cursor", "cursor.invalid");
+    }
+
+    /// <summary>A column or expression the results are ordered by.</summary>
+    private sealed record Key(string Sql, bool Descending, NpgsqlDbType Type);
+
+    private sealed record Row(SearchItem Item, string[] Keys);
+
+    /// <summary>One search against one table.</summary>
+    private sealed class Run(
+        NpgsqlConnection connection,
+        SqlValues values,
+        string table,
+        string scope,
+        string pinScope,
+        IReadOnlyDictionary<Guid, IndexedTag> tags,
+        SearchRequest request,
+        DateTimeZone zone,
+        Instant now)
+    {
+        private static readonly SearchMatch[] Levels =
+        [
+            SearchMatch.Title, SearchMatch.Tag, SearchMatch.Text, SearchMatch.WordForm, SearchMatch.Inside,
+            SearchMatch.EarlierVersion, SearchMatch.Typo,
+        ];
+
+        private IReadOnlyList<Term> terms = [];
+
+        public async Task<SearchPage> PageAsync(
+            Guid? id, string typed, IReadOnlyList<Term> wanted, List<Guid> pinned, Cursor? cursor, int size,
+            CancellationToken cancellationToken)
+        {
+            terms = wanted;
+            var excluded = pinned.Count == 0 ? "true" : $"d.record_id <> ALL({values.Ids(pinned)})";
+            var where = $"{scope} AND {excluded}";
+            var ordered = request.Group != SearchGroup.None || request.Sort != SearchSort.Relevance;
+
+            List<Row> rows;
+            string? next = null;
+            if (id is { } only)
+            {
+                rows = cursor is null
+                    ? await ReadAsync($"{where} AND d.record_id = {values.Id(only)}", Newest(), null, 1,
+                        SearchMatch.Id, null, cancellationToken)
+                    : [];
+            }
+            else if (typed.Length > 0 && terms.Count == 0)
+            {
+                // Punctuation alone names nothing.
+                rows = [];
+            }
+            else if (terms.Count > 0 && !ordered)
+            {
+                (rows, next) = await TiersAsync(where, cursor, size, cancellationToken);
+            }
+            else
+            {
+                (rows, next) = await OrderedAsync(where, cursor, size, cancellationToken);
+            }
+
+            IReadOnlyList<SearchItem>? shown = null;
+            if (cursor is null && pinned.Count > 0)
+            {
+                var found = await ReadAsync(
+                    $"{pinScope} AND d.record_id = ANY({values.Ids(pinned)})", Newest(), null, PinLimit,
+                    SearchMatch.Listed, null, cancellationToken);
+                shown = [.. pinned.Select(p => found.FirstOrDefault(r => r.Item.Id == p)?.Item).OfType<SearchItem>()];
+            }
+
+            return new SearchPage([.. rows.Select(r => r.Item)], new SearchIndexStatus(false, false, null, 0), next, shown);
+        }
+
+        private static List<Key> Newest() =>
+        [
+            new("d.updated_at", true, NpgsqlDbType.TimestampTz),
+            new("d.record_id", true, NpgsqlDbType.Uuid),
+        ];
+
+        /// <summary>
+        /// One statement for each tier, stopping as soon as the page is full, so that common words
+        /// cost no more than rare ones.
+        /// </summary>
+        private async Task<(List<Row>, string?)> TiersAsync(
+            string where, Cursor? cursor, int size, CancellationToken cancellationToken)
+        {
+            var tiers = Tiers();
+            var rows = new List<(Row Row, int Stage)>();
+            var keys = Newest();
+            for (var stage = cursor?.Stage ?? 0; stage < tiers.Count && rows.Count <= size; stage++)
+            {
+                var (condition, match) = tiers[stage];
+                if (condition is null)
+                {
+                    continue;
+                }
+
+                var after = cursor is not null && cursor.Stage == stage ? cursor.Keys : null;
+                var found = await ReadAsync(
+                    $"{where} AND {condition}", keys, after, size + 1 - rows.Count, match, null, cancellationToken);
+                rows.AddRange(found.Select(r => (r, stage)));
+            }
+
+            var next = rows.Count > size ? Encode(new Cursor(rows[size - 1].Stage, rows[size - 1].Row.Keys)) : null;
+            return ([.. rows.Take(size).Select(r => r.Row)], next);
+        }
+
+        private List<(string? Condition, SearchMatch Match)> Tiers()
+        {
+            var (exact, start) = TitleConditions();
+            var tiers = new List<(string?, SearchMatch)>
+            {
+                (exact, SearchMatch.ExactTitle),
+                ($"{start} AND NOT {exact}", SearchMatch.TitleStart),
+            };
+            string? before = null;
+            for (var level = 0; level < Levels.Length; level++)
+            {
+                var condition = Matching(level);
+                tiers.Add(condition == before
+                    ? (null, Levels[level])
+                    : (before is null
+                        ? $"{condition} AND NOT {start}"
+                        : $"{condition} AND NOT {before} AND NOT {start}", Levels[level]));
+                before = condition;
+            }
+
+            return tiers;
+        }
+
+        private (string Exact, string Start) TitleConditions()
+        {
+            var words = terms.SelectMany(t => t.Words).ToList();
+            var padded = SearchText.Padded(words);
+            return (
+                $"d.title_words = {values.Text(padded)}",
+                $"d.title_words LIKE {values.Text(padded.TrimEnd() + "%")}");
+        }
+
+        /// <summary>That every term is found, looking as far as this level.</summary>
+        private string Matching(int level) =>
+            $"({string.Join(" AND ", terms.Select(t => Matching(t, level)))})";
+
+        private string Matching(Term term, int level)
+        {
+            var found = new List<string>();
+            var tagged = tags.Values.Where(t => Tagged(t, term)).Select(t => t.Id).Order().ToList();
+            if (level >= 1 && tagged.Count > 0)
+            {
+                found.Add($"d.tag_ids && {values.Ids(tagged)}");
+            }
+
+            if (term.Exact)
+            {
+                var phrase = values.Text($"% {term.Joined} %");
+                found.Add(level >= 2 ? $"d.words LIKE {phrase}" : $"d.title_words LIKE {phrase}");
+                return $"({string.Join(" OR ", found)})";
+            }
+
+            // Words hold only letters, digits and marks, so none needs escaping here.
+            var word = term.Words[0];
+            var prefix = values.Text($"'{word}':*");
+            found.Add(level >= 2
+                ? $"d.text_vector @@ to_tsquery('simple', {prefix})"
+                : $"d.title_vector @@ to_tsquery('simple', {prefix})");
+            if (level >= 3)
+            {
+                found.Add($"d.stem_vector @@ plainto_tsquery('english', {values.Text(word)})");
+            }
+
+            if (level >= 4 && word.Length >= 3)
+            {
+                found.Add($"d.words LIKE {values.Text($"%{word}%")}");
+            }
+
+            if (level >= 5)
+            {
+                found.Add($"d.history_words LIKE {values.Text(word.Length >= 3 ? $"%{word}%" : $"% {word}%")}");
+            }
+
+            if (level >= 6 && word.Length >= 4)
+            {
+                found.Add($"d.title_words %> {values.Text(word)}");
+            }
+
+            return $"({string.Join(" OR ", found)})";
+        }
+
+        private static bool Tagged(IndexedTag tag, Term term)
+        {
+            var words = SearchText.Words(tag.Path);
+            return term.Exact
+                ? SearchText.Padded(words).Contains($" {term.Joined} ", StringComparison.Ordinal)
+                : words.Any(w => w.StartsWith(term.Words[0], StringComparison.Ordinal));
+        }
+
+        /// <summary>One statement in a chosen order or under headings.</summary>
+        private async Task<(List<Row>, string?)> OrderedAsync(
+            string where, Cursor? cursor, int size, CancellationToken cancellationToken)
+        {
+            var keys = new List<Key>();
+            string? heading = null;
+            if (request.Group != SearchGroup.None)
+            {
+                heading = Heading();
+                keys.Add(new Key(heading, request.Group == SearchGroup.Month, NpgsqlDbType.Text));
+            }
+
+            string? tier = null;
+            if (terms.Count > 0)
+            {
+                // The loosest level holds every other one.
+                where = $"{where} AND {Matching(Levels.Length - 1)}";
+                if (request.Sort == SearchSort.Relevance)
+                {
+                    var (exact, start) = TitleConditions();
+                    var cases = Enumerable.Range(0, Levels.Length - 1)
+                        .Select(level => $"WHEN {Matching(level)} THEN {level + 2}");
+                    tier = $"(CASE WHEN {exact} THEN 0 WHEN {start} THEN 1 {string.Join(' ', cases)} "
+                        + $"ELSE {Levels.Length + 1} END)";
+                    keys.Add(new Key(tier, false, NpgsqlDbType.Integer));
+                }
+            }
+
+            switch (request.Sort)
+            {
+                case SearchSort.Created:
+                    keys.Add(new Key("d.created_at", true, NpgsqlDbType.TimestampTz));
+                    keys.Add(new Key("d.record_id", true, NpgsqlDbType.Uuid));
+                    break;
+                case SearchSort.Title:
+                    keys.Add(new Key("d.title_words", false, NpgsqlDbType.Text));
+                    keys.Add(new Key("d.record_id", false, NpgsqlDbType.Uuid));
+                    break;
+                default:
+                    keys.AddRange(Newest());
+                    break;
+            }
+
+            var rows = await ReadAsync(
+                where, keys, cursor?.Keys, size + 1, SearchMatch.Listed, heading, cancellationToken, tier);
+            var next = rows.Count > size ? Encode(new Cursor(0, rows[size - 1].Keys)) : null;
+            return ([.. rows.Take(size)], next);
+        }
+
+        private string Heading() => request.Group switch
+        {
+            SearchGroup.Kind => "d.kind",
+            SearchGroup.State =>
+                "(CASE WHEN d.trashed THEN '4' WHEN d.archived THEN '3' "
+                + $"WHEN d.inbox_open IS TRUE AND d.inbox_at > {values.Add(now, NpgsqlDbType.TimestampTz)} THEN '2' "
+                + "WHEN d.inbox_open IS TRUE THEN '1' ELSE '0' END)",
+            // A record shows once, under the first of its tags, with the untagged last.
+            SearchGroup.Tag =>
+                @"COALESCE((SELECT min(t.path) FROM search.tag t WHERE t.id = ANY(d.tag_ids)), U&'\+10FFFF')",
+            _ => $"to_char({(request.Sort == SearchSort.Created ? "d.created_at" : "d.updated_at")} "
+                + $"AT TIME ZONE {values.Text(zone.Id)}, 'YYYY-MM')",
+        };
+
+        private string? HeadingName(string? raw) => request.Group switch
+        {
+            SearchGroup.State => raw switch
+            {
+                "4" => "trashed",
+                "3" => "archived",
+                "2" => "deferred",
+                "1" => "inbox",
+                _ => "active",
+            },
+            SearchGroup.Tag => raw == "\U0010FFFF" ? string.Empty : raw,
+            _ => raw,
+        };
+
+        /// <summary>The condition for coming after the row these keys were taken from.</summary>
+        private string After(IReadOnlyList<Key> keys, string[] last)
+        {
+            if (last.Length != keys.Count)
+            {
+                throw RequestRefusedException.Field("cursor", "cursor.invalid");
+            }
+
+            var names = keys.Select((key, i) => values.Add(Parse(last[i], key.Type), key.Type)).ToList();
+            if (keys.All(k => k.Descending == keys[0].Descending))
+            {
+                return $"({string.Join(", ", keys.Select(k => k.Sql))}) {(keys[0].Descending ? '<' : '>')} "
+                    + $"({string.Join(", ", names)})";
+            }
+
+            var either = keys.Select((key, i) =>
+            {
+                var same = keys.Take(i).Select((earlier, n) => $"{earlier.Sql} = {names[n]}");
+                return $"({string.Join(" AND ", same.Append($"{key.Sql} {(key.Descending ? '<' : '>')} {names[i]}"))})";
+            });
+            return $"({string.Join(" OR ", either)})";
+        }
+
+        private static object Parse(string value, NpgsqlDbType type)
+        {
+            try
+            {
+                return type switch
+                {
+                    NpgsqlDbType.TimestampTz =>
+                        Instant.FromUnixTimeTicks(long.Parse(value, CultureInfo.InvariantCulture)),
+                    NpgsqlDbType.Uuid => Guid.ParseExact(value, "D"),
+                    NpgsqlDbType.Integer => int.Parse(value, CultureInfo.InvariantCulture),
+                    _ => value,
+                };
+            }
+            catch (Exception exception) when (exception is FormatException or OverflowException or ArgumentException)
+            {
+                throw RequestRefusedException.Field("cursor", "cursor.invalid");
+            }
+        }
+
+        private async Task<List<Row>> ReadAsync(
+            string where, IReadOnlyList<Key> keys, string[]? after, int limit, SearchMatch match, string? heading,
+            CancellationToken cancellationToken, string? tier = null)
+        {
+            if (after is not null)
+            {
+                where = $"{where} AND {After(keys, after)}";
+            }
+
+            // Only the piece of the text around the first word is read, however long the text is.
+            var needle = values.Text(terms.Count > 0 ? terms[0].Words[0] : string.Empty);
+            var from = $"greatest(1, strpos(lower(d.body), {needle}) - 100)";
+            var order = string.Join(", ", keys.Select(k => k.Sql + (k.Descending ? " DESC" : string.Empty)));
+            var sql =
+                $"""
+                SELECT d.record_id, d.kind, d.title, d.sensitivity, d.created_at, d.updated_at, d.archived, d.trashed,
+                    d.inbox_open, d.inbox_at, d.source, d.tag_ids,
+                    substring(d.body from {from} for {SnippetRead}), {from} > 1,
+                    {heading ?? "NULL"}, {tier ?? "0"}, d.title_words
+                FROM {table} d
+                WHERE {where}
+                ORDER BY {order}
+                LIMIT {limit.ToString(CultureInfo.InvariantCulture)}
+                """;
+
+            var rows = new List<Row>();
+            await using var command = values.Command(connection, sql);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var id = reader.GetGuid(0);
+                var created = reader.GetFieldValue<Instant>(4);
+                var updated = reader.GetFieldValue<Instant>(5);
+                var group = heading is null ? null : reader.GetString(14);
+                var level = reader.GetInt32(15);
+                var matched = tier is null ? match : level switch
+                {
+                    0 => SearchMatch.ExactTitle,
+                    1 => SearchMatch.TitleStart,
+                    _ => Levels[Math.Min(level - 2, Levels.Length - 1)],
+                };
+                var state = reader.GetBoolean(7) ? SearchState.Trashed
+                    : reader.GetBoolean(6) ? SearchState.Archived
+                    : !reader.IsDBNull(8) && reader.GetBoolean(8)
+                        ? reader.GetFieldValue<Instant>(9) > now ? SearchState.Deferred : SearchState.Inbox
+                        : SearchState.Active;
+                var item = new SearchItem(
+                    id,
+                    reader.GetString(1),
+                    Excerpts.Whole(reader.GetString(2), terms),
+                    matched,
+                    state,
+                    Enum.Parse<Sensitivity>(reader.GetString(3), ignoreCase: true),
+                    created.ToDateTimeOffset(),
+                    updated.ToDateTimeOffset(),
+                    [.. reader.GetFieldValue<Guid[]>(11).Select(t => tags.GetValueOrDefault(t)?.Path)
+                        .OfType<string>().Order(StringComparer.OrdinalIgnoreCase)],
+                    Excerpts.Piece(reader.GetString(12), terms, reader.GetBoolean(13)),
+                    reader.IsDBNull(10) ? null : reader.GetString(10),
+                    HeadingName(group));
+
+                var last = keys.Select(key => key.Sql switch
+                {
+                    "d.updated_at" => Ticks(updated),
+                    "d.created_at" => Ticks(created),
+                    "d.record_id" => id.ToString(),
+                    "d.title_words" => reader.GetString(16),
+                    _ when key.Sql == tier => level.ToString(CultureInfo.InvariantCulture),
+                    _ => group!,
+                }).ToArray();
+                rows.Add(new Row(item, last));
+            }
+
+            return rows;
+        }
+
+        private static string Ticks(Instant instant) =>
+            instant.ToUnixTimeTicks().ToString(CultureInfo.InvariantCulture);
+    }
+}

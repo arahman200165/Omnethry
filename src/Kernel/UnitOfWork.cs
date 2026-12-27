@@ -13,6 +13,12 @@ public interface IUnitOfWork
     /// transaction open it runs at once.
     /// </summary>
     void AfterCommit(Action action);
+
+    /// <summary>
+    /// Runs inside the current transaction once its work is done, so that it sees everything the
+    /// change wrote. A failure rolls the whole change back. It needs a transaction to be open.
+    /// </summary>
+    void BeforeCommit(Func<CancellationToken, Task> action);
 }
 
 /// <summary>A module's own expiry rules, run at startup and then daily.</summary>

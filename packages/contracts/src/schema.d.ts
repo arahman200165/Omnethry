@@ -580,6 +580,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSearchIndex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getViews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/changes": {
         parameters: {
             query?: never;
@@ -756,6 +804,13 @@ export interface components {
         };
         DraftKeyReply: {
             key: string;
+        };
+        FilterNode: {
+            field?: null | string;
+            values?: null | string[];
+            all?: null | components["schemas"]["FilterNode"][];
+            any?: null | components["schemas"]["FilterNode"][];
+            not?: null | components["schemas"]["FilterNode"];
         };
         HealthReport: {
             status: components["schemas"]["HealthStatus"];
@@ -979,6 +1034,89 @@ export interface components {
         };
         /** @enum {unknown} */
         RelationOrigin: "manual" | "text";
+        SavedView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            updatedAt: string;
+            definition?: null | components["schemas"]["ViewDefinition"];
+            problem?: null | string;
+        };
+        SavedViewList: {
+            items: components["schemas"]["SavedView"][];
+        };
+        SearchExcerpt: {
+            text: string;
+            highlights: components["schemas"]["SearchHighlight"][];
+        };
+        /**
+         * @default none
+         * @enum {unknown}
+         */
+        SearchGroup: "none" | "kind" | "tag" | "state" | "month";
+        SearchHighlight: {
+            /** Format: int32 */
+            start: number;
+            /** Format: int32 */
+            length: number;
+        };
+        SearchIndexStatus: {
+            building: boolean;
+            failed: boolean;
+            /** Format: date-time */
+            builtAt: null | string;
+            /** Format: int64 */
+            records: number;
+        };
+        SearchItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: components["schemas"]["SearchExcerpt"];
+            match: components["schemas"]["SearchMatch"];
+            state: components["schemas"]["SearchState"];
+            sensitivity: components["schemas"]["Sensitivity"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            tags: string[];
+            snippet?: null | components["schemas"]["SearchExcerpt"];
+            source?: null | string;
+            group?: null | string;
+        };
+        /** @enum {unknown} */
+        SearchMatch: "listed" | "id" | "exactTitle" | "titleStart" | "title" | "tag" | "text" | "wordForm" | "inside" | "earlierVersion" | "typo";
+        SearchPage: {
+            items: components["schemas"]["SearchItem"][];
+            index: components["schemas"]["SearchIndexStatus"];
+            nextCursor?: null | string;
+            pinned?: null | components["schemas"]["SearchItem"][];
+        };
+        SearchRequest: {
+            query?: null | string;
+            /** @default false */
+            literal: boolean;
+            filter?: null | components["schemas"]["FilterNode"];
+            sort?: components["schemas"]["SearchSort"];
+            group?: components["schemas"]["SearchGroup"];
+            /** @default false */
+            includeRestricted: boolean;
+            pinned?: null | string[];
+            cursor?: null | string;
+            /** Format: int32 */
+            limit?: null | number;
+        };
+        /**
+         * @default relevance
+         * @enum {unknown}
+         */
+        SearchSort: "relevance" | "updated" | "created" | "title";
+        /** @enum {unknown} */
+        SearchState: "active" | "inbox" | "deferred" | "archived" | "trashed";
         SecurityEventView: {
             /** Format: uuid */
             id: string;
@@ -1036,6 +1174,18 @@ export interface components {
         ThemeChoice: "system" | "dark" | "light";
         UnlockRequest: {
             password: string;
+        };
+        /** @enum {unknown} */
+        ViewColumn: "kind" | "tags" | "state" | "source" | "created" | "updated";
+        ViewDefinition: {
+            query?: null | string;
+            /** @default false */
+            literal: boolean;
+            filter?: null | components["schemas"]["FilterNode"];
+            sort?: components["schemas"]["SearchSort"];
+            group?: components["schemas"]["SearchGroup"];
+            columns?: null | components["schemas"]["ViewColumn"][];
+            pinned?: null | string[];
         };
         /** @enum {unknown} */
         WeekDay: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
@@ -1843,6 +1993,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LensList"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPage"];
+                };
+            };
+        };
+    };
+    getSearchIndex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchIndexStatus"];
+                };
+            };
+        };
+    };
+    getViews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewList"];
                 };
             };
         };

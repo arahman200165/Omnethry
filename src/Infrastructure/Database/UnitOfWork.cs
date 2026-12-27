@@ -16,7 +16,18 @@ internal sealed class UnitOfWork(
     IEnumerable<ModuleDatabase> modules) : IUnitOfWork
 {
     private readonly List<Action> committed = [];
+    private readonly Queue<Func<CancellationToken, Task>> closing = new();
     private bool active;
+
+    public void BeforeCommit(Func<CancellationToken, Task> action)
+    {
+        if (!active)
+        {
+            throw new InvalidOperationException("Nothing is being committed.");
+        }
+
+        closing.Enqueue(action);
+    }
 
     public void AfterCommit(Action action)
     {
@@ -54,6 +65,11 @@ internal sealed class UnitOfWork(
         try
         {
             var result = await work(cancellationToken);
+            while (closing.TryDequeue(out var action))
+            {
+                await action(cancellationToken);
+            }
+
             await transaction.CommitAsync(cancellationToken);
             committed.ForEach(action => action());
             return result;
@@ -68,6 +84,7 @@ internal sealed class UnitOfWork(
         {
             active = false;
             committed.Clear();
+            closing.Clear();
             foreach (var context in contexts)
             {
                 await context.Database.UseTransactionAsync(null, CancellationToken.None);

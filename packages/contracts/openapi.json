@@ -988,6 +988,76 @@
         }
       }
     },
+    "/api/v1/search": {
+      "post": {
+        "tags": [
+          "Search"
+        ],
+        "operationId": "search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/index": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "operationId": "getSearchIndex",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchIndexStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/views": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "operationId": "getViews",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedViewList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/changes": {
       "get": {
         "tags": [
@@ -1477,6 +1547,54 @@
         "properties": {
           "key": {
             "type": "string"
+          }
+        }
+      },
+      "FilterNode": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "values": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "all": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FilterNode"
+            }
+          },
+          "any": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FilterNode"
+            }
+          },
+          "not": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FilterNode"
+              }
+            ]
           }
         }
       },
@@ -2350,6 +2468,330 @@
           "text"
         ]
       },
+      "SavedView": {
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "definition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ViewDefinition"
+              }
+            ]
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SavedViewList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedView"
+            }
+          }
+        }
+      },
+      "SearchExcerpt": {
+        "required": [
+          "text",
+          "highlights"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHighlight"
+            }
+          }
+        }
+      },
+      "SearchGroup": {
+        "enum": [
+          "none",
+          "kind",
+          "tag",
+          "state",
+          "month"
+        ],
+        "default": "none"
+      },
+      "SearchHighlight": {
+        "required": [
+          "start",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SearchIndexStatus": {
+        "required": [
+          "building",
+          "failed",
+          "builtAt",
+          "records"
+        ],
+        "type": "object",
+        "properties": {
+          "building": {
+            "type": "boolean"
+          },
+          "failed": {
+            "type": "boolean"
+          },
+          "builtAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "records": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SearchItem": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "match",
+          "state",
+          "sensitivity",
+          "createdAt",
+          "updatedAt",
+          "tags"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/SearchExcerpt"
+          },
+          "match": {
+            "$ref": "#/components/schemas/SearchMatch"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SearchState"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "snippet": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SearchExcerpt"
+              }
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SearchMatch": {
+        "enum": [
+          "listed",
+          "id",
+          "exactTitle",
+          "titleStart",
+          "title",
+          "tag",
+          "text",
+          "wordForm",
+          "inside",
+          "earlierVersion",
+          "typo"
+        ]
+      },
+      "SearchPage": {
+        "required": [
+          "items",
+          "index"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItem"
+            }
+          },
+          "index": {
+            "$ref": "#/components/schemas/SearchIndexStatus"
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pinned": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SearchItem"
+            }
+          }
+        }
+      },
+      "SearchRequest": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "literal": {
+            "type": "boolean",
+            "default": false
+          },
+          "filter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FilterNode"
+              }
+            ]
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SearchSort"
+          },
+          "group": {
+            "$ref": "#/components/schemas/SearchGroup"
+          },
+          "includeRestricted": {
+            "type": "boolean",
+            "default": false
+          },
+          "pinned": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "cursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "limit": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SearchSort": {
+        "enum": [
+          "relevance",
+          "updated",
+          "created",
+          "title"
+        ],
+        "default": "relevance"
+      },
+      "SearchState": {
+        "enum": [
+          "active",
+          "inbox",
+          "deferred",
+          "archived",
+          "trashed"
+        ]
+      },
       "SecurityEventView": {
         "required": [
           "id",
@@ -2563,6 +3005,66 @@
           }
         }
       },
+      "ViewColumn": {
+        "enum": [
+          "kind",
+          "tags",
+          "state",
+          "source",
+          "created",
+          "updated"
+        ]
+      },
+      "ViewDefinition": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "literal": {
+            "type": "boolean",
+            "default": false
+          },
+          "filter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FilterNode"
+              }
+            ]
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SearchSort"
+          },
+          "group": {
+            "$ref": "#/components/schemas/SearchGroup"
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ViewColumn"
+            }
+          },
+          "pinned": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "WeekDay": {
         "enum": [
           "monday",
@@ -2600,6 +3102,9 @@
     },
     {
       "name": "Records"
+    },
+    {
+      "name": "Search"
     },
     {
       "name": "Changes"

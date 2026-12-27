@@ -595,7 +595,8 @@
           "Omnethry.Modules.Identity": "[1.0.0, )",
           "Omnethry.Modules.Operations": "[1.0.0, )",
           "Omnethry.Modules.Planning": "[1.0.0, )",
-          "Omnethry.Modules.Records": "[1.0.0, )"
+          "Omnethry.Modules.Records": "[1.0.0, )",
+          "Omnethry.Modules.Search": "[1.0.0, )"
         }
       },
       "omnethry.infrastructure": {
@@ -637,6 +638,12 @@
         "type": "Project",
         "dependencies": {
           "Markdig": "[1.8.0, )",
+          "Omnethry.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "omnethry.modules.search": {
+        "type": "Project",
+        "dependencies": {
           "Omnethry.Infrastructure": "[1.0.0, )"
         }
       },

@@ -24,6 +24,7 @@ internal sealed class RecordRegistry(
     IEventLog events,
     IUnitOfWork unitOfWork,
     IEnumerable<ModuleManifest> modules,
+    ISearchIndex search,
     IClock clock) : IRecordRegistry
 {
     public Task<long> CreateAsync(NewRecord record, CommandContext context, CancellationToken cancellationToken)
@@ -60,6 +61,7 @@ internal sealed class RecordRegistry(
             }
 
             await events.AppendAsync(new DomainEvent(RecordEvents.Created, record.Id, 1, []), cancel);
+            search.Changed(record.Id);
             return 1L;
         }, cancellationToken);
     }
@@ -110,6 +112,7 @@ internal sealed class RecordRegistry(
         await database.SaveChangesAsync(cancellationToken);
         await events.AppendAsync(
             new DomainEvent(eventKind, record.Id, record.Revision, changed), cancellationToken);
+        search.Changed(record.Id);
         return record.Revision;
     }
 

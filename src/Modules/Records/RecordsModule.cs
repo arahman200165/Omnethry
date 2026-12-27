@@ -11,7 +11,7 @@ public static class RecordsModule
 
     public static readonly ModuleManifest Manifest = new("records")
     {
-        DependsOn = [new("operations")],
+        DependsOn = [new("operations"), new("search")],
         Schema = RecordsDbContext.Schema,
         RecordKinds = [new(CaptureKind, Sensitivity.Ordinary), new(NoteKind, Sensitivity.Ordinary)],
         Commands =
@@ -29,6 +29,7 @@ public static class RecordsModule
     {
         services.AddSingleton(Manifest);
         services.AddModuleDbContext<RecordsDbContext>(RecordsDbContext.Schema);
+        services.AddScoped<ISearchSource, RecordSearchSource>();
         services.AddScoped<RecordRegistry>();
         services.AddScoped<IRecordRegistry>(provider => provider.GetRequiredService<RecordRegistry>());
         services.AddScoped<ICommandHandler, ArchiveRecord>();
