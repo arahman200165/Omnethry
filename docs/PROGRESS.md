@@ -2,7 +2,29 @@
 
 ## Current milestone
 
-**M08 Files and attachments:** done on 2026-12-27. CI passes. M09 needs an approved plan.
+**M09 Tasks and projects:** built and checked locally on 2026-12-27; waiting for CI.
+
+## M09 delivered
+
+- Tasks: Open, Doing, Waiting (with its reason), Done and Cancelled, checklist, estimate, priority, due and planned dates. A finished task changes only by being reopened, which is recorded. A capture becomes a task in place and can have a linked second action.
+- Projects: outcome, description, status, own order, counts, and any task, note or capture as a member. Ending or putting one away with open tasks asks what becomes of them.
+- Web: task list and drag board, project pages, bulk changes, project and due date in the capture composer. Android: the same without the board, and the composer's fields work offline.
+- Search and saved views filter, sort, group and show every task field. The index is rebuilt once after upgrading.
+- Converting a task back to a capture now keeps its details (changes decision 0015). Decisions 0026 and 0027.
+- No new third-party dependencies. The web board uses drag and drop from `@angular/cdk`, already present.
+
+**Done when** was checked by tests of every state transition and correction: on the host (`PlanningTests`), in the shared client rules, and on both clients from each state (web in the browser, Android in Jest).
+
+Also checked: search p95 142 ms on 100,000 records ([results](performance/m09-search.md)), upgrade from the M08 schema, web flows in browser tests including right-to-left and a narrow window, and on an emulator: creating a task, its fields and checklist, completing with unchecked items and undo, a project with a task and the question when completing it, an offline capture with a project and date whose project was closed meanwhile, a bulk change and undo, search by priority, a description, and right-to-left on the task list and a task.
+
+## Not verified (M09)
+
+- A physical phone, a release build, a tablet and TalkBack (M18).
+- On the emulator: putting a project on hold or archiving it, and right-to-left on project screens. Jest covers the archive question.
+- One of five timing runs stopped on `search.timed_out` in a layout outside the budget and did not repeat; a first rare-word search just after a database restart took 5.6 s ([details](performance/m09-search.md)).
+- A browser test of removing and restoring a file (`attachments.spec.ts`) failed once and passed about ten other times.
+
+**M08 Files and attachments:** done on 2026-12-27. CI passes.
 
 ## M08 delivered
 
@@ -176,7 +198,7 @@ Owner decisions are in decisions 0009 to 0011. No record kind exists until M05, 
 - M18: a release APK cannot be built on Windows, where native paths exceed the limit. CI builds on Linux.
 - M12: leave `identity_secrets` data out of backups (decision 0006).
 - M15: container override for the loopback rule and persisted Data Protection keys (decision 0008).
-- A full local `dotnet test` on Windows can fail one test with "Only one usage of each socket address" while connecting to the test database. It is a different test each time, and each passes alone.
+- A full local `dotnet test` on Windows can fail a few tests with "Only one usage of each socket address" while connecting to the test database: closed connections use up the ports. They differ each time and pass alone. More frequent since M09 grew the suite.
 - M16: run the database tests on Windows too. CI skips them there because Windows runners cannot start Linux containers.
 - Android builds on Windows need `OMNETHRY_CXX_DIR`; a new native library with long paths could need Windows long-path support.
 - `npm audit`: findings in Jest and Expo build tooling, and in the CSS parser of `react-native-svg`, which the app does not import. Recheck when Expo updates.
