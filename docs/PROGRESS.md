@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M06 Notes, links, tags and revisions:** built and verified on 2026-12-26; waiting for CI.
+**M06 Notes, links, tags and revisions:** done on 2026-12-26. CI passes.
 
 Next: M07 Search, command palette and history, which needs the owner's approval of its plan.
 
