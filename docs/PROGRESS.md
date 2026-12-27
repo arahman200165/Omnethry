@@ -2,9 +2,37 @@
 
 ## Current milestone
 
-**M06 Notes, links, tags and revisions:** done on 2026-12-26. CI passes.
+**M07 Search, command palette and history:** in progress. The owner approved the plan on 2026-12-27.
 
-Next: M07 Search, command palette and history, which needs the owner's approval of its plan.
+Owner decisions:
+
+- The index updates in the same transaction as each save.
+- Matching: words, prefixes and phrases, English word forms, typos in titles and text inside words.
+- Also searched: original capture text, link and source details, older note versions.
+- Restricted records need an opt-in filter for each search, never saved in a view.
+- Search lives in Library. Recent searches are opt-in, per device and off by default.
+- Saved views: query, filters, sort, grouping, columns and pinned records.
+- Ctrl+K finds commands and records and acts on the open record. Bindings are stored on the host.
+- History on each record and on an Activity screen, with action names and referenced IDs from now on.
+- Speed is proven in Docker capped at 2 CPUs and 2 GiB, with a smaller CI check.
+- Filename search moved to M08 and the project filter to M09.
+
+Tasks:
+
+- [ ] 1. `Search` module and index, text contributed through `Kernel`, backfill
+- [ ] 2. `POST /api/v1/search` with filters, ID lookup, snippets, paging
+- [ ] 3. Ranking tiers
+- [ ] 4. Online rebuild, index age
+- [ ] 5. Corpus generator and benchmark, before any UI
+- [ ] 6. Saved views
+- [ ] 7. History: action and referenced ID on events, names of revoked devices, autosave grouping
+- [ ] 8. Web: search, views, commands, palette, help, rebinding, history
+- [ ] 9. Android: search, views, history, Activity, ID-only links
+- [ ] 10. End-to-end tests, accessibility, right-to-left, emulator, records, CI
+
+If inside-word matching or older versions miss the 250 ms budget, ask the owner before limiting either.
+
+**M06 Notes, links, tags and revisions:** done on 2026-12-26. CI passes.
 
 ## M06 delivered
 

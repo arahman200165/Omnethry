@@ -115,7 +115,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - **Done when:** renaming keeps links working and two-tab edits lose nothing.
 
 ### M07 — Search, command palette and history
-- Permission-aware full-text search over titles, bodies, tags and filenames with defined ranking tiers.
+- Permission-aware full-text search over titles, bodies, tags and filenames with defined ranking tiers. Filenames moved to M08 and the project filter to M09 (2026-12-27).
 - Filters, direct-ID lookup, saved views, index age and online rebuild.
 - Ctrl+K palette, shortcuts, rebinding, deep links without private titles.
 - Readable timeline with provenance.
@@ -127,12 +127,14 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - JPEG, PNG and PDF up to 25 MiB, type checks, quotas, previews.
 - Android camera and share capture that copies bytes before permission expires.
 - Low-space behaviour and orphan sweep.
+- From M07: add attachment file names to search, and attachments to the corpus generator.
 - **Done when:** injected disk and permission failures never produce a falsely ready file.
 
 ### M09 — Tasks and projects
 - Open, Doing, Waiting, Done and Cancelled, with waiting reason, checklist, estimate, priority, due and planned dates.
 - Projects with outcome, ordered tasks, counts and archive choices.
 - Convert a capture in place and create a linked second action. Keyword ordering by priority, estimate and planned date.
+- From M07: add the project filter to search and saved views.
 - **Done when:** every state transition and correction is covered by tests on both clients.
 
 ### M10 — Today and reminders
@@ -148,6 +150,7 @@ PRD: Core behavior, Screens and interaction, API and online continuity, Core ope
 - Sensitivity classes and propagation, restricted areas with fresh verification.
 - From M03: purge covers events, jobs and receipts and leaves a tombstone that stops an identifier being reused. Opening or lowering a Restricted record needs recent authentication.
 - From M06: remove unpinned note versions older than 90 days and show the oldest recoverable one. Purge covers note text, history, links, tag memberships and drafts.
+- From M07: purge covers the search index and saved views (queries and pinned records). Recent searches on a device are cleared. Searching Restricted records needs recent authentication.
 - **Done when:** canary content cannot be found anywhere after purge or from a locked client.
 
 ## Phase C — Public alpha
@@ -165,6 +168,7 @@ PRD: Self-hosting and continuity, Security and privacy.
 - Portable ZIP64 archive with NDJSON, Markdown, CSV, originals and checksums. Plain-export warnings.
 - Import pipeline with preview, batches, duplicate candidates, quarantine and batch undo.
 - Adapters for Markdown folders, bookmark HTML, CSV, ICS and vCard. Calendar and contact rows are staged until M28 and M58.
+- From M07: export saved views and keyboard shortcut bindings.
 - **Done when:** an export reimports into a blank profile without loss beyond the stated notes.
 
 ### M14 — Remote access
@@ -300,6 +304,7 @@ PRD: Health through Sleep, Mental wellness, Personal care, Accessibility and reh
 ### M34 — Observations and Health Connect
 - Quantities with units, conversions, source, quality and corrections. Manual entry and file import.
 - Health Connect adapter for opted-in types, cursors, gaps, overlap handling, withdrawal choices.
+- From M07: add observations to the corpus generator.
 
 ### M35 — Health records
 - Restricted chronological facts, original instructions, appointment questions, reference ranges, paired readings.
