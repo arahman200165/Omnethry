@@ -22,6 +22,9 @@ internal sealed class FakeClock : IClock
     public Instant GetCurrentInstant() => now;
 
     public void Advance(Duration by) => now += by;
+
+    /// <summary>Only forwards of the real time, or cookies would already have expired.</summary>
+    public void Set(Instant at) => now = at;
 }
 
 internal sealed class CapturingLogs : ILoggerProvider, ILogger

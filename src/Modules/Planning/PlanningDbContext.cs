@@ -18,6 +18,12 @@ public sealed class PlanningDbContext(DbContextOptions<PlanningDbContext> option
 
     public DbSet<StoredStatusChange> StatusChanges => Set<StoredStatusChange>();
 
+    public DbSet<StoredCommitment> Commitments => Set<StoredCommitment>();
+
+    public DbSet<StoredWorkWeek> WorkWeeks => Set<StoredWorkWeek>();
+
+    public DbSet<StoredReminder> Reminders => Set<StoredReminder>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -29,12 +35,19 @@ public sealed class PlanningDbContext(DbContextOptions<PlanningDbContext> option
                 table.HasCheckConstraint("ck_task_priority", "priority BETWEEN 1 AND 4");
                 table.HasCheckConstraint("ck_task_estimate", "estimate_minutes >= 0");
                 table.HasCheckConstraint("ck_task_waiting", "state <> 'waiting' OR waiting_reason IS NOT NULL");
+                table.HasCheckConstraint(
+                    "ck_task_due_time",
+                    "(due_time IS NULL) = (due_zone IS NULL) AND (due_time IS NULL) = (due_at IS NULL) " +
+                    "AND (due_time IS NULL OR due IS NOT NULL)");
             });
             entity.HasKey(t => t.EntityId);
             entity.Property(t => t.EntityId).ValueGeneratedNever();
             entity.Property(t => t.State).HasMaxLength(20)
                 .HasConversion(state => StateNames.Of(state), stored => Enum.Parse<TaskState>(stored, true));
             entity.Property(t => t.WaitingReason).HasMaxLength(StoredTask.ReasonLength);
+            entity.Property(t => t.DueZone).HasMaxLength(64);
+            entity.HasIndex(t => new { t.OwnerId, t.Due });
+            entity.HasIndex(t => new { t.OwnerId, t.Planned });
         });
         modelBuilder.Entity<StoredChecklistItem>(entity =>
         {
@@ -72,6 +85,29 @@ public sealed class PlanningDbContext(DbContextOptions<PlanningDbContext> option
             entity.Property(c => c.ToState).HasMaxLength(20);
             entity.HasIndex(c => new { c.OwnerId, c.At });
             entity.HasIndex(c => c.EntityId);
+        });
+        modelBuilder.Entity<StoredCommitment>(entity =>
+        {
+            entity.ToTable("commitment", table => table.HasCheckConstraint("ck_commitment_slot", "slot BETWEEN 0 AND 2"));
+            entity.HasKey(c => new { c.OwnerId, c.Date, c.RecordId });
+            entity.HasIndex(c => new { c.OwnerId, c.Date, c.Slot }).IsUnique();
+        });
+        modelBuilder.Entity<StoredWorkWeek>(entity =>
+        {
+            entity.ToTable("work_week");
+            entity.HasKey(w => w.OwnerId);
+            entity.Property(w => w.OwnerId).ValueGeneratedNever();
+        });
+        modelBuilder.Entity<StoredReminder>(entity =>
+        {
+            entity.ToTable("reminder", table => table.HasCheckConstraint(
+                "ck_reminder_when",
+                "(at IS NULL) <> (days_before IS NULL) AND (days_before IS NULL) = (minutes_before IS NULL)"));
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).ValueGeneratedNever();
+            entity.Property(r => r.AtZone).HasMaxLength(64);
+            entity.HasIndex(r => r.OwnerId);
+            entity.HasIndex(r => r.RecordId);
         });
     }
 }

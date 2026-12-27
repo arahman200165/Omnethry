@@ -37,11 +37,16 @@ internal abstract class RecordStateCommand(RecordRegistry records) : ICommandHan
 
         await CheckAsync(record, cancellationToken);
         Apply(command, record);
+        await ApplyElsewhereAsync(record, cancellationToken);
         return new CommandResult(await records.AcceptAsync(record, EventKind, Changed, cancellationToken));
     }
 
     /// <summary>Refuses what another module says may not happen.</summary>
     protected virtual Task CheckAsync(StoredRecord record, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>Tells other modules what they have to do in the same transaction.</summary>
+    protected virtual Task ApplyElsewhereAsync(StoredRecord record, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 
     /// <summary>Reads the request, and says what counts as already done.</summary>
     protected abstract Func<StoredRecord, bool> Prepare(CommandEnvelope command);
@@ -51,6 +56,15 @@ internal abstract class RecordStateCommand(RecordRegistry records) : ICommandHan
 
 internal static class Guards
 {
+    public static async Task BroughtBackAsync(
+        this IEnumerable<ILifecycleObserver> observers, Guid recordId, CancellationToken cancellationToken)
+    {
+        foreach (var observer in observers)
+        {
+            await observer.BroughtBackAsync(recordId, cancellationToken);
+        }
+    }
+
     public static async Task<string?> RefusalAsync(
         this IEnumerable<ILifecycleGuard> guards, StoredRecord record, PutAway how,
         CancellationToken cancellationToken)
@@ -93,7 +107,8 @@ internal sealed class ArchiveRecord(RecordRegistry records, IEnumerable<ILifecyc
     }
 }
 
-internal sealed class UnarchiveRecord(RecordRegistry records) : RecordStateCommand(records)
+internal sealed class UnarchiveRecord(RecordRegistry records, IEnumerable<ILifecycleObserver> observers)
+    : RecordStateCommand(records)
 {
     public const string Name = "record.unarchive";
 
@@ -108,6 +123,9 @@ internal sealed class UnarchiveRecord(RecordRegistry records) : RecordStateComma
         RecordRegistry.RequireNotTrashed(record);
         record.ArchivedAt = null;
     }
+
+    protected override Task ApplyElsewhereAsync(StoredRecord record, CancellationToken cancellationToken) =>
+        observers.BroughtBackAsync(record.Id, cancellationToken);
 }
 
 internal sealed class TrashRecord(RecordRegistry records, IEnumerable<ILifecycleGuard> guards, IClock clock)
@@ -133,7 +151,8 @@ internal sealed class TrashRecord(RecordRegistry records, IEnumerable<ILifecycle
     }
 }
 
-internal sealed class RestoreRecord(RecordRegistry records) : RecordStateCommand(records)
+internal sealed class RestoreRecord(RecordRegistry records, IEnumerable<ILifecycleObserver> observers)
+    : RecordStateCommand(records)
 {
     public const string Name = "record.restore";
 
@@ -144,6 +163,9 @@ internal sealed class RestoreRecord(RecordRegistry records) : RecordStateCommand
     protected override Func<StoredRecord, bool> Prepare(CommandEnvelope command) => r => r.TrashedAt is null;
 
     protected override void Apply(CommandEnvelope command, StoredRecord record) => record.TrashedAt = null;
+
+    protected override Task ApplyElsewhereAsync(StoredRecord record, CancellationToken cancellationToken) =>
+        observers.BroughtBackAsync(record.Id, cancellationToken);
 }
 
 internal sealed record SensitivityPayload(Sensitivity Sensitivity);

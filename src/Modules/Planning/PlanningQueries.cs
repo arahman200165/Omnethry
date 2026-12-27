@@ -24,10 +24,31 @@ public sealed record ProjectInfo(
 /// <param name="Closed">It takes nothing new: completed, cancelled, archived or trashed.</param>
 public sealed record ProjectRef(Guid Id, string Title, ProjectState Status, bool Closed);
 
+/// <summary>A reminder of one record, as its page shows it.</summary>
+/// <param name="Date">Set with the time and zone where it is at a set time.</param>
+/// <param name="DaysBefore">Set with the minutes where it counts back from the due date.</param>
+/// <param name="FiresAt">None when it counts from a due date the record no longer has.</param>
+public sealed record ReminderInfo(
+    Guid Id,
+    ReminderState State,
+    DateTimeOffset? FiresAt = null,
+    DateOnly? Date = null,
+    string? Time = null,
+    string? Zone = null,
+    int? DaysBefore = null,
+    int? MinutesBefore = null);
+
 /// <summary>What planning knows about one record.</summary>
 /// <param name="Due">Of a task, or of a capture that was given one.</param>
+/// <param name="PinnedOn">The days from today on that the task is committed to.</param>
 public sealed record RecordPlanning(
-    ProjectRef? Project = null, DateOnly? Due = null, TaskInfo? Task = null, ProjectInfo? Contents = null);
+    IReadOnlyList<ReminderInfo> Reminders,
+    IReadOnlyList<DateOnly> PinnedOn,
+    ProjectRef? Project = null,
+    DateOnly? Due = null,
+    DueTimeInfo? DueTime = null,
+    TaskInfo? Task = null,
+    ProjectInfo? Contents = null);
 
 public sealed record ProjectSummary(
     Guid Id,
@@ -64,11 +85,15 @@ public sealed class PlanningQueries
 {
     private readonly PlanningDbContext database;
     private readonly IRecordReader reader;
+    private readonly IOwnerCalendar calendar;
+    private readonly IClock clock;
 
-    public PlanningQueries(PlanningDbContext database, IRecordReader reader)
+    public PlanningQueries(PlanningDbContext database, IRecordReader reader, IOwnerCalendar calendar, IClock clock)
     {
         this.database = database;
         this.reader = reader;
+        this.calendar = calendar;
+        this.clock = clock;
     }
 
     public async Task<RecordPlanning> ForRecordAsync(Guid id, Guid ownerId, CancellationToken cancellationToken)
@@ -109,10 +134,45 @@ public sealed class PlanningQueries
         }
 
         // A note has no due date, even if it was once a task that had one.
-        var due = record.Kind is PlanningModule.TaskKind or PlanningModule.CaptureKind
-            ? task?.Due?.ToDateOnly()
-            : null;
-        return new RecordPlanning(project, due, info, contents);
+        var dated = record.Kind is PlanningModule.TaskKind or PlanningModule.CaptureKind ? task : null;
+        var zone = await calendar.ZoneAsync(cancellationToken);
+        var today = clock.GetCurrentInstant().InZone(zone).Date;
+        var pinned = await database.Commitments.AsNoTracking().Where(c => c.RecordId == id && c.Date >= today)
+            .OrderBy(c => c.Date).Select(c => c.Date).ToListAsync(cancellationToken);
+        return new RecordPlanning(
+            await RemindersAsync(record, dated, contents, zone, cancellationToken),
+            [.. pinned.Select(d => d.ToDateOnly())],
+            project,
+            dated?.Due?.ToDateOnly(),
+            TodayQueries.TimeOf(dated),
+            info,
+            contents);
+    }
+
+    private async Task<IReadOnlyList<ReminderInfo>> RemindersAsync(
+        RecordHeader record, StoredTask? dated, ProjectInfo? contents, DateTimeZone zone,
+        CancellationToken cancellationToken)
+    {
+        var reminders = await database.Reminders.AsNoTracking().Where(r => r.RecordId == record.Id)
+            .ToListAsync(cancellationToken);
+        var now = clock.GetCurrentInstant();
+        var silenced = record.Sensitivity == Sensitivity.Restricted || ReminderRules.Silenced(
+            record, dated, contents is not null && StateNames.Closed(contents.Status));
+        return
+        [
+            .. reminders
+                .Select(r => (Reminder: r, At: ReminderRules.FiresAt(r, ReminderRules.SetFor(r, dated, zone))))
+                .OrderBy(r => r.At ?? Instant.MaxValue).ThenBy(r => r.Reminder.Id)
+                .Select(r => new ReminderInfo(
+                    r.Reminder.Id,
+                    ReminderRules.State(r.Reminder, r.At, silenced, now),
+                    r.At?.ToDateTimeOffset(),
+                    r.Reminder.AtDate?.ToDateOnly(),
+                    r.Reminder.AtTime is { } time ? Times.Format(time) : null,
+                    r.Reminder.AtZone,
+                    r.Reminder.DaysBefore,
+                    r.Reminder.MinutesBefore)),
+        ];
     }
 
     /// <summary>Every project that is not trashed, by title.</summary>

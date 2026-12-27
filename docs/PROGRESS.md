@@ -2,7 +2,22 @@
 
 ## Current milestone
 
-**M09 Tasks and projects:** done on 2026-12-27. CI passes. M10 needs an approved plan.
+**M10 Today and reminders:** in progress, plan approved on 2026-12-27. M09 is done.
+
+Owner decisions: working hours per weekday and a buffer now (from M28); commitments end with their day and unfinished ones are offered again, on any date; anything late is overdue, including passed planned dates, listed apart from passed due dates; one Due field with optional time and zone; reminders on any record, at a time or before due, with simple snooze (from M29); the phone arms local alarms, exact if permitted; an action menu on every item and a global **Add or plan** button; Today cached on the phone as the PRD's optional stale copy.
+
+Also approved: only tasks are pinned; past days are read-only; on-hold projects' tasks are hidden; demand excludes overdue work; a time-ordered list of the day's timed items, not a block timeline; notifications read only "Reminder" with no buttons; Restricted records stay out of Today, the queue and alarms; no browser notifications.
+
+Tasks:
+
+1. [x] Time rules, timed due, settable test clock, migration, shared examples.
+2. [x] Host: working hours, commitments, reminders, Today and reminder queries (decision 0028).
+3. [ ] Shared action list, then web: Today, due queue, action menu, add button, time inputs.
+4. [ ] Android: the same screens, offline copy, typed time fields.
+5. [ ] Android: opt-in notifications, alarms, background sync, reboot and permission handling.
+6. [ ] Move items in the milestones file (M28, M29), add purge to M11 and export to M13.
+
+Done when: DST, half-hour offset, leap day, month end and zone-change tests pass; the queue works on web and emulator with notification permission denied; alarms checked on the emulator (exact, fallback, reboot, completed elsewhere); Today p95 under 500 ms on 100,000 records.
 
 ## M09 delivered
 

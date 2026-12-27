@@ -1090,6 +1090,99 @@
         }
       }
     },
+    "/api/v1/today": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "getToday",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayView"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          }
+        }
+      }
+    },
+    "/api/v1/reminders": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "getDueReminders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueReminders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reminders/upcoming": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "getUpcomingReminders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpcomingReminders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planning/hours": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "getWorkingHours",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingHours"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files": {
       "get": {
         "tags": [
@@ -2125,6 +2218,100 @@
           }
         }
       },
+      "DueReminder": {
+        "required": [
+          "reminderId",
+          "recordId",
+          "kind",
+          "title",
+          "revision",
+          "firedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "reminderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "firedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TaskState"
+              }
+            ]
+          }
+        }
+      },
+      "DueReminders": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DueReminder"
+            }
+          },
+          "nextAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "DueTimeInfo": {
+        "required": [
+          "time",
+          "zone",
+          "at",
+          "repeats",
+          "later"
+        ],
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "repeats": {
+            "type": "boolean"
+          },
+          "later": {
+            "type": "boolean"
+          }
+        }
+      },
       "FileOverview": {
         "required": [
           "usedBytes",
@@ -2448,6 +2635,18 @@
           "open",
           "deferred",
           "filed"
+        ]
+      },
+      "IsoDayOfWeek": {
+        "enum": [
+          "none",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
         ]
       },
       "ItemOutcome": {
@@ -3382,8 +3581,25 @@
         }
       },
       "RecordPlanning": {
+        "required": [
+          "reminders",
+          "pinnedOn"
+        ],
         "type": "object",
         "properties": {
+          "reminders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReminderInfo"
+            }
+          },
+          "pinnedOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
           "project": {
             "oneOf": [
               {
@@ -3400,6 +3616,16 @@
               "string"
             ],
             "format": "date"
+          },
+          "dueTime": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DueTimeInfo"
+              }
+            ]
           },
           "task": {
             "oneOf": [
@@ -3616,6 +3842,70 @@
         "enum": [
           "manual",
           "text"
+        ]
+      },
+      "ReminderInfo": {
+        "required": [
+          "id",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReminderState"
+          },
+          "firesAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "zone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "daysBefore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minutesBefore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ReminderState": {
+        "enum": [
+          "pending",
+          "due",
+          "dismissed",
+          "silent"
         ]
       },
       "ReserveUpload": {
@@ -4346,6 +4636,274 @@
           "light"
         ]
       },
+      "TimelineItem": {
+        "required": [
+          "at",
+          "kind",
+          "recordId",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimelineKind"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "TimelineKind": {
+        "enum": [
+          "deadline",
+          "reminder"
+        ]
+      },
+      "TodayCapacity": {
+        "required": [
+          "configured",
+          "demandMinutes",
+          "unestimated",
+          "overdueMinutes",
+          "overdueUnestimated"
+        ],
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "demandMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unestimated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overdueMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overdueUnestimated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "availableMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "TodaySection": {
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayTask"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TodayTask": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "revision",
+          "status",
+          "checklistDone",
+          "checklistTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "checklistDone": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "checklistTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "estimateMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "due": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueTime": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DueTimeInfo"
+              }
+            ]
+          },
+          "planned": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "waitingReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "projectTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TodayView": {
+        "required": [
+          "date",
+          "today",
+          "zone",
+          "generatedAt",
+          "commitments",
+          "offerAgain",
+          "remaining",
+          "pastDue",
+          "plannedEarlier",
+          "completed",
+          "timeline",
+          "capacity",
+          "inboxCount",
+          "due",
+          "nextChangeAt"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "zone": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "commitments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayTask"
+            }
+          },
+          "offerAgain": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayTask"
+            }
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/TodaySection"
+          },
+          "pastDue": {
+            "$ref": "#/components/schemas/TodaySection"
+          },
+          "plannedEarlier": {
+            "$ref": "#/components/schemas/TodaySection"
+          },
+          "completed": {
+            "$ref": "#/components/schemas/TodaySection"
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineItem"
+            }
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/TodayCapacity"
+          },
+          "inboxCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "due": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DueReminder"
+            }
+          },
+          "nextChangeAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "UnlockRequest": {
         "required": [
           "password"
@@ -4354,6 +4912,37 @@
         "properties": {
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "UpcomingReminder": {
+        "required": [
+          "reminderId",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "reminderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UpcomingReminders": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpcomingReminder"
+            }
           }
         }
       },
@@ -4478,6 +5067,49 @@
           "saturday",
           "sunday"
         ]
+      },
+      "WorkingDay": {
+        "required": [
+          "day",
+          "start",
+          "end"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/IsoDayOfWeek"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkingHours": {
+        "required": [
+          "revision",
+          "bufferMinutes",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bufferMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkingDay"
+            }
+          }
+        }
       }
     }
   },

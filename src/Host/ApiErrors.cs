@@ -91,6 +91,11 @@ internal sealed partial class UnhandledErrorHandler(
             problem.Extensions["comparisonToken"] = token;
         }
 
+        if (refusal.Suggestion is { } suggestion)
+        {
+            problem.Extensions["suggestion"] = suggestion;
+        }
+
         if (refusal.Path is { } path)
         {
             problem.Extensions["path"] = path;

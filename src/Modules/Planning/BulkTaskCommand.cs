@@ -42,7 +42,8 @@ internal sealed record BulkTaskPayload(
 /// it was chosen is left alone and reported; the others are still changed.
 /// </summary>
 internal sealed class BulkTasks(
-    PlanningDbContext database, Planner planner, IRecordRegistry records, IRecordReader reader) : ICommandHandler
+    PlanningDbContext database, Planner planner, IRecordRegistry records, IRecordReader reader,
+    ReminderBook reminders) : ICommandHandler
 {
     public const string Name = "task.bulk";
 
@@ -120,8 +121,13 @@ internal sealed class BulkTasks(
                 projects.Add(held);
             }
 
+            var wasFinished = tasks.GetValueOrDefault(item.Id) is { } was && StateNames.Finished(was.State);
             await apply!();
             await database.SaveChangesAsync(cancellationToken);
+            if (wasFinished && !StateNames.Finished(tasks[item.Id].State))
+            {
+                await reminders.BroughtBackAsync(item.Id, cancellationToken);
+            }
             var revision = await records.TouchAsync(
                 item.Id, new RecordChange(null, [field]) { References = target is { } to ? [to] : [] },
                 cancellationToken);

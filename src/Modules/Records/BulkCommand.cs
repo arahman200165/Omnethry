@@ -30,6 +30,7 @@ internal sealed class BulkRecords(
     Inbox inbox,
     Tags tags,
     IEnumerable<ILifecycleGuard> guards,
+    IEnumerable<ILifecycleObserver> observers,
     IClock clock) : ICommandHandler
 {
     public const string Name = "record.bulk";
@@ -149,6 +150,7 @@ internal sealed class BulkRecords(
                     break;
                 default:
                     record.ArchivedAt = null;
+                    await observers.BroughtBackAsync(record.Id, cancellationToken);
                     revision = await records.AcceptAsync(
                         record, RecordEvents.Unarchived, ["lifecycle"], cancellationToken,
                         action: UnarchiveRecord.Name);

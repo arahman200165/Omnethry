@@ -69,6 +69,15 @@ public sealed class StoredTask
 
     public LocalDate? Due { get; set; }
 
+    /// <summary>The time on the due date, when it is due at one.</summary>
+    public LocalTime? DueTime { get; set; }
+
+    /// <summary>The zone that time is in.</summary>
+    public string? DueZone { get; set; }
+
+    /// <summary>The instant the time was taken to mean, which settles a time the clock shows twice.</summary>
+    public Instant? DueAt { get; set; }
+
     public LocalDate? Planned { get; set; }
 
     public string? WaitingReason { get; set; }
@@ -140,4 +149,77 @@ public sealed class StoredStatusChange
     public bool Correction { get; init; }
 
     public required Instant At { get; init; }
+}
+
+/// <summary>One of the up to three tasks the owner committed to for a day.</summary>
+public sealed class StoredCommitment
+{
+    public const int Limit = 3;
+
+    public required Guid OwnerId { get; init; }
+
+    public required LocalDate Date { get; init; }
+
+    public required Guid RecordId { get; init; }
+
+    public required int Slot { get; init; }
+
+    public required Instant PinnedAt { get; init; }
+}
+
+/// <summary>The hours the owner works on each day of the week, and what is kept free of them.</summary>
+public sealed class StoredWorkWeek
+{
+    public const int Off = -1;
+
+    public required Guid OwnerId { get; init; }
+
+    public long Revision { get; set; }
+
+    public int BufferMinutes { get; set; }
+
+    /// <summary>Minutes after midnight, Monday first, or <see cref="Off"/>.</summary>
+    public required int[] Starts { get; set; }
+
+    public required int[] Ends { get; set; }
+}
+
+/// <summary>
+/// A request to be told about a record. It is at a set time, or a while before the record is due
+/// and moving with that.
+/// </summary>
+public sealed class StoredReminder
+{
+    public const int Limit = 20;
+
+    public required Guid Id { get; init; }
+
+    public required Guid OwnerId { get; init; }
+
+    public required Guid RecordId { get; init; }
+
+    public LocalDate? AtDate { get; init; }
+
+    public LocalTime? AtTime { get; init; }
+
+    public string? AtZone { get; init; }
+
+    public Instant? At { get; init; }
+
+    public int? DaysBefore { get; init; }
+
+    public int? MinutesBefore { get; init; }
+
+    public required Instant CreatedAt { get; init; }
+
+    /// <summary>The time the snooze was made from. A reminder that has since moved is not snoozed.</summary>
+    public Instant? SnoozedFrom { get; set; }
+
+    public Instant? SnoozedUntil { get; set; }
+
+    /// <summary>The time it was dismissed for. One that moves is shown again.</summary>
+    public Instant? DismissedFor { get; set; }
+
+    /// <summary>Times up to here were dealt with when the record was reopened or brought back.</summary>
+    public Instant? ClearedBefore { get; set; }
 }

@@ -121,6 +121,22 @@ public interface ILifecycleGuard
     Task<string?> RefusalAsync(RecordHeader record, PutAway how, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// A module's part in a record coming back from the archive or the trash. It runs inside that
+/// transaction.
+/// </summary>
+public interface ILifecycleObserver
+{
+    Task BroughtBackAsync(Guid recordId, CancellationToken cancellationToken);
+}
+
+/// <summary>What the owner of the Inbox tells a module that only needs its size.</summary>
+public interface IInboxSummary
+{
+    /// <summary>How many entries wait now.</summary>
+    Task<int> OpenCountAsync(Guid ownerId, CancellationToken cancellationToken);
+}
+
 /// <summary>What was chosen for a capture beyond what was captured.</summary>
 /// <param name="ContainerId">What it was to belong to.</param>
 public sealed record CaptureChoices(Guid? ContainerId, DateOnly? Due);

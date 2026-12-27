@@ -644,6 +644,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDueReminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getUpcomingReminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planning/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkingHours"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files": {
         parameters: {
             query?: never;
@@ -1058,6 +1122,32 @@ export interface components {
         DraftKeyReply: {
             key: string;
         };
+        DueReminder: {
+            /** Format: uuid */
+            reminderId: string;
+            /** Format: uuid */
+            recordId: string;
+            kind: string;
+            title: string;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            firedAt: string;
+            status?: null | components["schemas"]["TaskState"];
+        };
+        DueReminders: {
+            items: components["schemas"]["DueReminder"][];
+            /** Format: date-time */
+            nextAt?: null | string;
+        };
+        DueTimeInfo: {
+            time: string;
+            zone: string;
+            /** Format: date-time */
+            at: string;
+            repeats: boolean;
+            later: boolean;
+        };
         FileOverview: {
             /** Format: int64 */
             usedBytes: number;
@@ -1139,6 +1229,8 @@ export interface components {
         };
         /** @enum {unknown} */
         InboxState: "open" | "deferred" | "filed";
+        /** @enum {unknown} */
+        IsoDayOfWeek: "none" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
         /** @enum {unknown} */
         ItemOutcome: "changed" | "unchanged" | "conflict" | "missing" | "refused";
         JobView: {
@@ -1388,9 +1480,12 @@ export interface components {
             nextCursor?: null | string;
         };
         RecordPlanning: {
+            reminders: components["schemas"]["ReminderInfo"][];
+            pinnedOn: string[];
             project?: null | components["schemas"]["ProjectRef"];
             /** Format: date */
             due?: null | string;
+            dueTime?: null | components["schemas"]["DueTimeInfo"];
             task?: null | components["schemas"]["TaskInfo"];
             contents?: null | components["schemas"]["ProjectInfo"];
         };
@@ -1449,6 +1544,23 @@ export interface components {
         };
         /** @enum {unknown} */
         RelationOrigin: "manual" | "text";
+        ReminderInfo: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["ReminderState"];
+            /** Format: date-time */
+            firesAt?: null | string;
+            /** Format: date */
+            date?: null | string;
+            time?: null | string;
+            zone?: null | string;
+            /** Format: int32 */
+            daysBefore?: null | number;
+            /** Format: int32 */
+            minutesBefore?: null | number;
+        };
+        /** @enum {unknown} */
+        ReminderState: "pending" | "due" | "dismissed" | "silent";
         ReserveUpload: {
             /** Format: uuid */
             attachmentId: string;
@@ -1651,8 +1763,93 @@ export interface components {
         TaskState: "open" | "doing" | "waiting" | "done" | "cancelled";
         /** @enum {unknown} */
         ThemeChoice: "system" | "dark" | "light";
+        TimelineItem: {
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["TimelineKind"];
+            /** Format: uuid */
+            recordId: string;
+            title: string;
+        };
+        /** @enum {unknown} */
+        TimelineKind: "deadline" | "reminder";
+        TodayCapacity: {
+            configured: boolean;
+            /** Format: int32 */
+            demandMinutes: number;
+            /** Format: int32 */
+            unestimated: number;
+            /** Format: int32 */
+            overdueMinutes: number;
+            /** Format: int32 */
+            overdueUnestimated: number;
+            /** Format: int32 */
+            availableMinutes?: null | number;
+        };
+        TodaySection: {
+            items: components["schemas"]["TodayTask"][];
+            /** Format: int32 */
+            total: number;
+        };
+        TodayTask: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            /** Format: int64 */
+            revision: number;
+            status: components["schemas"]["TaskState"];
+            /** Format: int32 */
+            checklistDone: number;
+            /** Format: int32 */
+            checklistTotal: number;
+            /** Format: int32 */
+            priority?: null | number;
+            /** Format: int32 */
+            estimateMinutes?: null | number;
+            /** Format: date */
+            due?: null | string;
+            dueTime?: null | components["schemas"]["DueTimeInfo"];
+            /** Format: date */
+            planned?: null | string;
+            waitingReason?: null | string;
+            /** Format: uuid */
+            projectId?: null | string;
+            projectTitle?: null | string;
+        };
+        TodayView: {
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            today: string;
+            zone: string;
+            /** Format: date-time */
+            generatedAt: string;
+            commitments: components["schemas"]["TodayTask"][];
+            offerAgain: components["schemas"]["TodayTask"][];
+            remaining: components["schemas"]["TodaySection"];
+            pastDue: components["schemas"]["TodaySection"];
+            plannedEarlier: components["schemas"]["TodaySection"];
+            completed: components["schemas"]["TodaySection"];
+            timeline: components["schemas"]["TimelineItem"][];
+            capacity: components["schemas"]["TodayCapacity"];
+            /** Format: int32 */
+            inboxCount: number;
+            due: components["schemas"]["DueReminder"][];
+            /** Format: date-time */
+            nextChangeAt: string;
+        };
         UnlockRequest: {
             password: string;
+        };
+        UpcomingReminder: {
+            /** Format: uuid */
+            reminderId: string;
+            /** Format: date-time */
+            at: string;
+        };
+        UpcomingReminders: {
+            items: components["schemas"]["UpcomingReminder"][];
         };
         UploadStatus: {
             state: components["schemas"]["AttachmentState"];
@@ -1677,6 +1874,18 @@ export interface components {
         };
         /** @enum {unknown} */
         WeekDay: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+        WorkingDay: {
+            day: components["schemas"]["IsoDayOfWeek"];
+            start: string;
+            end: string;
+        };
+        WorkingHours: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int32 */
+            bufferMinutes: number;
+            days: components["schemas"]["WorkingDay"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -2565,6 +2774,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectMembers"];
+                };
+            };
+        };
+    };
+    getToday: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayView"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getDueReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueReminders"];
+                };
+            };
+        };
+    };
+    getUpcomingReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingReminders"];
+                };
+            };
+        };
+    };
+    getWorkingHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingHours"];
                 };
             };
         };

@@ -61,6 +61,41 @@ namespace Omnethry.Modules.Planning.Migrations
                     b.ToTable("checklist_item", "planning");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredCommitment", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<LocalDate>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("record_id");
+
+                    b.Property<Instant>("PinnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pinned_at");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer")
+                        .HasColumnName("slot");
+
+                    b.HasKey("OwnerId", "Date", "RecordId")
+                        .HasName("pk_commitment");
+
+                    b.HasIndex("OwnerId", "Date", "Slot")
+                        .IsUnique()
+                        .HasDatabaseName("ix_commitment_owner_id_date_slot");
+
+                    b.ToTable("commitment", "planning", t =>
+                        {
+                            t.HasCheckConstraint("ck_commitment_slot", "slot BETWEEN 0 AND 2");
+                        });
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Planning.StoredProject", b =>
                 {
                     b.Property<Guid>("EntityId")
@@ -127,6 +162,80 @@ namespace Omnethry.Modules.Planning.Migrations
                     b.ToTable("project_item", "planning");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Instant?>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<LocalDate?>("AtDate")
+                        .HasColumnType("date")
+                        .HasColumnName("at_date");
+
+                    b.Property<LocalTime?>("AtTime")
+                        .HasColumnType("time")
+                        .HasColumnName("at_time");
+
+                    b.Property<string>("AtZone")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("at_zone");
+
+                    b.Property<Instant?>("ClearedBefore")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cleared_before");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DaysBefore")
+                        .HasColumnType("integer")
+                        .HasColumnName("days_before");
+
+                    b.Property<Instant?>("DismissedFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dismissed_for");
+
+                    b.Property<int?>("MinutesBefore")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes_before");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("record_id");
+
+                    b.Property<Instant?>("SnoozedFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("snoozed_from");
+
+                    b.Property<Instant?>("SnoozedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("snoozed_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reminder");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_reminder_owner_id");
+
+                    b.HasIndex("RecordId")
+                        .HasDatabaseName("ix_reminder_record_id");
+
+                    b.ToTable("reminder", "planning", t =>
+                        {
+                            t.HasCheckConstraint("ck_reminder_when", "(at IS NULL) <> (days_before IS NULL) AND (days_before IS NULL) = (minutes_before IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Planning.StoredStatusChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -191,6 +300,19 @@ namespace Omnethry.Modules.Planning.Migrations
                         .HasColumnType("date")
                         .HasColumnName("due");
 
+                    b.Property<Instant?>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<LocalTime?>("DueTime")
+                        .HasColumnType("time")
+                        .HasColumnName("due_time");
+
+                    b.Property<string>("DueZone")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("due_zone");
+
                     b.Property<int?>("EstimateMinutes")
                         .HasColumnType("integer")
                         .HasColumnName("estimate_minutes");
@@ -221,8 +343,16 @@ namespace Omnethry.Modules.Planning.Migrations
                     b.HasKey("EntityId")
                         .HasName("pk_task");
 
+                    b.HasIndex("OwnerId", "Due")
+                        .HasDatabaseName("ix_task_owner_id_due");
+
+                    b.HasIndex("OwnerId", "Planned")
+                        .HasDatabaseName("ix_task_owner_id_planned");
+
                     b.ToTable("task", "planning", t =>
                         {
+                            t.HasCheckConstraint("ck_task_due_time", "(due_time IS NULL) = (due_zone IS NULL) AND (due_time IS NULL) = (due_at IS NULL) AND (due_time IS NULL OR due IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_task_estimate", "estimate_minutes >= 0");
 
                             t.HasCheckConstraint("ck_task_priority", "priority BETWEEN 1 AND 4");
@@ -231,6 +361,36 @@ namespace Omnethry.Modules.Planning.Migrations
 
                             t.HasCheckConstraint("ck_task_waiting", "state <> 'waiting' OR waiting_reason IS NOT NULL");
                         });
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredWorkWeek", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("BufferMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("buffer_minutes");
+
+                    b.PrimitiveCollection<int[]>("Ends")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("ends");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.PrimitiveCollection<int[]>("Starts")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("starts");
+
+                    b.HasKey("OwnerId")
+                        .HasName("pk_work_week");
+
+                    b.ToTable("work_week", "planning");
                 });
 
             modelBuilder.Entity("Omnethry.Modules.Planning.StoredChecklistItem", b =>

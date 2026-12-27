@@ -14,11 +14,17 @@ internal sealed record TaskCreatePayload(
     DateOnly? Due = null,
     DateOnly? Planned = null,
     IReadOnlyList<string>? Tags = null,
-    Guid? FromId = null);
+    Guid? FromId = null,
+    string? DueTime = null,
+    string? DueZone = null,
+    bool DueLater = false);
 
 /// <summary>What a task is planned as. Every field is given; one left out is cleared.</summary>
+/// <param name="DueTime">On the due date, as HH:mm. Without a zone it is the owner's.</param>
+/// <param name="DueLater">The second time, where the clock shows it twice.</param>
 internal sealed record TaskUpdatePayload(
-    int? Priority = null, int? EstimateMinutes = null, DateOnly? Due = null, DateOnly? Planned = null);
+    int? Priority = null, int? EstimateMinutes = null, DateOnly? Due = null, DateOnly? Planned = null,
+    string? DueTime = null, string? DueZone = null, bool DueLater = false);
 
 internal sealed record TaskStatusPayload(TaskState Status, string? WaitingReason = null);
 
@@ -33,6 +39,7 @@ internal sealed class CreateTask(
     Planner planner,
     IRecordRegistry records,
     IRecordContent content,
+    IOwnerCalendar calendar,
     IClock clock) : ICommandHandler
 {
     public const string Name = "task.create";
@@ -44,6 +51,8 @@ internal sealed class CreateTask(
     {
         var id = Planner.Subject(command);
         var payload = command.PayloadAs<TaskCreatePayload>();
+        var when = await DueChoice.ReadAsync(
+            calendar, payload.Due, payload.DueTime, payload.DueZone, payload.DueLater, cancellationToken);
         var task = new StoredTask
         {
             EntityId = id,
@@ -51,7 +60,10 @@ internal sealed class CreateTask(
             CreatedAt = clock.GetCurrentInstant(),
             Priority = Planner.Priority(payload.Priority),
             EstimateMinutes = Planner.Estimate(payload.EstimateMinutes),
-            Due = Planner.Date(payload.Due, "due"),
+            Due = when.Date,
+            DueTime = when.Time,
+            DueZone = when.Zone,
+            DueAt = when.At,
             Planned = Planner.Date(payload.Planned, "planned"),
         };
 
@@ -97,7 +109,7 @@ internal sealed class CreateTask(
 }
 
 internal sealed class UpdateTask(
-    PlanningDbContext database, IRecordRegistry records, IClock clock) : ICommandHandler
+    PlanningDbContext database, IRecordRegistry records, IOwnerCalendar calendar, IClock clock) : ICommandHandler
 {
     public const string Name = "task.update";
 
@@ -111,7 +123,8 @@ internal sealed class UpdateTask(
         var payload = command.PayloadAs<TaskUpdatePayload>();
         var priority = Planner.Priority(payload.Priority);
         var estimate = Planner.Estimate(payload.EstimateMinutes);
-        var due = Planner.Date(payload.Due, "due");
+        var when = await DueChoice.ReadAsync(
+            calendar, payload.Due, payload.DueTime, payload.DueZone, payload.DueLater, cancellationToken);
         var planned = Planner.Date(payload.Planned, "planned");
 
         var record = await records.HoldAsync(id, context, cancellationToken);
@@ -121,7 +134,7 @@ internal sealed class UpdateTask(
             throw new RequestRefusedException("record.not_task", FailureKind.Conflict);
         }
 
-        // A capture can only be given the day it is due.
+        // A capture can only be given when it is due.
         if (capture && (priority ?? estimate) is not null || capture && planned is not null)
         {
             throw new RequestRefusedException("record.not_task", FailureKind.Conflict);
@@ -139,7 +152,8 @@ internal sealed class UpdateTask(
             changed.Add("estimate");
         }
 
-        if (task?.Due != due)
+        if (task?.Due != when.Date || task?.DueTime != when.Time || task?.DueZone != when.Zone
+            || task?.DueAt != when.At)
         {
             changed.Add("due");
         }
@@ -162,7 +176,8 @@ internal sealed class UpdateTask(
             database.Tasks.Add(task);
         }
 
-        (task.Priority, task.EstimateMinutes, task.Due, task.Planned) = (priority, estimate, due, planned);
+        (task.Priority, task.EstimateMinutes, task.Planned) = (priority, estimate, planned);
+        (task.Due, task.DueTime, task.DueZone, task.DueAt) = (when.Date, when.Time, when.Zone, when.At);
         await database.SaveChangesAsync(cancellationToken);
         return new CommandResult(
             await records.TouchAsync(id, new RecordChange(null, changed), cancellationToken));
@@ -295,7 +310,8 @@ internal sealed class CancelTask(PlanningDbContext database, Planner planner, IR
 }
 
 /// <summary>Takes back the end of a task. The log marks it as a correction.</summary>
-internal sealed class ReopenTask(PlanningDbContext database, Planner planner, IRecordRegistry records)
+internal sealed class ReopenTask(
+    PlanningDbContext database, Planner planner, IRecordRegistry records, ReminderBook reminders)
     : TaskStateCommand(database, planner, records)
 {
     public const string Name = "task.reopen";
@@ -304,11 +320,17 @@ internal sealed class ReopenTask(PlanningDbContext database, Planner planner, IR
 
     public override string Type => Name;
 
-    protected override Task<Action?> ApplyAsync(
-        CommandEnvelope command, StoredTask task, CancellationToken cancellationToken) =>
-        Task.FromResult<Action?>(StateNames.Finished(task.State)
-            ? () => planner.Enter(task, TaskState.Open, null, null)
-            : null);
+    protected override async Task<Action?> ApplyAsync(
+        CommandEnvelope command, StoredTask task, CancellationToken cancellationToken)
+    {
+        if (!StateNames.Finished(task.State))
+        {
+            return null;
+        }
+
+        await reminders.BroughtBackAsync(task.EntityId, cancellationToken);
+        return () => planner.Enter(task, TaskState.Open, null, null);
+    }
 }
 
 /// <summary>A change to a task's checklist. Its items are not tasks.</summary>

@@ -78,6 +78,21 @@ public sealed record RecordDetail(
     IReadOnlyList<AttachmentInfo>? Files = null);
 
 /// <summary>Reads records for their owner. A record that is not theirs does not exist.</summary>
+internal sealed class InboxSummary(RecordsDbContext database, IClock clock) : IInboxSummary
+{
+    public Task<int> OpenCountAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetCurrentInstant();
+        return (
+                from entry in database.InboxEntries
+                join record in database.Records on entry.EntityId equals record.Id
+                where entry.OwnerId == ownerId && entry.FiledAt == null && entry.SurfacedAt <= now
+                    && record.ArchivedAt == null && record.TrashedAt == null
+                select entry)
+            .CountAsync(cancellationToken);
+    }
+}
+
 public sealed class RecordQueries
 {
     public const int DefaultPageSize = 50;

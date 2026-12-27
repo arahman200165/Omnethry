@@ -1,0 +1,18 @@
+{
+  "comment": "Wall-clock times and the instants they mean. The host resolves them; clients must show each instant as the same time again.",
+  "resolved": [
+    { "name": "before the spring change", "zone": "America/Toronto", "date": "2028-03-11", "time": "09:00", "at": "2028-03-11T14:00:00Z", "repeats": false },
+    { "name": "after the spring change", "zone": "America/Toronto", "date": "2028-03-13", "time": "09:00", "at": "2028-03-13T13:00:00Z", "repeats": false },
+    { "name": "first of a repeated time", "zone": "America/Toronto", "date": "2028-11-05", "time": "01:30", "at": "2028-11-05T05:30:00Z", "repeats": true },
+    { "name": "second of a repeated time", "zone": "America/Toronto", "date": "2028-11-05", "time": "01:30", "later": true, "at": "2028-11-05T06:30:00Z", "repeats": true },
+    { "name": "a half-hour offset", "zone": "Asia/Kolkata", "date": "2028-06-15", "time": "09:00", "at": "2028-06-15T03:30:00Z", "repeats": false },
+    { "name": "first of a repeated half hour", "zone": "Australia/Lord_Howe", "date": "2028-04-02", "time": "01:45", "at": "2028-04-01T14:45:00Z", "repeats": true },
+    { "name": "second of a repeated half hour", "zone": "Australia/Lord_Howe", "date": "2028-04-02", "time": "01:45", "later": true, "at": "2028-04-01T15:15:00Z", "repeats": true },
+    { "name": "a leap day", "zone": "America/Toronto", "date": "2028-02-29", "time": "23:30", "at": "2028-03-01T04:30:00Z", "repeats": false },
+    { "name": "a month end", "zone": "UTC", "date": "2028-04-30", "time": "23:59", "at": "2028-04-30T23:59:00Z", "repeats": false }
+  ],
+  "skipped": [
+    { "name": "the spring change", "zone": "America/Toronto", "date": "2028-03-12", "time": "02:30", "suggestion": "2028-03-12T03:00" },
+    { "name": "a half-hour change", "zone": "Australia/Lord_Howe", "date": "2028-10-01", "time": "02:15", "suggestion": "2028-10-01T02:30" }
+  ]
+}

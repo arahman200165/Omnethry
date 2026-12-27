@@ -37,6 +37,7 @@ public static class RecordsModule
         services.AddScoped<RecordRegistry>();
         services.AddScoped<IRecordRegistry>(provider => provider.GetRequiredService<RecordRegistry>());
         services.AddScoped<IRecordReader, RecordReader>();
+        services.AddScoped<IInboxSummary, InboxSummary>();
         services.AddScoped<IRecordContent, RecordContent>();
         services.AddSingleton<TextKinds>();
         services.AddScoped<ICommandHandler, ArchiveRecord>();

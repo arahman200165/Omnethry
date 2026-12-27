@@ -4,6 +4,32 @@ using Omnethry.Kernel;
 
 namespace Omnethry.Modules.Planning;
 
+/// <summary>A due date, with the time and zone where it has one.</summary>
+internal readonly record struct DueChoice(LocalDate? Date, LocalTime? Time, string? Zone, Instant? At)
+{
+    public static async Task<DueChoice> ReadAsync(
+        IOwnerCalendar calendar, DateOnly? due, string? time, string? zone, bool later,
+        CancellationToken cancellationToken)
+    {
+        var date = Planner.Date(due, "due");
+        if (time is null)
+        {
+            return zone is null && !later
+                ? new DueChoice(date, null, null, null)
+                : throw RequestRefusedException.Field("dueTime", "time.required");
+        }
+
+        if (date is not { } day)
+        {
+            throw RequestRefusedException.Field("due", "date.required");
+        }
+
+        var chosen = Times.Zone(zone, await calendar.ZoneAsync(cancellationToken), "dueZone");
+        var clock = Times.Parse(time, "dueTime");
+        return new DueChoice(date, clock, chosen.Id, Times.Resolve(day, clock, chosen, later).At);
+    }
+}
+
 /// <summary>The rules the task and project commands share.</summary>
 internal sealed class Planner(
     PlanningDbContext database,

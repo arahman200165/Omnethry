@@ -36,6 +36,9 @@ public sealed class RequestRefusedException(string code, FailureKind kind = Fail
 
     public Duration? RetryAfter { get; init; }
 
+    /// <summary>A value that would be accepted instead, such as the next time the clock shows.</summary>
+    public string? Suggestion { get; init; }
+
     /// <summary>Record IDs that explain the refusal, such as the way round a forbidden cycle.</summary>
     public IReadOnlyList<Guid>? Path { get; init; }
 
