@@ -89,11 +89,11 @@ test('a change from a stale window is refused and nothing is lost', async ({ con
   // An edit in progress, made before the other window saves.
   await stale.getByLabel('Currency').selectOption('JPY');
   await page.getByLabel('Currency').selectOption('EUR');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 
   await expect(stale.getByText('changed in another window')).toBeVisible();
-  await stale.getByRole('button', { name: 'Save' }).click();
+  await stale.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(stale.getByText('changed in another window')).toBeVisible();
   await expect(stale.getByLabel('Currency')).toHaveValue('JPY');
   await stale.getByRole('button', { name: 'Load latest' }).click();
@@ -114,14 +114,14 @@ test('open windows follow changes made elsewhere', async ({ browser, context, pa
   await elsewhere.goto('/more/preferences');
 
   await elsewhere.getByLabel('Currency').selectOption('GBP');
-  await elsewhere.getByRole('button', { name: 'Save' }).click();
+  await elsewhere.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByLabel('Currency')).toHaveValue('GBP');
   await expect(tab.getByLabel('Currency')).toHaveValue('GBP');
 
   // Closing the tab that holds the connection hands it to another.
   await page.close();
   await elsewhere.getByLabel('Currency').selectOption('CHF');
-  await elsewhere.getByRole('button', { name: 'Save' }).click();
+  await elsewhere.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(tab.getByLabel('Currency')).toHaveValue('CHF');
 
   await tab.getByRole('button', { name: 'Lock', exact: true }).click();

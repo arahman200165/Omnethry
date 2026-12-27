@@ -10,6 +10,8 @@ import { TranslatePipe } from '../core/i18n';
 import { Planning } from '../core/planning';
 import { PlanningChanges } from '../core/planning-changes';
 import { kindKey, LookupItem, RecordDetail, Records } from '../core/records';
+import { RecordMenu } from '../core/record-menu';
+import { MenuButton } from '../shared/menu-button';
 import { Selection } from '../core/selection';
 import { Triage } from '../core/triage';
 import { FormMessage } from '../shared/form-message';
@@ -24,6 +26,7 @@ import { TaskFacts } from '../shared/task-facts';
 @Component({
   selector: 'app-project-page',
   imports: [
+    MenuButton,
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
@@ -47,6 +50,7 @@ export class ProjectPage {
   private readonly changes = inject(PlanningChanges);
   private readonly triage = inject(Triage);
   protected readonly selection = inject(Selection);
+  protected readonly recordMenu = inject(RecordMenu);
   protected readonly kind = kindKey;
 
   protected readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id')!)), {

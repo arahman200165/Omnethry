@@ -59,7 +59,7 @@
   } @else {
   <ul class="members" cdkDropList (cdkDropListDropped)="dropped($event)">
     @for (member of members; track member.id; let index = $index; let last = $last) {
-    <li cdkDrag [class.current]="selection.id() === member.id">
+    <li cdkDrag [class.current]="selection.id() === member.id" (contextmenu)="recordMenu.open(member.id, $event)">
       <span class="handle" cdkDragHandle aria-hidden="true" [title]="'project.drag' | t: { title: member.title }">
         ⠿
       </span>
@@ -108,6 +108,7 @@
       >
         ×
       </button>
+      <app-menu-button [recordId]="member.id" [title]="member.title" />
     </li>
     }
   </ul>

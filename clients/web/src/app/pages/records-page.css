@@ -71,6 +71,10 @@ h2 {
   background: var(--color-surface-raised);
 }
 
+.records app-menu-button {
+  align-self: center;
+}
+
 .records .check {
   justify-content: center;
   min-inline-size: var(--touch-target);

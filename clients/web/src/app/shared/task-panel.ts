@@ -8,18 +8,20 @@ import {
   TaskState,
   TaskInfo,
 } from '@omnethry/contracts/planning';
+import { RecordPlanning, taskFields } from '@omnethry/contracts/today';
 import { Dates } from '../core/dates';
 import { TranslatePipe } from '../core/i18n';
 import { estimateText, statusKey } from '../core/planning';
 import { PlanningChanges, TaskFields } from '../core/planning-changes';
 import { Preferences } from '../core/preferences';
 import { Undo } from '../core/undo';
+import { Due, DueFields } from './due-fields';
 import { NewTaskDialog } from './new-task-dialog';
 
 /** A task's state, what it is planned by and its checklist. */
 @Component({
   selector: 'app-task-panel',
-  imports: [NewTaskDialog, TranslatePipe],
+  imports: [DueFields, NewTaskDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="task-heading">
@@ -82,19 +84,12 @@ import { NewTaskDialog } from './new-task-dialog';
             </select>
           </div>
         </div>
-        <div class="field">
-          <label for="task-due">{{ 'task.due' | t }}</label>
-          <div class="control">
-            <input
-              #dueBox
-              id="task-due"
-              type="date"
-              [disabled]="readOnly() || busy()"
-              [value]="due() ?? ''"
-              (change)="set({ due: dueBox.value || null })"
-            />
-          </div>
-        </div>
+        <app-due-fields
+          [value]="due()"
+          [repeats]="planning().dueTime?.repeats ?? false"
+          [disabled]="readOnly() || busy()"
+          (changed)="set($event)"
+        />
         <div class="field">
           <label for="task-planned">{{ 'task.planned' | t }}</label>
           <div class="control">
@@ -316,7 +311,8 @@ export class TaskPanel {
   readonly recordId = input.required<string>();
   readonly revision = input.required<number>();
   readonly task = input.required<TaskInfo>();
-  readonly due = input<string | null>(null);
+  /** Everything planning knows of the record, so that a change sends every field back. */
+  readonly planning = input.required<RecordPlanning>();
   /** A trashed task changes in nothing. */
   readonly readOnly = input(false);
   /** Something was changed, or refused, so what is shown should be read again. */
@@ -335,6 +331,10 @@ export class TaskPanel {
   protected readonly estimateText = estimateText;
   protected readonly done = computed(() => finished(this.task().status));
   protected readonly checked = computed(() => this.task().checklist.filter((item) => item.done).length);
+  protected readonly due = computed<Due>(() => {
+    const { due, dueTime, dueZone, dueLater } = taskFields(this.planning());
+    return { due, dueTime, dueZone, dueLater };
+  });
 
   protected format(instant: string): string {
     return this.preferences.format(instant);
@@ -350,14 +350,8 @@ export class TaskPanel {
     );
   }
 
-  protected set(patch: TaskFields): void {
-    const task = this.task();
-    const before: TaskFields = {
-      priority: task.priority ?? null,
-      estimateMinutes: task.estimateMinutes ?? null,
-      due: this.due(),
-      planned: task.planned ?? null,
-    };
+  protected set(patch: Partial<TaskFields>): void {
+    const before = taskFields(this.planning());
     void this.act(() => this.changes.update(this.recordId(), this.revision(), { ...before, ...patch }, before));
   }
 

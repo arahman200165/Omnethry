@@ -6,6 +6,8 @@ import type { SearchItem } from '@omnethry/contracts/search';
 import { TranslatePipe } from '../core/i18n';
 import { statusKey } from '../core/planning';
 import { PlanningChanges } from '../core/planning-changes';
+import { RecordMenu } from '../core/record-menu';
+import { MenuButton } from './menu-button';
 import { Selection } from '../core/selection';
 import { TaskSearch } from '../core/task-search';
 import { FormMessage } from './form-message';
@@ -18,6 +20,7 @@ import { TaskFacts } from './task-facts';
 @Component({
   selector: 'app-task-board',
   imports: [
+    MenuButton,
     CdkDrag,
     CdkDragPlaceholder,
     CdkDropList,
@@ -44,7 +47,12 @@ import { TaskFacts } from './task-facts';
             (cdkDropListDropped)="dropped($event)"
           >
             @for (item of column.list.items(); track item.id) {
-              <li cdkDrag [cdkDragData]="item" [class.current]="selection.id() === item.id">
+              <li
+                cdkDrag
+                [cdkDragData]="item"
+                [class.current]="selection.id() === item.id"
+                (contextmenu)="recordMenu.open(item.id, $event)"
+              >
                 <div class="placeholder" *cdkDragPlaceholder></div>
                 <a
                   [routerLink]="[]"
@@ -68,6 +76,7 @@ import { TaskFacts } from './task-facts';
                     <option [value]="state" [selected]="state === column.status">{{ statusKey(state) | t }}</option>
                   }
                 </select>
+                <app-menu-button [recordId]="item.id" [title]="item.title.text" />
               </li>
             }
           </ul>
@@ -175,6 +184,7 @@ export class TaskBoard {
 
   private readonly changes = inject(PlanningChanges);
   protected readonly selection = inject(Selection);
+  protected readonly recordMenu = inject(RecordMenu);
   protected readonly statusKey = statusKey;
   protected readonly states = taskStates;
   protected readonly columns = boardStates.map((status) => ({ status, list: new TaskSearch() }));

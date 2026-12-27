@@ -9,6 +9,7 @@ import { TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
 import { kindKey, RecordDetail, Records, sourceKey, webAddress } from '../core/records';
 import { copyRecordLink } from '../core/record-link';
+import { RecordMenu } from '../core/record-menu';
 import { Selection } from '../core/selection';
 import { Triage } from '../core/triage';
 import { Undo } from '../core/undo';
@@ -97,6 +98,7 @@ import { RecordTags } from './record-tags';
         [kind]="record.kind"
         [linkProject]="!router.url.startsWith('/library/projects/' + record.id)"
         [readOnly]="!!record.trashedAt"
+        [restricted]="record.sensitivity === 'restricted'"
         (changed)="load()"
       />
 
@@ -117,6 +119,9 @@ import { RecordTags } from './record-tags';
       }
 
       <div class="actions" role="group" [attr.aria-label]="'record.actions' | t">
+        <button type="button" class="button" aria-haspopup="dialog" (click)="recordMenu.open(record.id)">
+          {{ 'menu.more' | t }}
+        </button>
         @if (record.trashedAt) {
           <button type="button" class="button primary" [disabled]="busy()" (click)="restore()">
             {{ 'triage.restore' | t }}
@@ -255,6 +260,7 @@ export class RecordDetailView {
   protected readonly dates = inject(Dates);
   private readonly selection = inject(Selection);
   private readonly actions = inject(Actions);
+  protected readonly recordMenu = inject(RecordMenu);
   protected readonly router = inject(Router);
   private readonly undo = inject(Undo);
 
@@ -381,7 +387,10 @@ export class RecordDetailView {
   }
 
   private offered(record: RecordDetail): Action[] {
-    const offered = [action('record.copyLink', () => void copyRecordLink(record.id, this.undo))];
+    const offered = [
+      action('record.menu', () => this.recordMenu.open(record.id)),
+      action('record.copyLink', () => void copyRecordLink(record.id, this.undo)),
+    ];
     if (record.trashedAt) return [...offered, action('record.restore', () => void this.restore())];
     if (record.note) {
       offered.push(action('record.openNote', () => void this.router.navigate(['/notes', record.id])));

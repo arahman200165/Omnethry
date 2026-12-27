@@ -12,6 +12,7 @@ import {
   takeSteps,
   TaskState,
 } from '@omnethry/contracts/planning';
+import { TaskFields } from '@omnethry/contracts/today';
 import { ApiError, describe, describeFields } from './api';
 import { statusKey } from './planning';
 import { PlanningPrompts } from './planning-prompts';
@@ -28,16 +29,8 @@ export interface TaskTarget {
   waitingReason?: string | null;
 }
 
-/** The planning fields a task carries. An update replaces all of them. */
-export interface TaskFields {
-  priority?: number | null;
-  estimateMinutes?: number | null;
-  due?: string | null;
-  planned?: string | null;
-}
-
 export type BulkAction = BulkPlanningAction;
-export type { BulkRecord, BulkValues };
+export type { BulkRecord, BulkValues, TaskFields };
 
 /**
  * The changes an owner makes to tasks and projects. Each reports what it did and, where the host
@@ -210,6 +203,10 @@ export class PlanningChanges {
 
   failed(error: unknown): void {
     if (isCode(error, 'auth.cancelled')) return;
+    if (error instanceof ApiError && error.code === 'time.skipped' && error.suggestion) {
+      this.undo.show({ key: 'error.timeSkipped', values: { time: error.suggestion.slice(11) } });
+      return;
+    }
     const field = Object.values(describeFields(error))[0];
     this.undo.show(field ? { key: field } : describe(error));
   }

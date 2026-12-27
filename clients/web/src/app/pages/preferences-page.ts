@@ -6,10 +6,11 @@ import { PreferenceOptions, Preferences, PreferencesValues, PreferencesView } fr
 import { Session } from '../core/session';
 import { FormMessage } from '../shared/form-message';
 import { PreferencesForm } from '../shared/preferences-form';
+import { WorkingHoursSettings } from '../shared/working-hours';
 
 @Component({
   selector: 'app-preferences-page',
-  imports: [FormMessage, PreferencesForm, TranslatePipe],
+  imports: [FormMessage, PreferencesForm, TranslatePipe, WorkingHoursSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (loaded(); as loaded) {
@@ -38,6 +39,7 @@ import { PreferencesForm } from '../shared/preferences-form';
     } @else {
       <p role="status">{{ 'common.loading' | t }}</p>
     }
+    <app-working-hours id="hours" />
   `,
   styleUrl: './settings-page.css',
 })

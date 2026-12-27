@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { TaskState } from '@omnethry/contracts/planning';
+import { DueTimeInfo } from '@omnethry/contracts/today';
 import { Dates } from '../core/dates';
-import { TranslatePipe } from '../core/i18n';
+import { translate, TranslatePipe } from '../core/i18n';
 import { estimateText, priorityKey, statusKey } from '../core/planning';
 
 export interface Facts {
@@ -9,6 +10,7 @@ export interface Facts {
   priority?: number | null;
   estimateMinutes?: number | null;
   due?: string | null;
+  dueTime?: DueTimeInfo | null;
   planned?: string | null;
   projectTitle?: string | null;
   checklistDone?: number | null;
@@ -36,7 +38,9 @@ export interface Facts {
     @if (task.planned) {
       <span>{{ 'task.plannedOn' | t: { date: dates.day(task.planned) } }}</span>
     }
-    @if (task.due) {
+    @if (task.dueTime) {
+      <span>{{ dueAt(task.due!, task.dueTime) }}</span>
+    } @else if (task.due) {
       <span>{{ 'task.dueOn' | t: { date: dates.day(task.due) } }}</span>
     }
     @if (task.checklistTotal) {
@@ -66,6 +70,12 @@ export class TaskFacts {
   protected readonly dates = inject(Dates);
   protected readonly priority = priorityKey;
   protected readonly estimate = estimateText;
+
+  /** The time as its own zone has it, naming the zone where that is not the owner's. */
+  protected dueAt(date: string, due: DueTimeInfo): string {
+    const values = { date: this.dates.day(date), time: this.dates.clock(due.time), zone: due.zone };
+    return translate(due.zone === this.dates.zone ? 'task.dueAt' : 'task.dueAtZone', values);
+  }
 
   protected statusName(status: string) {
     return statusKey(status as TaskState);

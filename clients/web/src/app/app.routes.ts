@@ -14,7 +14,11 @@ const records = (path: string, titleKey: PageData['titleKey'], list: ListName) =
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'today' },
-  page('today', { titleKey: 'nav.today', messageKey: 'today.empty', noticeKey: 'today.noBackup', inspector: true }),
+  {
+    path: 'today',
+    loadComponent: () => import('./pages/today-page').then((module) => module.TodayPage),
+    data: { titleKey: 'nav.today', inspector: true } satisfies PageData,
+  },
   records('inbox', 'nav.inbox', 'inbox'),
   records('inbox/deferred', 'nav.inbox', 'deferred'),
   records('library', 'nav.library', 'active'),

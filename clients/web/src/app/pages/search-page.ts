@@ -36,6 +36,8 @@ import { Planning, priorityKey, projectStatusKey, statusKey } from '../core/plan
 import { ProjectState, ProjectSummary, TaskState } from '@omnethry/contracts/planning';
 import { Search } from '../core/search';
 import { SearchState } from '../core/search-state';
+import { RecordMenu } from '../core/record-menu';
+import { MenuButton } from '../shared/menu-button';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
 import { Excerpt } from '../shared/excerpt';
@@ -54,6 +56,7 @@ interface Group {
 @Component({
   selector: 'app-search-page',
   imports: [
+    MenuButton,
     Excerpt,
     FilterBuilder,
     FormMessage,
@@ -78,6 +81,7 @@ export class SearchView {
   protected readonly state = inject(SearchState);
   protected readonly recent = inject(RecentSearches);
   protected readonly selection = inject(Selection);
+  protected readonly recordMenu = inject(RecordMenu);
 
   /** The saved view in the address, if there is one. Addresses hold its ID and nothing else. */
   protected readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id'))), {

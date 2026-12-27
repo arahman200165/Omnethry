@@ -99,7 +99,7 @@
 }
 <ul class="tasks">
   @for (item of section.items; track item.id) {
-  <li [class.current]="selection.id() === item.id">
+  <li [class.current]="selection.id() === item.id" (contextmenu)="recordMenu.open(item.id, $event)">
     <label class="check">
       <input
         #box
@@ -128,6 +128,7 @@
     >
       {{ (done(item) ? 'task.reopen' : 'task.complete') | t }}
     </button>
+    <app-menu-button [recordId]="item.id" [title]="item.title.text" />
   </li>
   }
 </ul>

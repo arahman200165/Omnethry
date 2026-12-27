@@ -56,6 +56,14 @@ nav a:hover {
   color: var(--color-text);
 }
 
+.count {
+  padding-inline: var(--space-s);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--font-small);
+  color: var(--color-text);
+}
+
 nav a.active {
   border-color: var(--color-border-strong);
   background: var(--color-surface-raised);

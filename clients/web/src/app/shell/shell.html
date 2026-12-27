@@ -14,6 +14,12 @@
       >
         <app-icon [name]="item.icon" />
         <span>{{ item.label | t }}</span>
+        @if (item.path === '/today' && due.items().length; as waiting) {
+        <span class="count">
+          <span aria-hidden="true">{{ waiting }}</span>
+          <span class="visually-hidden">{{ 'today.dueCount' | t: { count: waiting } }}</span>
+        </span>
+        }
       </a>
     </li>
     }
@@ -43,6 +49,15 @@
         <app-icon name="add" />
         <span>{{ 'capture.open' | t }}</span>
       </button>
+      <button
+        type="button"
+        class="button"
+        aria-haspopup="dialog"
+        [attr.aria-keyshortcuts]="keys('add.open')"
+        (click)="adding.set(true)"
+      >
+        {{ 'add.open' | t }}
+      </button>
       <button type="button" class="button" (click)="session.lock()">{{ 'lock.now' | t }}</button>
       @if (showOpener()) {
       <button type="button" class="button" aria-haspopup="dialog" (click)="openDrawer()">
@@ -62,6 +77,10 @@
   <!-- Fetched while idle, so that it is there when asked for without delaying sign-in. -->
   @defer (when capture.open(); prefetch on idle) { @if (capture.open()) {
   <app-capture-dialog />
+  } } @defer (when adding()) { @if (adding()) {
+  <app-add-dialog (closed)="adding.set(false)" />
+  } } @defer (when recordMenu.state(); prefetch on idle) { @if (recordMenu.state()) {
+  <app-record-menu />
   } } @defer (when panel() === 'palette') { @if (panel() === 'palette') {
   <app-palette (dismissed)="panel.set(null)" />
   } } @defer (when panel() === 'help') { @if (panel() === 'help') {

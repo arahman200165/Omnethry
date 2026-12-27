@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { addDays, clockText, zoned } from '@omnethry/contracts/time';
 import { Preferences } from './preferences';
 
 const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -16,6 +17,26 @@ const ages: [Intl.RelativeTimeFormatUnit, number][] = [
 @Injectable({ providedIn: 'root' })
 export class Dates {
   private readonly preferences = inject(Preferences);
+
+  get zone(): string | undefined {
+    return this.preferences.view()?.values.timeZone;
+  }
+
+  /** An instant's date and time as words, where the owner is. */
+  moment(instant: string): string {
+    const { date, time } = zoned(instant, this.zone);
+    return `${this.day(date)}, ${this.clock(time)}`;
+  }
+
+  /** A clock time, `HH:mm`, as the region writes it. */
+  clock(time: string): string {
+    return clockText(time, this.preferences.view()?.values.region);
+  }
+
+  /** The clock time an instant has where the owner is. */
+  timeOf(instant: string): string {
+    return this.clock(zoned(instant, this.zone).time);
+  }
 
   /** Today as `yyyy-mm-dd`. */
   today(now = new Date()): string {
@@ -60,8 +81,4 @@ export class Dates {
   }
 }
 
-export function addDays(date: string, days: number): string {
-  const moved = new Date(`${date}T00:00:00Z`);
-  moved.setUTCDate(moved.getUTCDate() + days);
-  return moved.toISOString().slice(0, 10);
-}
+export { addDays };

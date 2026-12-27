@@ -16,6 +16,8 @@ export class ApiError extends Error {
   readonly retryAfterSeconds: number;
   /** Record IDs that explain the refusal, such as the way round a forbidden cycle. */
   readonly path: string[];
+  /** A value that would be accepted instead, such as the next time the clock shows. */
+  readonly suggestion: string | null;
 
   constructor(
     status: number,
@@ -23,6 +25,7 @@ export class ApiError extends Error {
     fields: Record<string, string[]> = {},
     retryAfterSeconds = 0,
     path: string[] = [],
+    suggestion: string | null = null,
   ) {
     super(code);
     this.status = status;
@@ -30,6 +33,7 @@ export class ApiError extends Error {
     this.fields = fields;
     this.retryAfterSeconds = retryAfterSeconds;
     this.path = path;
+    this.suggestion = suggestion;
   }
 }
 
@@ -38,6 +42,7 @@ interface Problem {
   errors?: Record<string, string[]>;
   retryAfterSeconds?: number;
   path?: string[];
+  suggestion?: string;
 }
 
 interface Outcome<T> {
@@ -66,6 +71,7 @@ export async function call<T>(request: Promise<Outcome<T>>): Promise<T> {
     problem.errors,
     problem.retryAfterSeconds ?? undefined,
     problem.path,
+    problem.suggestion,
   );
 }
 

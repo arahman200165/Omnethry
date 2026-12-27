@@ -24,6 +24,7 @@ import { Lenses } from '../core/lens';
 import { NoteEditors } from '../core/note-editors';
 import { PageTitle } from '../core/page-title';
 import { copyRecordLink } from '../core/record-link';
+import { RecordMenu } from '../core/record-menu';
 import { kindKey, LookupItem, RecordDetail, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Triage } from '../core/triage';
@@ -31,6 +32,7 @@ import { Undo } from '../core/undo';
 import { CompareView } from '../shared/compare-view';
 import { FormMessage } from '../shared/form-message';
 import { MarkdownView } from '../shared/markdown-view';
+import { MenuButton } from '../shared/menu-button';
 import { Modal } from '../shared/modal';
 import { NoteHistory } from '../shared/note-history';
 import { RecordHistory } from '../shared/record-history';
@@ -68,6 +70,7 @@ interface Spot {
     CompareView,
     FormMessage,
     MarkdownView,
+    MenuButton,
     Modal,
     NoteHistory,
     RecordHistory,
@@ -93,6 +96,7 @@ export class NotePage implements OnDestroy {
   private readonly editors = inject(NoteEditors);
   private readonly actions = inject(Actions);
   private readonly undo = inject(Undo);
+  private readonly recordMenu = inject(RecordMenu);
 
   protected readonly id = signal('');
   protected readonly record = signal<RecordDetail | null>(null);
@@ -148,7 +152,10 @@ export class NotePage implements OnDestroy {
     effect((onCleanup) => {
       const id = this.record()?.id;
       if (!id) return;
-      const offered = [action('record.copyLink', () => void copyRecordLink(id, this.undo))];
+      const offered = [
+        action('record.menu', () => this.recordMenu.open(id)),
+        action('record.copyLink', () => void copyRecordLink(id, this.undo)),
+      ];
       onCleanup(untracked(() => this.actions.offer(offered)));
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => void this.show(params.get('id')));

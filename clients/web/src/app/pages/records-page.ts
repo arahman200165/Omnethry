@@ -15,6 +15,8 @@ import { bulkLimit, kindKey, ListName, Records, RecordSummary, sourceKey, TagInf
 import { choosable, Planning, projectName } from '../core/planning';
 import { PlanningChanges } from '../core/planning-changes';
 import { ProjectSummary } from '@omnethry/contracts/planning';
+import { RecordMenu } from '../core/record-menu';
+import { MenuButton } from '../shared/menu-button';
 import { Selection } from '../core/selection';
 import { BulkTarget, Triage } from '../core/triage';
 import { DeferChoice } from '../shared/defer-choice';
@@ -59,7 +61,7 @@ const previewKeys = {
 /** One list of records: the Inbox and what it deferred, or the Library and what left it. */
 @Component({
   selector: 'app-records-page',
-  imports: [DeferChoice, FormMessage, LibraryTabs, Modal, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [DeferChoice, FormMessage, LibraryTabs, MenuButton, Modal, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './records-page.html',
   styleUrl: './records-page.css',
@@ -78,6 +80,7 @@ export class RecordsPage {
   private readonly editors = inject(NoteEditors);
   private readonly records = inject(Records);
   private readonly router = inject(Router);
+  protected readonly recordMenu = inject(RecordMenu);
 
   protected readonly name = inject(ActivatedRoute).snapshot.data['list'] as ListName;
   protected readonly inbox = this.name === 'inbox' || this.name === 'deferred';

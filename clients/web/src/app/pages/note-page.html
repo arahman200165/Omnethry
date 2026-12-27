@@ -148,15 +148,15 @@
   @if (record(); as record) {
   <aside aria-labelledby="note-details">
     <h2 id="note-details" class="visually-hidden">{{ 'inspector.title' | t }}</h2>
-    @if (describing()) {
+    <app-menu-button [recordId]="record.id" [title]="record.title" />
     <app-record-planning
       [recordId]="record.id"
       [revision]="+record.revision"
       [kind]="record.kind"
       [readOnly]="trashed()"
+      [restricted]="record.sensitivity === 'restricted'"
       (changed)="retryRecord()"
     />
-    }
     <app-record-files
       [recordId]="record.id"
       [files]="record.files ?? []"

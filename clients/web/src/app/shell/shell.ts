@@ -18,16 +18,20 @@ import { breakpoints, IconName, MessageKey } from '@omnethry/design';
 import { map } from 'rxjs';
 import { action, Actions } from '../core/actions';
 import { Capture } from '../core/capture';
+import { DueQueue } from '../core/due-queue';
 import { TranslatePipe } from '../core/i18n';
 import { Lenses } from '../core/lens';
 import { Lens } from '../core/records';
 import { PageTitle } from '../core/page-title';
+import { RecordMenu } from '../core/record-menu';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
 import { announced, bindable, pressed, Shortcuts } from '../core/shortcuts';
+import { AddDialog } from '../shared/add-dialog';
 import { CaptureDialog } from '../shared/capture-dialog';
 import { carried, Uploads } from '../core/files';
 import { Palette } from '../shared/palette';
+import { RecordMenuDialog } from '../shared/record-menu';
 import { ShortcutHelp } from '../shared/shortcut-help';
 import { UndoBar } from '../shared/undo-bar';
 import { HostIndicator } from './host-indicator';
@@ -38,11 +42,13 @@ import { Inspector } from './inspector';
 @Component({
   selector: 'app-shell',
   imports: [
+    AddDialog,
     CaptureDialog,
     HostIndicator,
     Icon,
     Inspector,
     Palette,
+    RecordMenuDialog,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
@@ -74,6 +80,9 @@ export class Shell {
   protected readonly capture = inject(Capture);
   protected readonly uploads = inject(Uploads);
   protected readonly lenses = inject(Lenses);
+  protected readonly recordMenu = inject(RecordMenu);
+  protected readonly due = inject(DueQueue);
+  protected readonly adding = signal(false);
 
   protected readonly session = inject(Session);
   protected readonly page = inject(PageTitle).page;
@@ -109,6 +118,7 @@ export class Shell {
       action('palette.open', () => this.panel.set('palette')),
       action('help.open', () => this.panel.set('help')),
       action('capture.open', () => this.capture.open.set(true)),
+      action('add.open', () => this.adding.set(true)),
       action('note.new', () => void this.router.navigate(['/notes/new'])),
       action('lock.now', () => void this.session.lock()),
       action('nav.today', () => void this.go('/today')),
@@ -159,7 +169,7 @@ export class Shell {
     this.lenses.select((value || null) as Lens | null);
   }
 
-  protected keys(id: 'capture.open'): string | null {
+  protected keys(id: 'capture.open' | 'add.open'): string | null {
     return announced(this.shortcuts.keys(id));
   }
 

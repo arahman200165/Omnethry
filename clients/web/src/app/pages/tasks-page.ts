@@ -17,6 +17,8 @@ import { translate, TranslatePipe } from '../core/i18n';
 import { choosable, Planning, priorityKey, projectName, statusKey } from '../core/planning';
 import { BulkAction, BulkRecord, BulkValues, PlanningChanges } from '../core/planning-changes';
 import { bulkLimit } from '../core/records';
+import { RecordMenu } from '../core/record-menu';
+import { MenuButton } from '../shared/menu-button';
 import { Selection } from '../core/selection';
 import { TaskSearch } from '../core/task-search';
 import { TaskGroup, TasksView } from '../core/tasks-view';
@@ -43,7 +45,17 @@ const previewKeys = {
 /** The owner's tasks, as a list or as a board. */
 @Component({
   selector: 'app-tasks-page',
-  imports: [FormMessage, LibraryTabs, Modal, NewTaskDialog, RouterLink, TaskBoard, TaskFacts, TranslatePipe],
+  imports: [
+    FormMessage,
+    LibraryTabs,
+    MenuButton,
+    Modal,
+    NewTaskDialog,
+    RouterLink,
+    TaskBoard,
+    TaskFacts,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tasks-page.html',
   styleUrl: './tasks-page.css',
@@ -53,6 +65,7 @@ export class TasksPage {
   private readonly changes = inject(PlanningChanges);
   protected readonly view = inject(TasksView);
   protected readonly selection = inject(Selection);
+  protected readonly recordMenu = inject(RecordMenu);
   protected readonly list = new TaskSearch();
 
   protected readonly projects = signal<ProjectSummary[]>([]);

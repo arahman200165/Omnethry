@@ -162,7 +162,7 @@
 }
 <ul class="results">
   @for (item of group.items; track item.id) {
-  <li [class.current]="selection.id() === item.id">
+  <li [class.current]="selection.id() === item.id" (contextmenu)="recordMenu.open(item.id, $event)">
     <a
       [routerLink]="[]"
       [queryParams]="{ item: item.id }"
@@ -206,6 +206,7 @@
     >
       {{ (pinned(item.id) ? 'search.unpinShort' : 'search.pinShort') | t }}
     </button>
+    <app-menu-button [recordId]="item.id" [title]="item.title.text" />
   </li>
   }
 </ul>
