@@ -167,3 +167,7 @@ export function excerptParts({ text, highlights }: SearchExcerpt): { text: strin
   if (end < text.length) parts.push({ text: text.slice(end), matched: false });
   return parts;
 }
+
+/** The message naming where a result was captured. The index spells sources in lower case. */
+export const sourceMessage = (source: string) =>
+  source === 'androidshare' ? ('source.androidShare' as const) : (`source.${source}` as const);

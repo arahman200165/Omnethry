@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { criteriaOf, definitionOf, emptyCriteria, excerptParts, fromNode, newRow, toNode } from '../src/search.ts';
+import {
+  criteriaOf,
+  definitionOf,
+  emptyCriteria,
+  excerptParts,
+  fromNode,
+  newRow,
+  sourceMessage,
+  toNode,
+} from '../src/search.ts';
 
 test('a filter comes back from a view as it was built', () => {
   const form = {
@@ -30,4 +39,9 @@ test('matched parts are marked without losing text', () => {
     { text: 'pebble', matched: true },
     { text: ' beach', matched: false },
   ]);
+});
+
+test('a shared capture has its own name', () => {
+  assert.equal(sourceMessage('androidshare'), 'source.androidShare');
+  assert.equal(sourceMessage('web'), 'source.web');
 });

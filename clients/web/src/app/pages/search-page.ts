@@ -22,6 +22,7 @@ import {
   SearchItem,
   SearchPage,
   sorts,
+  sourceMessage,
   ViewColumn,
 } from '@omnethry/contracts/search';
 import { map } from 'rxjs';
@@ -263,7 +264,7 @@ export class SearchView {
   }
 
   protected sourceName(source: string): string {
-    const key = `source.${source}`;
+    const key = sourceMessage(source);
     return isMessageKey(key) ? translate(key) : source;
   }
 
