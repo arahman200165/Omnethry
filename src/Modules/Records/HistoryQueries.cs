@@ -119,7 +119,7 @@ public sealed class HistoryQueries(
                     groups.Add([row]);
                 }
 
-                position = new HistoryPosition(row.OccurredAt, row.EventId);
+                position = new HistoryPosition(row.OccurredAt, row.RecordedAt, row.EventId);
             }
 
             if (more || rows.Count < take)
@@ -232,7 +232,9 @@ public sealed class HistoryQueries(
 
     private static string Encode(HistoryPosition position) =>
         Base64Url.EncodeToString(Encoding.ASCII.GetBytes(
-            string.Create(CultureInfo.InvariantCulture, $"{position.OccurredAt.ToUnixTimeTicks()}|{position.EventId}")));
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{position.OccurredAt.ToUnixTimeTicks()}|{position.RecordedAt.ToUnixTimeTicks()}|{position.EventId}")));
 
     private static HistoryPosition Decode(string cursor)
     {
@@ -241,7 +243,8 @@ public sealed class HistoryQueries(
             var parts = Encoding.ASCII.GetString(Base64Url.DecodeFromChars(cursor)).Split('|');
             return new HistoryPosition(
                 Instant.FromUnixTimeTicks(long.Parse(parts[0], CultureInfo.InvariantCulture)),
-                Guid.Parse(parts[1], CultureInfo.InvariantCulture));
+                Instant.FromUnixTimeTicks(long.Parse(parts[1], CultureInfo.InvariantCulture)),
+                Guid.Parse(parts[2], CultureInfo.InvariantCulture));
         }
         catch (Exception exception) when (exception is FormatException or OverflowException or IndexOutOfRangeException
             or ArgumentException)

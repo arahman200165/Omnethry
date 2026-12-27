@@ -22,7 +22,7 @@ public sealed record HistoryFilter(
     Guid? DeviceId = null);
 
 /// <summary>Where a page of history ended.</summary>
-public sealed record HistoryPosition(Instant OccurredAt, Guid EventId);
+public sealed record HistoryPosition(Instant OccurredAt, Instant RecordedAt, Guid EventId);
 
 /// <summary>Reading the event log, newest first.</summary>
 public interface IHistory

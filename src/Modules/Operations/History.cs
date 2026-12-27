@@ -42,11 +42,13 @@ internal sealed class HistoryReader(OperationsDbContext database) : IHistory
         if (after is not null)
         {
             events = events.Where(e => e.OccurredAt < after.OccurredAt
-                || (e.OccurredAt == after.OccurredAt && e.EventId.CompareTo(after.EventId) < 0));
+                || (e.OccurredAt == after.OccurredAt && (e.RecordedAt < after.RecordedAt
+                    || (e.RecordedAt == after.RecordedAt && e.EventId.CompareTo(after.EventId) < 0))));
         }
 
-        var page = await events.OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.EventId)
-            .Take(take).ToListAsync(cancellationToken);
+        // By when it was done. Changes done at one time keep the order the host took them in.
+        var page = await events.OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.RecordedAt)
+            .ThenByDescending(e => e.EventId).Take(take).ToListAsync(cancellationToken);
         return
         [
             .. page.Select(e => new HistoryRow(
