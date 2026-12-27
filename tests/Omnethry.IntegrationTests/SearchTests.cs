@@ -390,6 +390,43 @@ public sealed class SearchTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task A_fragment_is_found_inside_a_word_of_any_script_and_still_after_a_rebuild()
+    {
+        await using var host = await StartAsync(builder => builder.UseSetting("Jobs:Enabled", "false"));
+        var browser = await host.ClaimAsync();
+        var german = await NoteAsync(browser, "Note one", "Die Waschmaschinenreparatur");
+        var hindi = await NoteAsync(browser, "Note two", "हिन्दुस्तान");
+        var arabic = await NoteAsync(browser, "Note three", "المكتبة");
+        var tamil = await NoteAsync(browser, "Note four", "பல்கலைக்கழகம்");
+
+        async Task FoundAsync()
+        {
+            Assert.Equal([german], await FindAsync(browser, "maschine"));
+            Assert.Equal([hindi], await FindAsync(browser, "स्तान"));
+            Assert.Equal([arabic], await FindAsync(browser, "كتب"));
+            Assert.Equal([tamil], await FindAsync(browser, "கலைக்"));
+        }
+
+        await FoundAsync();
+        await BodyAsync(await browser.CommandAsync("search.rebuild"));
+        await DrainJobsAsync(host);
+        await FoundAsync();
+    }
+
+    /// <summary>More words hold the fragment than are spelled out, so the text itself is read.</summary>
+    [Fact]
+    public async Task A_fragment_in_very_many_words_is_still_found()
+    {
+        await using var host = await StartAsync();
+        var browser = await host.ClaimAsync();
+        var words = string.Join(' ', Enumerable.Range(0, 250).Select(i => $"w{i:000}zebra"));
+        var note = await NoteAsync(browser, "Many words", words);
+
+        Assert.Equal([note], await FindAsync(browser, "zebr"));
+        Assert.Equal([note], await FindAsync(browser, "007zeb"));
+    }
+
+    [Fact]
     public async Task Search_needs_an_unlocked_session_and_leaves_no_query_in_the_log()
     {
         await using var host = await StartAsync();

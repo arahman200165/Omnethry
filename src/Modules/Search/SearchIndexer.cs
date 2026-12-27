@@ -10,6 +10,9 @@ namespace Omnethry.Modules.Search;
 internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork unitOfWork, ISearchSource source)
     : ISearchIndex
 {
+    /// <summary>A shorter fragment is matched only where it begins a word.</summary>
+    public const int ShortestInside = 3;
+
     private readonly HashSet<Guid> changed = [];
 
     public void Changed(Guid recordId)
@@ -42,6 +45,9 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
 
     /// <summary>The table's name. Only ever one of two constants.</summary>
     public static string Table(string table) => table == "a" ? "search.document_a" : "search.document_b";
+
+    /// <summary>The table of words that goes with an index table.</summary>
+    public static string Words(string table) => table == "a" ? "search.word_a" : "search.word_b";
 
     public Task HoldAsync(bool exclusive, CancellationToken cancellationToken) =>
         ExecuteAsync(
@@ -86,6 +92,22 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
             var delete = new NpgsqlBatchCommand($"DELETE FROM {name} WHERE record_id = ANY($1)");
             delete.Parameters.Add(new NpgsqlParameter<Guid[]> { TypedValue = gone });
             batch.BatchCommands.Add(delete);
+        }
+
+        if (records.Count > 0)
+        {
+            // Taken from the index itself, so that they are exactly what it can be asked for. In
+            // order, so that two changes adding the same words cannot wait for each other.
+            var learn = new NpgsqlBatchCommand(
+                $"""
+                INSERT INTO {Words(table)} (owner_id, word)
+                SELECT DISTINCT d.owner_id, w FROM {name} d, unnest(tsvector_to_array(d.text_vector)) w
+                WHERE d.record_id = ANY($1) AND length(w) >= {ShortestInside}
+                ORDER BY 1, 2
+                ON CONFLICT DO NOTHING
+                """);
+            learn.Parameters.Add(new NpgsqlParameter<Guid[]> { TypedValue = [.. records.Select(r => r.Id)] });
+            batch.BatchCommands.Add(learn);
         }
 
         if (batch.BatchCommands.Count > 0)

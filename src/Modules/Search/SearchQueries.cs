@@ -155,7 +155,8 @@ public sealed class SearchQueries
         }
 
         return new Run(
-            connection, values, SearchIndexer.Table(table), string.Join(" AND ", scope),
+            connection, values, SearchIndexer.Table(table), SearchIndexer.Words(table), owner,
+            string.Join(" AND ", scope),
             $"d.owner_id = {owner} AND {visible} AND NOT d.trashed", tags, request, zone, now);
     }
 
@@ -195,11 +196,26 @@ public sealed class SearchQueries
 
     private sealed record Row(SearchItem Item, string[] Keys);
 
+    /// <summary>Where a statement looks.</summary>
+    private enum Source
+    {
+        /// <summary>The whole table, as the database sees fit.</summary>
+        Any,
+
+        /// <summary>The newest records only.</summary>
+        Newest,
+
+        /// <summary>The whole table, through the word and trigram indexes.</summary>
+        Indexes,
+    }
+
     /// <summary>One search against one table.</summary>
     private sealed class Run(
         NpgsqlConnection connection,
         SqlValues values,
         string table,
+        string vocabulary,
+        string owner,
         string scope,
         string pinScope,
         IReadOnlyDictionary<Guid, IndexedTag> tags,
@@ -213,13 +229,36 @@ public sealed class SearchQueries
             SearchMatch.EarlierVersion, SearchMatch.Typo,
         ];
 
+        /// <summary>
+        /// How many of the newest records are read first. Where matches are common they fill a page,
+        /// and where they are not, the word and trigram indexes find them quickly. Reading records
+        /// in date order without this limit reads every one of them when nothing matches.
+        /// </summary>
+        private const int Newest = 3000;
+
+        /// <summary>The most matches worth fetching up front, to search among them alone.</summary>
+        private const int FewMatches = 2000;
+
+        /// <summary>The most words a fragment is spelled out into. One in more is a common one.</summary>
+        private const int MostWords = 200;
+
         private IReadOnlyList<Term> terms = [];
+
+        /// <summary>For each word typed, the words it is inside of, unless there are too many to list.</summary>
+        private readonly Dictionary<string, string[]?> containing = new(StringComparer.Ordinal);
 
         public async Task<SearchPage> PageAsync(
             Guid? id, string typed, IReadOnlyList<Term> wanted, List<Guid> pinned, Cursor? cursor, int size,
             CancellationToken cancellationToken)
         {
             terms = wanted;
+            foreach (var word in terms.Where(t => !t.Exact).Select(t => t.Words[0]).Distinct(StringComparer.Ordinal))
+            {
+                if (word.Length >= SearchIndexer.ShortestInside)
+                {
+                    containing[word] = await ContainingAsync(word, cancellationToken);
+                }
+            }
             var excluded = pinned.Count == 0 ? "true" : $"d.record_id <> ALL({values.Ids(pinned)})";
             var where = $"{scope} AND {excluded}";
             var ordered = request.Group != SearchGroup.None || request.Sort != SearchSort.Relevance;
@@ -229,7 +268,7 @@ public sealed class SearchQueries
             if (id is { } only)
             {
                 rows = cursor is null
-                    ? await ReadAsync($"{where} AND d.record_id = {values.Id(only)}", Newest(), null, 1,
+                    ? await ReadAsync($"{where} AND d.record_id = {values.Id(only)}", ByChange(), null, 1,
                         SearchMatch.Id, null, cancellationToken)
                     : [];
             }
@@ -251,7 +290,7 @@ public sealed class SearchQueries
             if (cursor is null && pinned.Count > 0)
             {
                 var found = await ReadAsync(
-                    $"{pinScope} AND d.record_id = ANY({values.Ids(pinned)})", Newest(), null, PinLimit,
+                    $"{pinScope} AND d.record_id = ANY({values.Ids(pinned)})", ByChange(), null, PinLimit,
                     SearchMatch.Listed, null, cancellationToken);
                 shown = [.. pinned.Select(p => found.FirstOrDefault(r => r.Item.Id == p)?.Item).OfType<SearchItem>()];
             }
@@ -259,7 +298,7 @@ public sealed class SearchQueries
             return new SearchPage([.. rows.Select(r => r.Item)], new SearchIndexStatus(false, false, null, 0), next, shown);
         }
 
-        private static List<Key> Newest() =>
+        private static List<Key> ByChange() =>
         [
             new("d.updated_at", true, NpgsqlDbType.TimestampTz),
             new("d.record_id", true, NpgsqlDbType.Uuid),
@@ -274,7 +313,26 @@ public sealed class SearchQueries
         {
             var tiers = Tiers();
             var rows = new List<(Row Row, int Stage)>();
-            var keys = Newest();
+            var keys = ByChange();
+
+            // The loosest level holds every other one. When even it is sparse among the newest
+            // records, its matches are fetched once and the tiers search only those.
+            var loosest = $"{where} AND {Matching(Levels.Length - 1)}";
+            Guid[]? all = null;
+            if (!await FillsAsync(loosest, size + 1, cancellationToken))
+            {
+                all = await FewAsync(loosest, cancellationToken);
+                if (all is { Length: 0 })
+                {
+                    return ([], null);
+                }
+
+                if (all is not null)
+                {
+                    where = $"d.record_id = ANY({values.Ids(all)}) AND {where}";
+                }
+            }
+
             for (var stage = cursor?.Stage ?? 0; stage < tiers.Count && rows.Count <= size; stage++)
             {
                 var (condition, match) = tiers[stage];
@@ -283,14 +341,81 @@ public sealed class SearchQueries
                     continue;
                 }
 
+                var tier = $"{where} AND {condition}";
                 var after = cursor is not null && cursor.Stage == stage ? cursor.Keys : null;
-                var found = await ReadAsync(
-                    $"{where} AND {condition}", keys, after, size + 1 - rows.Count, match, null, cancellationToken);
+                var wanted = size + 1 - rows.Count;
+
+                // A title that is or begins with the words has an index of its own.
+                var found = all is null && match is not (SearchMatch.ExactTitle or SearchMatch.TitleStart)
+                    ? await ReadAsync(tier, keys, after, wanted, match, null, cancellationToken, from: Source.Newest)
+                    : [];
+                if (found.Count < wanted)
+                {
+                    found = await ReadAsync(
+                        tier, keys, after, wanted, match, null, cancellationToken, from: Source.Indexes);
+                }
+
                 rows.AddRange(found.Select(r => (r, stage)));
             }
 
             var next = rows.Count > size ? Encode(new Cursor(rows[size - 1].Stage, rows[size - 1].Row.Keys)) : null;
             return ([.. rows.Take(size).Select(r => r.Row)], next);
+        }
+
+        private async Task<string[]?> ContainingAsync(string word, CancellationToken cancellationToken)
+        {
+            var sql = $"SELECT word FROM {vocabulary} WHERE owner_id = {owner} "
+                + $"AND word LIKE {values.Text($"%{word}%")} LIMIT {Number(MostWords + 1)}";
+            var found = new List<string>();
+            await using var command = values.Command(connection, sql);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                found.Add(reader.GetString(0));
+            }
+
+            return found.Count > MostWords ? null : [.. found];
+        }
+
+        /// <summary>The newest records, as something to select from.</summary>
+        private string NewestRecords(string? after) =>
+            $"(SELECT * FROM {table} d WHERE d.owner_id = {owner}{(after is null ? null : $" AND {after}")} "
+            + $"ORDER BY d.updated_at DESC, d.record_id DESC LIMIT {Number(Newest)})";
+
+        /// <summary>Whether the newest records alone hold this many matches.</summary>
+        private async Task<bool> FillsAsync(string condition, int wanted, CancellationToken cancellationToken)
+        {
+            var sql = $"SELECT count(*) FROM (SELECT 1 FROM {NewestRecords(null)} d WHERE {condition} "
+                + $"LIMIT {Number(wanted)}) matches";
+            await using var command = values.Command(connection, sql);
+            return (long)(await command.ExecuteScalarAsync(cancellationToken))! >= wanted;
+        }
+
+        private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>The records that match, or nothing when there are more than a few.</summary>
+        private async Task<Guid[]?> FewAsync(string condition, CancellationToken cancellationToken)
+        {
+            // Without plain index scans, and so without the date-ordered one, the database uses the
+            // word and trigram indexes where they narrow things down, and otherwise reads only until
+            // it has too many.
+            var sql =
+                $"""
+                SET LOCAL enable_indexscan = off;
+                SELECT d.record_id FROM {table} d WHERE {condition}
+                LIMIT {Number(FewMatches + 1)};
+                SET LOCAL enable_indexscan = on;
+                """;
+
+            var found = new List<Guid>();
+            await using var command = values.Command(connection, sql);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                found.Add(reader.GetGuid(0));
+            }
+
+            return found.Count > FewMatches ? null : [.. found];
         }
 
         private List<(string? Condition, SearchMatch Match)> Tiers()
@@ -356,9 +481,17 @@ public sealed class SearchQueries
                 found.Add($"d.stem_vector @@ plainto_tsquery('english', {values.Text(word)})");
             }
 
-            if (level >= 4 && word.Length >= 3)
+            if (level >= 4 && containing.TryGetValue(word, out var within))
             {
-                found.Add($"d.words LIKE {values.Text($"%{word}%")}");
+                if (within is null)
+                {
+                    found.Add($"d.words LIKE {values.Text($"%{word}%")}");
+                }
+                else if (within.Length > 0)
+                {
+                    var any = values.Text(string.Join(" | ", within.Select(w => $"'{w}'")));
+                    found.Add($"d.text_vector @@ to_tsquery('simple', {any})");
+                }
             }
 
             if (level >= 5)
@@ -399,6 +532,10 @@ public sealed class SearchQueries
             {
                 // The loosest level holds every other one.
                 where = $"{where} AND {Matching(Levels.Length - 1)}";
+                if (await FewAsync(where, cancellationToken) is { } few)
+                {
+                    where = $"d.record_id = ANY({values.Ids(few)}) AND {where}";
+                }
                 if (request.Sort == SearchSort.Relevance)
                 {
                     var (exact, start) = TitleConditions();
@@ -421,7 +558,7 @@ public sealed class SearchQueries
                     keys.Add(new Key("d.record_id", false, NpgsqlDbType.Uuid));
                     break;
                 default:
-                    keys.AddRange(Newest());
+                    keys.AddRange(ByChange());
                     break;
             }
 
@@ -503,28 +640,35 @@ public sealed class SearchQueries
 
         private async Task<List<Row>> ReadAsync(
             string where, IReadOnlyList<Key> keys, string[]? after, int limit, SearchMatch match, string? heading,
-            CancellationToken cancellationToken, string? tier = null)
+            CancellationToken cancellationToken, string? tier = null, Source from = Source.Any)
         {
-            if (after is not null)
+            var beyond = after is null ? null : After(keys, after);
+            if (beyond is not null)
             {
-                where = $"{where} AND {After(keys, after)}";
+                where = $"{where} AND {beyond}";
             }
+
+            var source = from == Source.Newest ? NewestRecords(beyond) : table;
 
             // Only the piece of the text around the first word is read, however long the text is.
             var needle = values.Text(terms.Count > 0 ? terms[0].Words[0] : string.Empty);
-            var from = $"greatest(1, strpos(lower(d.body), {needle}) - 100)";
+            var start = $"greatest(1, strpos(lower(d.body), {needle}) - 100)";
             var order = string.Join(", ", keys.Select(k => k.Sql + (k.Descending ? " DESC" : string.Empty)));
             var sql =
                 $"""
                 SELECT d.record_id, d.kind, d.title, d.sensitivity, d.created_at, d.updated_at, d.archived, d.trashed,
                     d.inbox_open, d.inbox_at, d.source, d.tag_ids,
-                    substring(d.body from {from} for {SnippetRead}), {from} > 1,
+                    substring(d.body from {start} for {SnippetRead}), {start} > 1,
                     {heading ?? "NULL"}, {tier ?? "0"}, d.title_words
-                FROM {table} d
+                FROM {source} d
                 WHERE {where}
                 ORDER BY {order}
-                LIMIT {limit.ToString(CultureInfo.InvariantCulture)}
+                LIMIT {Number(limit)}
                 """;
+            if (from == Source.Indexes)
+            {
+                sql = $"SET LOCAL enable_indexscan = off;\n{sql};\nSET LOCAL enable_indexscan = on;";
+            }
 
             var rows = new List<Row>();
             await using var command = values.Command(connection, sql);

@@ -389,6 +389,50 @@ namespace Omnethry.Modules.Search.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Search.IndexWordA", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Word")
+                        .HasColumnType("text")
+                        .HasColumnName("word");
+
+                    b.HasKey("OwnerId", "Word")
+                        .HasName("pk_word_a");
+
+                    b.HasIndex("Word")
+                        .HasDatabaseName("ix_word_a_word");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Word"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Word"), new[] { "gin_trgm_ops" });
+
+                    b.ToTable("word_a", "search");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Search.IndexWordB", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Word")
+                        .HasColumnType("text")
+                        .HasColumnName("word");
+
+                    b.HasKey("OwnerId", "Word")
+                        .HasName("pk_word_b");
+
+                    b.HasIndex("Word")
+                        .HasDatabaseName("ix_word_b_word");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Word"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Word"), new[] { "gin_trgm_ops" });
+
+                    b.ToTable("word_b", "search");
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Search.IndexedTag", b =>
                 {
                     b.Property<Guid>("Id")

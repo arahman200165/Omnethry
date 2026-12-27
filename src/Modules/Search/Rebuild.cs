@@ -30,6 +30,8 @@ internal sealed class IndexRebuild(
         var state = await database.State.SingleAsync(cancellationToken);
         var target = SearchIndexer.Table(SearchIndexer.Other(state.Active));
         await indexer.ExecuteAsync($"DELETE FROM {target}", cancellationToken);
+        await indexer.ExecuteAsync(
+            $"DELETE FROM {SearchIndexer.Words(SearchIndexer.Other(state.Active))}", cancellationToken);
         await indexer.ExecuteAsync("DELETE FROM search.tag", cancellationToken);
         await indexer.PutTagsAsync(await source.TagsAsync(cancellationToken), cancellationToken);
         state.State = IndexState.Building;
@@ -75,6 +77,7 @@ internal sealed class IndexRebuild(
         else
         {
             await indexer.ExecuteAsync($"DELETE FROM {SearchIndexer.Table(state.Active)}", cancellationToken);
+            await indexer.ExecuteAsync($"DELETE FROM {SearchIndexer.Words(state.Active)}", cancellationToken);
             state.Active = target;
             state.State = IndexState.Idle;
             state.BuiltAt = clock.GetCurrentInstant();

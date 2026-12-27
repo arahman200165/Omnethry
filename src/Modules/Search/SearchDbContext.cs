@@ -64,6 +64,22 @@ internal sealed class IndexRowA : IndexRow;
 
 internal sealed class IndexRowB : IndexRow;
 
+/// <summary>
+/// The different words the records say, to find the ones a fragment is inside of. Looking through
+/// them is far quicker than looking through everything written. There is a table for each of the
+/// two index tables, and a word stays until that index is rebuilt.
+/// </summary>
+internal abstract class IndexWord
+{
+    public Guid OwnerId { get; init; }
+
+    public required string Word { get; init; }
+}
+
+internal sealed class IndexWordA : IndexWord;
+
+internal sealed class IndexWordB : IndexWord;
+
 internal sealed class IndexedTag
 {
     public required Guid Id { get; init; }
@@ -136,6 +152,8 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
         modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.Entity<IndexRowA>(entity => Configure(entity, "a"));
         modelBuilder.Entity<IndexRowB>(entity => Configure(entity, "b"));
+        modelBuilder.Entity<IndexWordA>(entity => ConfigureWords(entity, "a"));
+        modelBuilder.Entity<IndexWordB>(entity => ConfigureWords(entity, "b"));
         modelBuilder.Entity<IndexedTag>(entity =>
         {
             entity.ToTable("tag");
@@ -158,6 +176,14 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
             entity.Property(v => v.Definition).HasColumnType("jsonb");
             entity.HasIndex(v => v.OwnerId);
         });
+    }
+
+    private static void ConfigureWords<TRow>(EntityTypeBuilder<TRow> entity, string table)
+        where TRow : IndexWord
+    {
+        entity.ToTable($"word_{table}");
+        entity.HasKey(w => new { w.OwnerId, w.Word });
+        entity.HasIndex(w => w.Word).HasMethod("gin").HasOperators("gin_trgm_ops");
     }
 
     private static void Configure<TRow>(EntityTypeBuilder<TRow> entity, string table)
