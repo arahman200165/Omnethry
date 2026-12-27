@@ -745,5 +745,9 @@
   "history.change.record.unarchived": "Unarchived",
   "history.change.record.trashed": "Moved to the trash",
   "history.change.record.restored": "Restored from the trash",
-  "history.change.record.sensitivity_changed": "Changed the sensitivity"
+  "history.change.record.sensitivity_changed": "Changed the sensitivity",
+  "phone.history.times": "Times: {count, number}",
+  "phone.search.remember": "Remember recent searches on this phone",
+  "phone.activity.filters": "Filters",
+  "phone.history.show": "Show activity"
 }

@@ -16,6 +16,7 @@ export default function MoreLayout() {
       <Stack.Screen name="connection" options={{ title: t('phone.connection') }} />
       <Stack.Screen name="security" options={{ title: t('phone.security') }} />
       <Stack.Screen name="preferences" options={{ title: t('nav.preferences') }} />
+      <Stack.Screen name="activity" options={{ title: t('nav.activity') }} />
       <Stack.Screen name="review" options={{ title: t('nav.review') }} />
       <Stack.Screen name="system" options={{ title: t('nav.system') }} />
     </Stack>

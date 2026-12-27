@@ -15,6 +15,7 @@ import { Body, Button, Field, Panel, Screen, styles } from '../ui';
 import { fetchRecord, savedNote, type RecordDetail } from './api';
 import { day } from './dates';
 import { DeferChoice } from './defer-choice';
+import { RecordHistory } from './history';
 import { LastContact } from './inbox-screen';
 import { LinksPanel } from './links-panel';
 import { kindLabel } from './record-row';
@@ -225,6 +226,7 @@ function Details(shown: Shown) {
   const act = useAct(shown);
   const [deferring, setDeferring] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [linked, setLinked] = useState(false);
   const { capture, inbox, kind } = record;
   const trashed = !!record.trashedAt;
   const archived = !!record.archivedAt;
@@ -320,6 +322,12 @@ function Details(shown: Shown) {
 
       {!trashed && <TagsPanel id={record.id} tags={record.tags ?? []} disabled={offline} reload={reload} />}
       <LinksPanel record={record} disabled={offline} reload={reload} />
+      {!offline && <RecordHistory id={record.id} />}
+      {/* The link holds the record's ID and nothing else about it. */}
+      <Button
+        label={t(linked ? 'record.linkCopied' : 'action.copyLink')}
+        onPress={() => void Clipboard.setStringAsync(`omnethry://record/${record.id}`).then(() => setLinked(true))}
+      />
     </>
   );
 }

@@ -12,6 +12,7 @@ const links: { href: Href; label: MessageKey }[] = [
   { href: '/more/connection', label: 'phone.connection' },
   { href: '/more/security', label: 'phone.security' },
   { href: '/more/preferences', label: 'nav.preferences' },
+  { href: '/more/activity', label: 'nav.activity' },
   { href: '/more/review', label: 'nav.review' },
   { href: '/more/system', label: 'nav.system' },
 ];
