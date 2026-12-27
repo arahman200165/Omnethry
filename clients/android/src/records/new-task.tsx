@@ -92,6 +92,7 @@ export function NewTask({
             label={t('capture.due')}
             value={due}
             onChangeText={setDue}
+            placeholder={t('phone.task.datePlaceholder')}
             keyboardType="numbers-and-punctuation"
             maxLength={10}
           />

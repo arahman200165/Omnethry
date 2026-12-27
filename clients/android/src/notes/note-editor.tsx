@@ -53,6 +53,8 @@ export function NoteEditor({
 
   const { state, current } = sync;
   const trashed = !!record?.trashedAt;
+  // A task's or project's text is its description, and is called that.
+  const describing = record?.kind === 'task' || record?.kind === 'project';
   const unsent = state === 'paused' || state === 'blocked' || state === 'conflict';
 
   useEffect(() => {
@@ -194,7 +196,7 @@ export function NoteEditor({
                 </View>
                 <Field
                   ref={input}
-                  label={t('note.body')}
+                  label={t(describing ? 'task.descriptionLabel' : 'note.body')}
                   value={current.body}
                   onChangeText={type}
                   onSelectionChange={(event) => (cursor.current = event.nativeEvent.selection)}

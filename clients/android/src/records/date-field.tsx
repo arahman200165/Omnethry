@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useOwner } from '../format';
 import { t } from '../i18n';
 import { Body, Button, Field, styles } from '../ui';
-import { addDays, day, isDate, today } from './dates';
+import { day, isDate } from './dates';
 
 /**
  * A day that is typed, shown in words before it is kept, and can be cleared. A value changed
@@ -39,7 +39,8 @@ export function DateField({
         editable={!disabled}
         keyboardType="numbers-and-punctuation"
         maxLength={10}
-        placeholder={addDays(today(owner?.timeZone), 7)}
+        // The form to type, not a sample day: a greyed date reads as one already set.
+        placeholder={t('phone.task.datePlaceholder')}
       />
       {shown.length === 10 && <Body muted>{valid ? day(shown, owner?.region) : t('error.date')}</Body>}
       <View style={styles.actions}>

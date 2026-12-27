@@ -1040,5 +1040,6 @@
   "phone.bulk.previewPlanned": "Change their planned date? Selected: {count, number}",
   "phone.task.checklistEdit": "Edit checklist",
   "phone.task.checklistDone": "Done editing",
-  "phone.task.clearDate": "Clear the date"
+  "phone.task.clearDate": "Clear the date",
+  "phone.task.datePlaceholder": "YYYY-MM-DD"
 }

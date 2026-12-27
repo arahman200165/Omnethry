@@ -50,6 +50,7 @@ export function CapturePlanFields({ plan, onChange }: { plan: CapturePlan; onCha
         label={t('capture.due')}
         value={plan.due}
         onChangeText={(typed) => onChange({ ...plan, due: typed })}
+        placeholder={t('phone.task.datePlaceholder')}
         keyboardType="numbers-and-punctuation"
         maxLength={10}
       />

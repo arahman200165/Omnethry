@@ -128,21 +128,24 @@ export function Checkbox({
   label,
   checked,
   onChange,
+  radio,
 }: {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  /** One of several of which only one can be chosen: drawn round, and read out as such. */
+  radio?: boolean;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
-      accessibilityRole="checkbox"
+      accessibilityRole={radio ? 'radio' : 'checkbox'}
       accessibilityState={{ checked }}
       onPress={() => onChange(!checked)}
       style={styles.check}
     >
-      <View style={[styles.box, { borderColor: checked ? colors.focus : colors.borderStrong }]}>
-        {checked && <View style={[styles.tick, { backgroundColor: colors.focus }]} />}
+      <View style={[styles.box, radio && styles.round, { borderColor: checked ? colors.focus : colors.borderStrong }]}>
+        {checked && <View style={[styles.tick, radio && styles.round, { backgroundColor: colors.focus }]} />}
       </View>
       <Text style={[styles.body, styles.checkLabel, { color: colors.text }]}>{label}</Text>
     </Pressable>
@@ -311,4 +314,5 @@ export const styles = StyleSheet.create({
   checkLabel: { flexShrink: 1 },
   box: { width: 20, height: 20, borderWidth: 2, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   tick: { width: 10, height: 10, borderRadius: 2 },
+  round: { borderRadius: 10 },
 });

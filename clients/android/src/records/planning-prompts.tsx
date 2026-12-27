@@ -125,6 +125,7 @@ function OpenTasks({ question }: { question: Question & { kind: 'openTasks' } })
         {choices.map((option) => (
           <Checkbox
             key={option.value}
+            radio
             label={option.label}
             checked={choice === option.value}
             onChange={() => setChoice(option.value)}

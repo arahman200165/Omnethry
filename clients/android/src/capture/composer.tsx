@@ -98,7 +98,14 @@ export function Composer({ bottom }: { bottom: number }) {
             {t('capture.savedWithoutProject')}
           </Text>
           <View style={styles.actions}>
-            <Button label={t('undo.dismiss')} onPress={() => void queue.seenUnfiled()} />
+            <Button
+              label={t('undo.dismiss')}
+              onPress={() => {
+                // It has been said; the plain word that it was stored would only repeat it.
+                setSaved(null);
+                void queue.seenUnfiled();
+              }}
+            />
           </View>
         </View>
       )}
