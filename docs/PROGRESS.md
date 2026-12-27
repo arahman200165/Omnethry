@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M07 Search, command palette and history:** in progress. The owner approved the plan on 2026-12-27.
+**M07 Search, command palette and history:** built and checked locally on 2026-12-27; waiting for CI. The owner approved the plan the same day. M08 is next and needs its plan approved.
 
 Owner decisions:
 
@@ -27,10 +27,28 @@ Tasks:
 - [x] 6. Saved views
 - [x] 7. History: action and referenced ID on events, names of revoked devices, autosave grouping
 - [x] 8. Web: search, views, commands, palette, help, rebinding, history
-- [ ] 9. Android: search, views, history, Activity, ID-only links
+- [x] 9. Android: search, views, history, Activity, ID-only links
 - [ ] 10. End-to-end tests, accessibility, right-to-left, emulator, records, CI
 
-If inside-word matching or older versions miss the 250 ms budget, ask the owner before limiting either.
+The 250 ms budget was met without limiting inside-word matching or older versions.
+
+## M07 delivered
+
+- Search over titles, bodies, tags, capture and link details and older note versions, ranked by tier, with highlights, ID lookup, filters, index age and an online rebuild. New `search` module, decision 0021.
+- Saved views on web and Android with filters, sorting, grouping, columns and pinned records.
+- Web: command palette (Ctrl+K), shortcuts that can be rebound, shortcut help, links to records and views without titles.
+- History on each record and an Activity screen on both clients. Decision 0022.
+- Android: a Search tab in Library with opt-in recent searches, and **Copy link to this record**.
+- No new third-party dependencies. The database now needs the `pg_trgm` extension, which ships with PostgreSQL.
+
+**Done when** was checked on 100,000 generated records: p95 131 ms against 250, on 2 CPUs and 2 GiB (docs/performance/m07-search.md). The web flows are covered by browser tests; search, views, history, Activity, ID links, the unreachable state and right-to-left search were checked on an emulator.
+
+## Not verified (M07)
+
+- The budget of a usable list within 500 ms over home Wi-Fi: only the host was timed. Check it with the physical phone in M18.
+- Speed on a slower processor than the Ryzen 9 5900X used. Grouping every record by tag takes 1.5 s at 100,000 records; no budget covers it.
+- On the phone: TalkBack, a tablet, a physical phone and a release build. Right-to-left was checked on the search screen only.
+- Screen readers, Firefox and Safari.
 
 **M06 Notes, links, tags and revisions:** done on 2026-12-26. CI passes.
 
