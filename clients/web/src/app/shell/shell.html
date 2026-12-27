@@ -37,7 +37,7 @@
         type="button"
         class="button primary"
         aria-haspopup="dialog"
-        aria-keyshortcuts="Alt+Shift+N"
+        [attr.aria-keyshortcuts]="keys('capture.open')"
         (click)="capture.open.set(true)"
       >
         <app-icon name="add" />
@@ -58,7 +58,11 @@
 
   @if (capture.open()) {
   <app-capture-dialog />
-  } @if (showPane()) {
+  } @defer (when panel() === 'palette') { @if (panel() === 'palette') {
+  <app-palette (dismissed)="panel.set(null)" />
+  } } @defer (when panel() === 'help') { @if (panel() === 'help') {
+  <app-shortcut-help (dismissed)="panel.set(null)" />
+  } } @if (showPane()) {
   <aside aria-labelledby="inspector-title">
     <app-inspector />
   </aside>

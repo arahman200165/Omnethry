@@ -1,24 +1,37 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { Action, action, Actions } from '../core/actions';
 import { ApiError, describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
 import { Dates } from '../core/dates';
 import { TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
 import { kindKey, RecordDetail, Records, sourceKey, webAddress } from '../core/records';
+import { copyRecordLink } from '../core/record-link';
 import { Selection } from '../core/selection';
 import { Triage } from '../core/triage';
+import { Undo } from '../core/undo';
 import { DeferChoice } from './defer-choice';
 import { FormMessage } from './form-message';
 import { MarkdownView } from './markdown-view';
+import { RecordHistory } from './record-history';
 import { RecordLinksPanel } from './record-links';
 import { RecordTags } from './record-tags';
 
 /** One record: what it is, what was captured, and what can be done with it. */
 @Component({
   selector: 'app-record-detail',
-  imports: [DeferChoice, FormMessage, MarkdownView, RecordLinksPanel, RecordTags, RouterLink, TranslatePipe],
+  imports: [
+    DeferChoice,
+    FormMessage,
+    MarkdownView,
+    RecordHistory,
+    RecordLinksPanel,
+    RecordTags,
+    RouterLink,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (record(); as record) {
@@ -148,6 +161,7 @@ import { RecordTags } from './record-tags';
         [readOnly]="!!record.trashedAt"
         (changed)="load()"
       />
+      <app-record-history [recordId]="record.id" [revision]="record.revision" />
     } @else if (failure(); as failure) {
       <app-form-message [message]="failure" />
       <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
@@ -208,6 +222,9 @@ export class RecordDetailView {
   private readonly preferences = inject(Preferences);
   protected readonly dates = inject(Dates);
   private readonly selection = inject(Selection);
+  private readonly actions = inject(Actions);
+  private readonly router = inject(Router);
+  private readonly undo = inject(Undo);
 
   protected readonly record = signal<RecordDetail | undefined>(undefined);
   protected readonly failure = signal<Message | null>(null);
@@ -228,6 +245,11 @@ export class RecordDetailView {
   private latest = 0;
 
   constructor() {
+    // What can be done with the record on screen can also be done from the palette and the keys.
+    effect((onCleanup) => {
+      const record = this.record();
+      if (record) onCleanup(untracked(() => this.actions.offer(this.offered(record))));
+    });
     effect(() => {
       this.id();
       untracked(() => {
@@ -322,6 +344,30 @@ export class RecordDetailView {
       if (done) this.edit.set(null);
       return done;
     });
+  }
+
+  private offered(record: RecordDetail): Action[] {
+    const offered = [action('record.copyLink', () => void copyRecordLink(record.id, this.undo))];
+    if (record.trashedAt) return [...offered, action('record.restore', () => void this.restore())];
+    if (record.kind === 'note') {
+      offered.push(action('record.openNote', () => void this.router.navigate(['/notes', record.id])));
+    }
+
+    if (this.inInbox()) offered.push(action('record.file', () => void this.file()));
+    if (record.capture && record.kind === 'capture') {
+      offered.push(
+        action('record.toTask', () => void this.convert('task')),
+        action('record.toNote', () => void this.convert('note')),
+      );
+    }
+
+    offered.push(
+      record.archivedAt
+        ? action('record.unarchive', () => void this.unarchive())
+        : action('record.archive', () => void this.archive()),
+      action('record.trash', () => void this.trash()),
+    );
+    return offered;
   }
 
   /** Acts on the revision the owner is looking at, then reads what it became. */

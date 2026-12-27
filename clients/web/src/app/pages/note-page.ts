@@ -15,20 +15,24 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MessageKey } from '@omnethry/design';
 import { recordLink } from '@omnethry/contracts/markdown';
 import { NoteSync, NoteText, SaveState } from '@omnethry/contracts/note-sync';
+import { action, Actions } from '../core/actions';
 import { ApiError, describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
 import { DraftStore } from '../core/draft-store';
 import { TranslatePipe, translate } from '../core/i18n';
 import { Lenses } from '../core/lens';
 import { NoteEditors } from '../core/note-editors';
+import { copyRecordLink } from '../core/record-link';
 import { LookupItem, RecordDetail, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Triage } from '../core/triage';
+import { Undo } from '../core/undo';
 import { CompareView } from '../shared/compare-view';
 import { FormMessage } from '../shared/form-message';
 import { MarkdownView } from '../shared/markdown-view';
 import { Modal } from '../shared/modal';
 import { NoteHistory } from '../shared/note-history';
+import { RecordHistory } from '../shared/record-history';
 import { RecordLinksPanel } from '../shared/record-links';
 import { RecordPicker } from '../shared/record-picker';
 import { RecordTags } from '../shared/record-tags';
@@ -63,6 +67,7 @@ interface Spot {
     MarkdownView,
     Modal,
     NoteHistory,
+    RecordHistory,
     RecordLinksPanel,
     RecordPicker,
     RecordTags,
@@ -81,6 +86,8 @@ export class NotePage implements OnDestroy {
   private readonly triage = inject(Triage);
   private readonly lenses = inject(Lenses);
   private readonly editors = inject(NoteEditors);
+  private readonly actions = inject(Actions);
+  private readonly undo = inject(Undo);
 
   protected readonly id = signal('');
   protected readonly record = signal<RecordDetail | null>(null);
@@ -119,6 +126,12 @@ export class NotePage implements OnDestroy {
       this.titleBox();
       this.bodyBox();
       untracked(() => this.fill());
+    });
+    effect((onCleanup) => {
+      const id = this.record()?.id;
+      if (!id) return;
+      const offered = [action('record.copyLink', () => void copyRecordLink(id, this.undo))];
+      onCleanup(untracked(() => this.actions.offer(offered)));
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => void this.show(params.get('id')));
     inject(Changes)

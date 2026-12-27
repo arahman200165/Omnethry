@@ -28,7 +28,8 @@ export default defineConfig({
     { name: 'shell', testMatch: 'shell.spec.ts', dependencies: ['first-run'], use: { storageState: signedIn } },
     { name: 'capture', testMatch: 'capture.spec.ts', dependencies: ['shell'], use: { storageState: signedIn } },
     { name: 'notes', testMatch: 'notes.spec.ts', dependencies: ['capture'], use: { storageState: signedIn } },
-    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['notes'] },
+    { name: 'search', testMatch: 'search.spec.ts', dependencies: ['notes'], use: { storageState: signedIn } },
+    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['search'] },
   ],
   webServer: {
     command: 'node prepare-database.ts && dotnet run --project ../../src/Host',

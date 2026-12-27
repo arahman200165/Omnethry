@@ -164,6 +164,7 @@
       [restorable]="view.state === 'saved'"
       [readOnly]="trashed()"
     />
+    <app-record-history [recordId]="record.id" [revision]="record.revision" />
   </aside>
   }
 </div>

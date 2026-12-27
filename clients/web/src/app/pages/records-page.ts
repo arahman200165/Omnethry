@@ -21,7 +21,8 @@ import { Modal } from '../shared/modal';
 interface Tab {
   path: string;
   label: MessageKey;
-  name: ListName;
+  /** Which list it shows. Search is not one. */
+  name?: ListName;
 }
 
 const inboxTabs: Tab[] = [
@@ -31,6 +32,7 @@ const inboxTabs: Tab[] = [
 
 const libraryTabs: Tab[] = [
   { path: '/library', label: 'library.active', name: 'active' },
+  { path: '/library/search', label: 'search.title' },
   { path: '/library/archived', label: 'library.archived', name: 'archived' },
   { path: '/library/trash', label: 'library.trash', name: 'trash' },
 ];

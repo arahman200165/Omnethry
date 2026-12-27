@@ -1,0 +1,261 @@
+<nav [attr.aria-label]="'library.views' | t">
+  <ul class="tabs">
+    <li>
+      <a routerLink="/library" [queryParams]="{ item: null }" queryParamsHandling="merge">{{ 'library.active' | t }}</a>
+    </li>
+    <li>
+      <a routerLink="/library/search" [queryParams]="{ item: null }" queryParamsHandling="merge" class="active">
+        {{ 'search.title' | t }}
+      </a>
+    </li>
+    <li>
+      <a routerLink="/library/archived" [queryParams]="{ item: null }" queryParamsHandling="merge">
+        {{ 'library.archived' | t }}
+      </a>
+    </li>
+    <li>
+      <a routerLink="/library/trash" [queryParams]="{ item: null }" queryParamsHandling="merge">
+        {{ 'library.trash' | t }}
+      </a>
+    </li>
+  </ul>
+</nav>
+
+@if (views().length > 0) {
+<nav [attr.aria-label]="'views.title' | t">
+  <ul class="views">
+    @for (saved of views(); track saved.id) {
+    <li>
+      <a
+        class="button"
+        [routerLink]="['/library/views', saved.id]"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        dir="auto"
+        >{{ saved.name }}</a
+      >
+    </li>
+    }
+  </ul>
+</nav>
+} @if (view(); as view) {
+<div class="view">
+  <h2 dir="auto">{{ view.name }}</h2>
+  @if (view.problem) {
+  <p class="notice">{{ 'views.unreadable' | t }}</p>
+  } @if (changedView()) {
+  <button type="button" class="button primary" (click)="save()">{{ 'views.save' | t }}</button>
+  } @if (view.definition) {
+  <button type="button" class="button" (click)="naming.set('rename')">{{ 'views.rename' | t }}</button>
+  }
+  <button type="button" class="button" (click)="deleting.set(true)">{{ 'views.delete' | t }}</button>
+  <button type="button" class="button" (click)="reset()">{{ 'views.close' | t }}</button>
+</div>
+} @else if (id() && viewsRead()) {
+<p class="notice">{{ 'views.missing' | t }}</p>
+}
+
+<form role="search" (submit)="submit($event)">
+  <div class="field">
+    <label for="search-query">{{ 'search.label' | t }}</label>
+    <div class="control">
+      <input
+        #query
+        id="search-query"
+        type="search"
+        data-search-box
+        dir="auto"
+        maxlength="500"
+        autocomplete="off"
+        [value]="state.criteria().query"
+        (input)="change({ query: query.value })"
+      />
+      <button type="submit" class="button primary">{{ 'search.go' | t }}</button>
+    </div>
+  </div>
+  <div class="options">
+    <label class="check">
+      <input
+        #literal
+        type="checkbox"
+        [checked]="state.criteria().literal"
+        (change)="change({ literal: literal.checked })"
+      />
+      {{ 'search.literal' | t }}
+    </label>
+    <label class="check">
+      <input
+        #restricted
+        type="checkbox"
+        [checked]="state.includeRestricted()"
+        (change)="state.includeRestricted.set(restricted.checked)"
+      />
+      {{ 'search.includeRestricted' | t }}
+    </label>
+    <label class="check">
+      <input #remember type="checkbox" [checked]="recent.list() !== null" (change)="recent.enable(remember.checked)" />
+      {{ 'search.remember' | t }}
+    </label>
+    @if (!view()) {
+    <button type="button" class="button" (click)="naming.set('new')">{{ 'views.saveNew' | t }}</button>
+    <button type="button" class="button" (click)="reset()">{{ 'search.clear' | t }}</button>
+    } @else {
+    <button type="button" class="button" (click)="naming.set('new')">{{ 'views.saveCopy' | t }}</button>
+    }
+  </div>
+</form>
+
+@if (!state.criteria().query && recent.list()?.length) {
+<section aria-labelledby="recent-title">
+  <h2 id="recent-title">{{ 'search.recent' | t }}</h2>
+  <ul class="views">
+    @for (query of recent.list(); track query) {
+    <li><button type="button" class="button" dir="auto" (click)="chooseRecent(query)">{{ query }}</button></li>
+    }
+  </ul>
+</section>
+}
+
+<details class="panel">
+  <summary>{{ 'search.filtersAndLayout' | t }}</summary>
+  <div class="stack">
+    @if (state.criteria().custom) {
+    <p class="hint">{{ 'filter.custom' | t }}</p>
+    <button type="button" class="button" (click)="change({ custom: null })">{{ 'filter.replace' | t }}</button>
+    } @else {
+    <app-filter-builder [form]="state.criteria().filters" [tags]="tags()" (changed)="change({ filters: $event })" />
+    }
+    <div class="options">
+      <div class="field">
+        <label for="search-sort">{{ 'search.sort' | t }}</label>
+        <div class="control">
+          <select #sort id="search-sort" (change)="change({ sort: $any(sort.value) })">
+            @for (option of sorts; track option) {
+            <option [value]="option" [selected]="state.criteria().sort === option">
+              {{ $any('search.sort.' + option) | t }}
+            </option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="search-group">{{ 'search.group' | t }}</label>
+        <div class="control">
+          <select #group id="search-group" (change)="change({ group: $any(group.value) })">
+            @for (option of groupings; track option) {
+            <option [value]="option" [selected]="state.criteria().group === option">
+              {{ $any('search.group.' + option) | t }}
+            </option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
+    <fieldset class="options">
+      <legend>{{ 'search.columns' | t }}</legend>
+      @for (name of columnNames; track name) {
+      <label class="check">
+        <input #box type="checkbox" [checked]="shows(name)" (change)="column(name, box.checked)" />
+        {{ $any('search.column.' + name) | t }}
+      </label>
+      }
+    </fieldset>
+  </div>
+</details>
+
+<app-form-message [message]="failure()" />
+
+@if (page(); as page) { @if (page.index.building) {
+<p class="notice">{{ 'search.rebuilding' | t }}</p>
+} @else if (page.index.failed) {
+<p class="notice">{{ 'index.failed' | t }}</p>
+}
+
+<p class="visually-hidden" role="status">{{ 'search.count' | t: { count: page.items.length } }}</p>
+
+@for (group of groups(); track group.name) { @if (group.name !== null) {
+<h2>{{ group.name }}</h2>
+}
+<ul class="results">
+  @for (item of group.items; track item.id) {
+  <li [class.current]="selection.id() === item.id">
+    <a
+      [routerLink]="[]"
+      [queryParams]="{ item: item.id }"
+      queryParamsHandling="merge"
+      [attr.aria-current]="selection.id() === item.id ? 'true' : null"
+    >
+      <strong dir="auto"><app-excerpt [value]="item.title" /></strong>
+      @if (item.snippet; as snippet) {
+      <span class="snippet" dir="auto"><app-excerpt [value]="snippet" /></span>
+      }
+      <span class="meta">
+        @if (shows('kind')) {
+        <span class="badge">{{ kind(item.kind) | t }}</span>
+        } @if (shows('state') || item.state !== 'active') {
+        <span class="badge">{{ stateName(item) }}</span>
+        } @if (item.sensitivity === 'restricted') {
+        <span class="badge">{{ 'search.restricted' | t }}</span>
+        } @if (shows('tags')) { @for (tag of item.tags; track tag) {
+        <span class="badge" dir="auto">{{ tag }}</span>
+        } } @if (shows('source') && item.source) {
+        <span>{{ sourceName(item.source) }}</span>
+        } @if (shows('created')) {
+        <span>{{ 'search.createdAt' | t: { when: format(item.createdAt) } }}</span>
+        } @if (shows('updated')) {
+        <span>{{ 'search.updatedAt' | t: { when: format(item.updatedAt) } }}</span>
+        } @if (matched(item); as reason) {
+        <span class="reason">{{ reason }}</span>
+        }
+      </span>
+    </a>
+    <button
+      type="button"
+      class="button"
+      [attr.aria-pressed]="pinned(item.id)"
+      [attr.aria-label]="(pinned(item.id) ? 'search.unpin' : 'search.pin') | t: { title: item.title.text }"
+      (click)="pin(item.id)"
+    >
+      {{ (pinned(item.id) ? 'search.unpinShort' : 'search.pinShort') | t }}
+    </button>
+  </li>
+  }
+</ul>
+} @if (page.items.length === 0 && !page.pinned?.length) {
+<p>{{ 'search.none' | t }}</p>
+} @if (page.nextCursor) {
+<button type="button" class="button" [disabled]="busy()" (click)="more()">{{ 'list.loadMore' | t }}</button>
+} } @else if (!failure()) {
+<p role="status">{{ 'common.loading' | t }}</p>
+} @if (naming(); as naming) {
+<app-modal [heading]="(naming === 'rename' ? 'views.rename' : 'views.saveNew') | t" (dismissed)="this.naming.set(null)">
+  <form class="form" novalidate (submit)="saveNamed($event, name.value)">
+    <div class="field">
+      <label for="view-name">{{ 'views.name' | t }}</label>
+      <div class="control">
+        <input
+          #name
+          id="view-name"
+          data-autofocus
+          dir="auto"
+          maxlength="100"
+          autocomplete="off"
+          [value]="naming === 'rename' ? (view()?.name ?? '') : ''"
+        />
+      </div>
+    </div>
+    <div class="actions">
+      <button type="submit" class="button primary">{{ 'capture.save' | t }}</button>
+      <button type="button" class="button" (click)="this.naming.set(null)">{{ 'common.cancel' | t }}</button>
+    </div>
+  </form>
+</app-modal>
+} @if (deleting()) {
+<app-modal [heading]="'views.confirmDelete' | t" (dismissed)="deleting.set(false)">
+  <p dir="auto">{{ view()?.name }}</p>
+  <div class="actions">
+    <button type="button" class="button primary" data-autofocus (click)="remove()">{{ 'views.delete' | t }}</button>
+    <button type="button" class="button" (click)="deleting.set(false)">{{ 'common.cancel' | t }}</button>
+  </div>
+</app-modal>
+}

@@ -13,9 +13,10 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { breakpoints, IconName, MessageKey } from '@omnethry/design';
 import { map } from 'rxjs';
+import { action, Actions } from '../core/actions';
 import { Capture } from '../core/capture';
 import { TranslatePipe } from '../core/i18n';
 import { Lenses } from '../core/lens';
@@ -23,7 +24,10 @@ import { Lens } from '../core/records';
 import { PageTitle } from '../core/page-title';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
+import { announced, bindable, pressed, Shortcuts } from '../core/shortcuts';
 import { CaptureDialog } from '../shared/capture-dialog';
+import { Palette } from '../shared/palette';
+import { ShortcutHelp } from '../shared/shortcut-help';
 import { UndoBar } from '../shared/undo-bar';
 import { HostIndicator } from './host-indicator';
 import { Icon } from './icon';
@@ -37,9 +41,11 @@ import { Inspector } from './inspector';
     HostIndicator,
     Icon,
     Inspector,
+    Palette,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    ShortcutHelp,
     TranslatePipe,
     UndoBar,
   ],
@@ -53,6 +59,10 @@ export class Shell {
   private readonly overlay = inject(Overlay);
   private readonly document = inject(DOCUMENT);
   private readonly selection = inject(Selection);
+  private readonly router = inject(Router);
+  private readonly actions = inject(Actions);
+  private readonly shortcuts = inject(Shortcuts);
+  protected readonly panel = signal<'palette' | 'help' | null>(null);
   private drawer: DialogRef<unknown, Inspector> | undefined;
   protected readonly drawerOpen = signal(false);
   protected readonly capture = inject(Capture);
@@ -88,8 +98,24 @@ export class Shell {
       const selected = this.selection.id() !== null && this.showOpener();
       untracked(() => (selected ? this.openDrawer() : this.selection.id() === null && this.closeDrawer()));
     });
+    const withdraw = this.actions.offer([
+      action('palette.open', () => this.panel.set('palette')),
+      action('help.open', () => this.panel.set('help')),
+      action('capture.open', () => this.capture.open.set(true)),
+      action('note.new', () => void this.router.navigate(['/notes/new'])),
+      action('lock.now', () => void this.session.lock()),
+      action('nav.today', () => void this.go('/today')),
+      action('nav.inbox', () => void this.go('/inbox')),
+      action('nav.library', () => void this.go('/library')),
+      action('nav.search', () => void this.searching()),
+      action('nav.activity', () => void this.go('/more/activity')),
+      action('nav.more', () => void this.go('/more')),
+    ]);
     // Overlays live outside this component and would otherwise stay on screen when it locks.
-    inject(DestroyRef).onDestroy(() => this.dialog.closeAll());
+    inject(DestroyRef).onDestroy(() => {
+      withdraw();
+      this.dialog.closeAll();
+    });
   }
 
   protected openDrawer(): void {
@@ -124,10 +150,28 @@ export class Shell {
     this.lenses.select((value || null) as Lens | null);
   }
 
+  protected keys(id: 'capture.open'): string | null {
+    return announced(this.shortcuts.keys(id));
+  }
+
   protected shortcut(event: KeyboardEvent): void {
-    if (!event.altKey || !event.shiftKey || event.code !== 'KeyN') return;
-    event.preventDefault();
-    this.capture.open.set(true);
+    if (event.defaultPrevented || event.repeat || event.isComposing) return;
+    const keys = pressed(event);
+    if (!keys || !bindable(keys)) return;
+    const id = this.shortcuts.find(keys);
+    // A dialog that is open has the keys to itself.
+    if (!id || this.document.querySelector('dialog[open]')) return;
+    if (this.actions.run(id)) event.preventDefault();
+  }
+
+  private go(path: string): Promise<boolean> {
+    return this.router.navigate([path], { queryParams: { item: null }, queryParamsHandling: 'merge' });
+  }
+
+  private async searching(): Promise<void> {
+    await this.go('/library/search');
+    // The page arrives after the address does.
+    setTimeout(() => this.document.querySelector<HTMLInputElement>('[data-search-box]')?.focus(), 50);
   }
 
   protected skipToContent(event: Event, content: HTMLElement): void {
