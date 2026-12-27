@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
 using Omnethry.Infrastructure.Files;
@@ -362,17 +363,42 @@ public sealed class FileTests(PostgresFixture postgres)
         Assert.Equal("ready", (await UploadAsync(browser, epoch, file)).GetProperty("state").GetString());
     }
 
-    public static TheoryData<string, bool> Boundaries()
+    [Fact]
+    public async Task A_staging_file_still_open_does_not_fail_an_upload_that_was_stored()
     {
-        var data = new TheoryData<string, bool>();
+        await using var host = await StartAsync();
+        var browser = await host.ClaimAsync();
+        var epoch = await browser.EpochAsync();
+        var file = SyntheticFile.Png();
+        var id = await CaptureAsync(browser, "Synthetic words", file);
+        var upload = await SendPartsAsync(browser, epoch, file);
+        var data = host.Factory.Services.GetRequiredService<IConfiguration>()["Data:Directory"]!;
+        var folder = Assert.Single(
+            Directory.EnumerateDirectories(data, upload.ToString("N"), SearchOption.AllDirectories));
+
+        // As a part still being received from a phone that was stopped holds it.
+        await using (var held = new FileStream(Path.Combine(folder, "held.tmp"), FileMode.Create,
+            FileAccess.Write, FileShare.None))
+        {
+            var done = await BodyAsync(await CompleteAsync(browser, epoch, upload));
+            Assert.Equal("ready", done.GetProperty("state").GetString());
+        }
+
+        Assert.Equal("ready", await StateAsync(browser, id, file));
+    }
+
+    public static TheoryData<string, string> Boundaries()
+    {
+        var data = new TheoryData<string, string>();
         foreach (var point in new[]
         {
             FaultPoints.FilePartBeforeRename, FaultPoints.FileAssembled, FaultPoints.FilePreview,
             FaultPoints.FileBeforePublish, FaultPoints.FilePublished, FaultPoints.FileBeforeCommit,
         })
         {
-            data.Add(point, false);
-            data.Add(point, true);
+            data.Add(point, "full");
+            data.Add(point, "forbidden");
+            data.Add(point, "crash");
         }
 
         return data;
@@ -380,7 +406,7 @@ public sealed class FileTests(PostgresFixture postgres)
 
     [Theory]
     [MemberData(nameof(Boundaries))]
-    public async Task A_disk_or_permission_failure_never_leaves_a_file_ready(string point, bool forbidden)
+    public async Task A_disk_permission_or_crash_failure_never_leaves_a_file_ready(string point, string failure)
     {
         await using var host = await StartAsync();
         var browser = await host.ClaimAsync();
@@ -391,12 +417,16 @@ public sealed class FileTests(PostgresFixture postgres)
         var upload = reserved.GetProperty("uploadId").GetGuid();
         var parts = Parts(file.Content);
 
-        Exception Fault() => forbidden
-            ? new UnauthorizedAccessException("Injected: permission denied.")
-            : new IOException("Injected: no space left.");
+        var crash = failure == "crash";
+        Exception Fault() => failure switch
+        {
+            "full" => new IOException("Injected: no space left."),
+            "forbidden" => new UnauthorizedAccessException("Injected: permission denied."),
+            _ => new InvalidOperationException("Injected: the host stopped."),
+        };
 
-        // Twice over, which is as often as would quarantine a file that stopped the host.
-        for (var attempt = 0; attempt < 2; attempt++)
+        // A disk failure twice over, which is as often as would quarantine a file that stopped the host.
+        for (var attempt = 0; attempt < (crash ? 1 : 2); attempt++)
         {
             faults.Arm(point, Fault());
             var failed = point == FaultPoints.FilePartBeforeRename
@@ -413,7 +443,19 @@ public sealed class FileTests(PostgresFixture postgres)
                 failed = await CompleteAsync(browser, epoch, upload);
             }
 
-            await failed.AssertAsync(HttpStatusCode.ServiceUnavailable, "files.storage_failed");
+            if (crash)
+            {
+                Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+                // A host that stops cannot take back that it began to check the file.
+                await using var scope = host.Factory.Services.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<RecordsDbContext>().Uploads
+                    .ExecuteUpdateAsync(set => set.SetProperty(u => u.Checks, 1), Cancel);
+            }
+            else
+            {
+                await failed.AssertAsync(HttpStatusCode.ServiceUnavailable, "files.storage_failed");
+            }
+
             Assert.Equal("pending", await StateAsync(browser, id, file));
             await (await browser.Client.GetAsync($"/api/v1/attachments/{file.Id}/content", Cancel))
                 .AssertAsync(HttpStatusCode.Conflict, "file.not_ready");

@@ -215,11 +215,22 @@ public sealed class FileStore(string root, IFaultPoints faults)
 
     public FileStream? OpenPreview(string digest) => File.Exists(PreviewPath(digest)) ? Read(PreviewPath(digest)) : null;
 
+    /// <summary>
+    /// Tidying, which must not fail a request whose work is done. Windows will not delete a file that
+    /// is open, as one still is while a request from a sender who has gone is being given up on: what
+    /// stays is left for the sweep.
+    /// </summary>
     public void RemoveUpload(Guid upload)
     {
-        if (Directory.Exists(UploadFolder(upload)))
+        try
         {
-            Directory.Delete(UploadFolder(upload), recursive: true);
+            if (Directory.Exists(UploadFolder(upload)))
+            {
+                Directory.Delete(UploadFolder(upload), recursive: true);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
