@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M08 Files and attachments:** built and verified on 2026-12-27, open until CI passes.
+**M08 Files and attachments:** done on 2026-12-27. CI passes. M09 needs an approved plan.
 
 ## M08 delivered
 
