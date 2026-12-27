@@ -596,6 +596,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/{id}/planning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRecordPlanning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProjectMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files": {
         parameters: {
             query?: never;
@@ -920,6 +968,12 @@ export interface components {
             /** @default false */
             unpairDevices: boolean;
         };
+        ChecklistItemInfo: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            done: boolean;
+        };
         ClaimRequest: {
             setupCode: string;
             userName: string;
@@ -964,6 +1018,7 @@ export interface components {
             items?: null | components["schemas"]["CommandItem"][];
             /** Format: int64 */
             contentVersion?: null | number;
+            warnings?: null | string[];
         };
         ConfirmPasswordRequest: {
             password: string;
@@ -1083,7 +1138,7 @@ export interface components {
         /** @enum {unknown} */
         InboxState: "open" | "deferred" | "filed";
         /** @enum {unknown} */
-        ItemOutcome: "changed" | "unchanged" | "conflict" | "missing";
+        ItemOutcome: "changed" | "unchanged" | "conflict" | "missing" | "refused";
         JobView: {
             /** Format: uuid */
             id: string;
@@ -1214,6 +1269,82 @@ export interface components {
             address: string;
             adapter: string;
         };
+        ProjectCounts: {
+            /** Format: int32 */
+            open: number;
+            /** Format: int32 */
+            waiting: number;
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            cancelled: number;
+        };
+        ProjectInfo: {
+            status: components["schemas"]["ProjectState"];
+            outcome: string;
+            counts: components["schemas"]["ProjectCounts"];
+            /** Format: date */
+            targetDate?: null | string;
+        };
+        ProjectList: {
+            items: components["schemas"]["ProjectSummary"][];
+        };
+        ProjectMember: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            /** Format: int64 */
+            revision: number;
+            archived: boolean;
+            status?: null | components["schemas"]["TaskState"];
+            /** Format: int32 */
+            priority?: null | number;
+            /** Format: int32 */
+            estimateMinutes?: null | number;
+            /** Format: date */
+            due?: null | string;
+            /** Format: date */
+            planned?: null | string;
+            waitingReason?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            checklistDone: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            checklistTotal: number;
+        };
+        ProjectMembers: {
+            items: components["schemas"]["ProjectMember"][];
+        };
+        ProjectRef: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            status: components["schemas"]["ProjectState"];
+            closed: boolean;
+        };
+        /** @enum {unknown} */
+        ProjectState: "active" | "onHold" | "completed" | "cancelled";
+        ProjectSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            status: components["schemas"]["ProjectState"];
+            /** Format: int64 */
+            revision: number;
+            archived: boolean;
+            /** Format: int32 */
+            openCount: number;
+            /** Format: int32 */
+            waitingCount: number;
+            /** Format: date */
+            targetDate?: null | string;
+        };
         QuarantinedFile: {
             file: components["schemas"]["AttachmentInfo"];
             /** Format: uuid */
@@ -1253,6 +1384,13 @@ export interface components {
         RecordPage: {
             items: components["schemas"]["RecordSummary"][];
             nextCursor?: null | string;
+        };
+        RecordPlanning: {
+            project?: null | components["schemas"]["ProjectRef"];
+            /** Format: date */
+            due?: null | string;
+            task?: null | components["schemas"]["TaskInfo"];
+            contents?: null | components["schemas"]["ProjectInfo"];
         };
         RecordSummary: {
             /** Format: uuid */
@@ -1338,7 +1476,7 @@ export interface components {
          * @default none
          * @enum {unknown}
          */
-        SearchGroup: "none" | "kind" | "tag" | "state" | "month";
+        SearchGroup: "none" | "kind" | "tag" | "state" | "month" | "status" | "priority" | "project";
         SearchHighlight: {
             /** Format: int32 */
             start: number;
@@ -1369,6 +1507,12 @@ export interface components {
             snippet?: null | components["schemas"]["SearchExcerpt"];
             source?: null | string;
             group?: null | string;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            revision: number;
+            plan?: null | components["schemas"]["SearchPlan"];
         };
         /** @enum {unknown} */
         SearchMatch: "listed" | "id" | "exactTitle" | "titleStart" | "title" | "tag" | "text" | "wordForm" | "inside" | "earlierVersion" | "typo";
@@ -1377,6 +1521,31 @@ export interface components {
             index: components["schemas"]["SearchIndexStatus"];
             nextCursor?: null | string;
             pinned?: null | components["schemas"]["SearchItem"][];
+        };
+        SearchPlan: {
+            status?: null | string;
+            /** Format: int32 */
+            priority?: null | number;
+            /** Format: int32 */
+            estimateMinutes?: null | number;
+            /** Format: date */
+            due?: null | string;
+            /** Format: date */
+            planned?: null | string;
+            /** Format: uuid */
+            projectId?: null | string;
+            projectTitle?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            checklistDone: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            checklistTotal: number;
+            note?: null | string;
         };
         SearchRequest: {
             query?: null | string;
@@ -1396,7 +1565,7 @@ export interface components {
          * @default relevance
          * @enum {unknown}
          */
-        SearchSort: "relevance" | "updated" | "created" | "title";
+        SearchSort: "relevance" | "updated" | "created" | "title" | "priority" | "due" | "planned" | "estimate";
         /** @enum {unknown} */
         SearchState: "active" | "inbox" | "deferred" | "archived" | "trashed";
         SecurityEventView: {
@@ -1463,6 +1632,21 @@ export interface components {
         TagList: {
             items: components["schemas"]["TagInfo"][];
         };
+        TaskInfo: {
+            status: components["schemas"]["TaskState"];
+            checklist: components["schemas"]["ChecklistItemInfo"][];
+            /** Format: int32 */
+            priority?: null | number;
+            /** Format: int32 */
+            estimateMinutes?: null | number;
+            /** Format: date */
+            planned?: null | string;
+            waitingReason?: null | string;
+            /** Format: date-time */
+            completedAt?: null | string;
+        };
+        /** @enum {unknown} */
+        TaskState: "open" | "doing" | "waiting" | "done" | "cancelled";
         /** @enum {unknown} */
         ThemeChoice: "system" | "dark" | "light";
         UnlockRequest: {
@@ -1478,7 +1662,7 @@ export interface components {
             problem?: null | components["schemas"]["AttachmentProblem"];
         };
         /** @enum {unknown} */
-        ViewColumn: "kind" | "tags" | "state" | "source" | "created" | "updated";
+        ViewColumn: "kind" | "tags" | "state" | "source" | "created" | "updated" | "status" | "priority" | "estimate" | "due" | "planned" | "project";
         ViewDefinition: {
             query?: null | string;
             /** @default false */
@@ -2315,6 +2499,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LensList"];
+                };
+            };
+        };
+    };
+    getRecordPlanning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPlanning"];
+                };
+            };
+        };
+    };
+    getProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+        };
+    };
+    getProjectMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembers"];
                 };
             };
         };

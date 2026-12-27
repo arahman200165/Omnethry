@@ -15,13 +15,19 @@ internal sealed class FilterCompiler(
     IReadOnlyDictionary<Guid, IndexedTag> tags,
     IReadOnlyDictionary<string, Guid[]> lenses,
     DateTimeZone zone,
-    Instant now)
+    Instant now,
+    string table,
+    string owner,
+    IReadOnlySet<Guid> projects)
 {
     private const int Depth = 5;
     private const int Nodes = 50;
     private const int ValuesPerNode = 100;
 
-    public static readonly string[] Kinds = ["capture", "note", "task"];
+    public static readonly string[] Kinds = ["capture", "note", "task", "project"];
+    private static readonly string[] TaskStatuses = ["open", "doing", "waiting", "done", "cancelled"];
+    private static readonly string[] ProjectStatuses = ["active", "onHold", "completed", "cancelled"];
+    private static readonly string[] Priorities = ["p1", "p2", "p3", "p4", "none"];
     public static readonly string[] Lenses = ["work", "personal"];
 
     private int nodes;
@@ -106,6 +112,28 @@ internal sealed class FilterCompiler(
                 return Either(wanted.Select(v => One(v, ["any", "image", "pdf"]) == "any"
                     ? "cardinality(d.file_kinds) > 0"
                     : $"d.file_kinds @> {values.Texts([v])}"));
+            case "status":
+                return $"(d.kind = 'task' AND d.status = ANY({values.Texts(wanted.Select(v => One(v, TaskStatuses)))}))";
+            case "projectStatus":
+                var states = wanted.Select(v => One(v, ProjectStatuses));
+                return $"(d.kind = 'project' AND d.status = ANY({values.Texts(states)}))";
+            case "priority":
+                var ranks = wanted.Select(v => Array.IndexOf(Priorities, One(v, Priorities)) + 1).ToArray();
+                return $"(d.kind = 'task' AND d.rank = ANY({values.Add(ranks, NpgsqlDbType.Array | NpgsqlDbType.Integer)}))";
+            case "project":
+                return Either(wanted.Select(v => v == "none"
+                    ? "d.container_id IS NULL"
+                    : $"COALESCE(d.container_id = {values.Id(Project(v))}, false)"));
+            case "onHold":
+                var held = $"SELECT h.record_id FROM {table} h WHERE h.owner_id = {owner} "
+                    + "AND h.kind = 'project' AND h.status = 'onHold'";
+                return Either(wanted.Select(v => One(v, ["yes", "no"]) == "yes"
+                    ? $"COALESCE(d.container_id IN ({held}), false)"
+                    : $"(d.container_id IS NULL OR d.container_id NOT IN ({held}))"));
+            case "due":
+                return Days("d.due", wanted);
+            case "planned":
+                return Days("d.planned", wanted);
             case "created":
                 return Between("d.created_at", wanted);
             case "updated":
@@ -119,6 +147,31 @@ internal sealed class FilterCompiler(
 
     private static string One(string value, string[] known) =>
         known.Contains(value, StringComparer.Ordinal) ? value : throw Invalid("filter.value_invalid");
+
+    private Guid Project(string value) =>
+        Guid.TryParse(value, out var id) && projects.Contains(id) ? id : throw Invalid("filter.project_missing");
+
+    /// <summary>A first and last day, either of which may be left empty. Without a day, never.</summary>
+    private string Days(string column, IReadOnlyList<string> wanted)
+    {
+        if (wanted.Count != 2)
+        {
+            throw Invalid("filter.value_invalid");
+        }
+
+        List<string> conditions = [$"{column} < {values.Add(SearchIndexer.NoDate, NpgsqlDbType.Date)}"];
+        if (Day(wanted[0]) is { } from)
+        {
+            conditions.Add($"{column} >= {values.Add(from, NpgsqlDbType.Date)}");
+        }
+
+        if (Day(wanted[1]) is { } to)
+        {
+            conditions.Add($"{column} <= {values.Add(to, NpgsqlDbType.Date)}");
+        }
+
+        return $"({string.Join(" AND ", conditions)})";
+    }
 
     /// <summary>A tag and the tags under it.</summary>
     private IEnumerable<Guid> Under(string value)

@@ -40,7 +40,7 @@ public sealed record CaptureInfo(
     string? SourceTitle = null,
     string? SourceApp = null);
 
-/// <param name="Preview">The start of the captured text, or of a note's.</param>
+/// <param name="Preview">The start of the captured text, or of the record's own.</param>
 /// <param name="At">The time the list is sorted by.</param>
 public sealed record RecordSummary(
     Guid Id,
@@ -90,8 +90,12 @@ public sealed class RecordQueries
     private readonly KnowledgeQueries knowledge;
     private readonly FileQueries files;
 
-    public RecordQueries(RecordsDbContext database, IClock clock, KnowledgeQueries knowledge, FileQueries files)
+    private readonly TextKinds texts;
+
+    public RecordQueries(
+        RecordsDbContext database, IClock clock, KnowledgeQueries knowledge, FileQueries files, TextKinds texts)
     {
+        this.texts = texts;
         this.files = files;
         this.database = database;
         this.clock = clock;
@@ -111,8 +115,8 @@ public sealed class RecordQueries
             ?? throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
         var (r, c, e) = (found.record, found.capture, found.entry);
 
-        // A note's text stays while it is a capture again, but is not shown then.
-        var note = r.Kind == RecordsModule.NoteKind
+        // Text stays while the record is a capture again, but is not shown then.
+        var note = texts.Contains(r.Kind)
             ? await database.Notes.AsNoTracking().SingleOrDefaultAsync(n => n.EntityId == id, cancellationToken)
             : null;
         var tags = await knowledge.TagPathsAsync([id], cancellationToken);
@@ -266,7 +270,7 @@ public sealed class RecordQueries
     {
         var ids = rows.Take(size).Select(x => x.Record.Id).ToList();
         var tags = await knowledge.TagPathsAsync(ids, cancellationToken);
-        var notes = rows.Take(size).Where(x => x.Record.Kind == RecordsModule.NoteKind).Select(x => x.Record.Id)
+        var notes = rows.Take(size).Where(x => texts.Contains(x.Record.Kind)).Select(x => x.Record.Id)
             .ToList();
         var bodies = await database.Notes.Where(n => notes.Contains(n.EntityId))
             .Select(n => new { n.EntityId, Start = n.Body.Substring(0, Math.Min(n.Body.Length, PreviewLength)) })
@@ -286,7 +290,7 @@ public sealed class RecordQueries
         var items = rows.Take(size)
             .Select(x => new RecordSummary(
                 x.Record.Id, x.Record.Kind, x.Record.Title, x.Record.Revision, x.At.ToDateTimeOffset(),
-                bodies.TryGetValue(x.Record.Id, out var body) ? body : x.Preview, x.Source, Info(x.Entry, now),
+                bodies.TryGetValue(x.Record.Id, out var body) && body.Length > 0 ? body : x.Preview, x.Source, Info(x.Entry, now),
                 x.Record.ArchivedAt?.ToDateTimeOffset(), x.Record.TrashedAt?.ToDateTimeOffset(),
                 [.. tags[x.Record.Id]],
                 attached[x.Record.Id].Count(),

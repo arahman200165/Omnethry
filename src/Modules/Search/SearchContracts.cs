@@ -20,6 +20,12 @@ public enum SearchSort
     Updated,
     Created,
     Title,
+
+    /// <summary>Priority, then the smallest estimate, then the planned day, with blanks last.</summary>
+    Priority,
+    Due,
+    Planned,
+    Estimate,
 }
 
 public enum SearchGroup
@@ -31,6 +37,9 @@ public enum SearchGroup
 
     /// <summary>The month of the last change, or of creation when sorting by that.</summary>
     Month,
+    Status,
+    Priority,
+    Project,
 }
 
 /// <param name="Literal">Takes every character as text to find, with no quotes or other syntax.</param>
@@ -87,7 +96,25 @@ public enum SearchState
     Trashed,
 }
 
-/// <param name="Group">The heading it falls under, when grouping: a kind, state, tag path or month.</param>
+/// <summary>What planning says about a record that was found.</summary>
+/// <param name="Status">Of a task or a project.</param>
+/// <param name="Note">Why a task waits, or what a project is for.</param>
+public sealed record SearchPlan(
+    string? Status = null,
+    int? Priority = null,
+    int? EstimateMinutes = null,
+    DateOnly? Due = null,
+    DateOnly? Planned = null,
+    Guid? ProjectId = null,
+    string? ProjectTitle = null,
+    int ChecklistDone = 0,
+    int ChecklistTotal = 0,
+    string? Note = null);
+
+/// <param name="Group">
+/// The heading it falls under, when grouping: a kind, state, tag path, month, status, priority or
+/// project title.
+/// </param>
 public sealed record SearchItem(
     Guid Id,
     string Kind,
@@ -100,7 +127,9 @@ public sealed record SearchItem(
     IReadOnlyList<string> Tags,
     SearchExcerpt? Snippet = null,
     string? Source = null,
-    string? Group = null);
+    string? Group = null,
+    long Revision = 0,
+    SearchPlan? Plan = null);
 
 /// <param name="Building">Results may miss older records until this ends.</param>
 /// <param name="BuiltAt">When the index was last built from the records.</param>

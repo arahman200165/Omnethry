@@ -30,6 +30,9 @@ public sealed class StoredReceipt
     /// <summary>For a command that covers several records: what became of each, as JSON.</summary>
     public string? Items { get; init; }
 
+    /// <summary>Stable codes for parts of the request that could not be done.</summary>
+    public List<string>? Warnings { get; init; }
+
     public required Instant RecordedAt { get; init; }
 }
 

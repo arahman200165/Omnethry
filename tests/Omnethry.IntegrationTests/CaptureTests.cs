@@ -327,7 +327,9 @@ public sealed class CaptureTests(PostgresFixture postgres)
         Assert.Equal(("capture", Canary),
             (record.GetProperty("kind").GetString(), record.GetProperty("title").GetString()));
         Assert.Equal("open", record.GetProperty("inbox").GetProperty("state").GetString());
-        Assert.Equal(0, await TaskCountAsync(host));
+
+        // The task's details stay, unseen.
+        Assert.Equal(tasks, await TaskCountAsync(host));
 
         // And again, so that nothing of the first time is in the way.
         await BodyAsync(await browser.CommandAsync("record.convert", new { to = kind }, id, undone));

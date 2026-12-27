@@ -15,6 +15,12 @@ public enum ViewColumn
     Source,
     Created,
     Updated,
+    Status,
+    Priority,
+    Estimate,
+    Due,
+    Planned,
+    Project,
 }
 
 /// <summary>

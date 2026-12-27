@@ -15,7 +15,8 @@ public sealed record CommandReceipt(
     IReadOnlyList<Guid> EventIds,
     DateTimeOffset RecordedAt,
     IReadOnlyList<CommandItem>? Items = null,
-    long? ContentVersion = null);
+    long? ContentVersion = null,
+    IReadOnlyList<string>? Warnings = null);
 
 /// <summary>
 /// Applies a command once. A repeat of the same request returns the original receipt, and a
@@ -127,6 +128,7 @@ public sealed class CommandDispatcher(
                 ContentVersion = result.ContentVersion,
                 EventIds = [.. scope.EventIds],
                 Items = result.Items is null ? null : JsonSerializer.Serialize(result.Items, ItemJson),
+                Warnings = result.Warnings is null ? null : [.. result.Warnings],
                 RecordedAt = StoredTime.From(now),
             };
             database.Receipts.Add(receipt);
@@ -157,7 +159,8 @@ public sealed class CommandDispatcher(
         receipt.CommandId, receipt.Epoch, "applied", receipt.Revision, receipt.EventIds,
         receipt.RecordedAt.ToDateTimeOffset(),
         receipt.Items is null ? null : JsonSerializer.Deserialize<List<CommandItem>>(receipt.Items, ItemJson),
-        receipt.ContentVersion);
+        receipt.ContentVersion,
+        receipt.Warnings);
 
     private static readonly JsonSerializerOptions ItemJson = new(JsonSerializerDefaults.Web);
 

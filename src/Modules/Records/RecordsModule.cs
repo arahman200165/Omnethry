@@ -13,7 +13,10 @@ public static class RecordsModule
     {
         DependsOn = [new("operations"), new("search")],
         Schema = RecordsDbContext.Schema,
-        RecordKinds = [new(CaptureKind, Sensitivity.Ordinary), new(NoteKind, Sensitivity.Ordinary)],
+        RecordKinds =
+        [
+            new(CaptureKind, Sensitivity.Ordinary), new(NoteKind, Sensitivity.Ordinary) { HasText = true },
+        ],
         Commands =
         [
             ArchiveRecord.Name, UnarchiveRecord.Name, TrashRecord.Name, RestoreRecord.Name, SetRecordSensitivity.Name,
@@ -33,6 +36,9 @@ public static class RecordsModule
         services.AddScoped<ISearchSource, RecordSearchSource>();
         services.AddScoped<RecordRegistry>();
         services.AddScoped<IRecordRegistry>(provider => provider.GetRequiredService<RecordRegistry>());
+        services.AddScoped<IRecordReader, RecordReader>();
+        services.AddScoped<IRecordContent, RecordContent>();
+        services.AddSingleton<TextKinds>();
         services.AddScoped<ICommandHandler, ArchiveRecord>();
         services.AddScoped<ICommandHandler, UnarchiveRecord>();
         services.AddScoped<ICommandHandler, TrashRecord>();

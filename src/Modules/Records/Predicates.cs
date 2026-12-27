@@ -11,9 +11,12 @@ public static class Predicates
     /// <summary>What a link written in a note means.</summary>
     public const string References = "references";
 
+    /// <summary>What a second action means to the record it was made from.</summary>
+    public const string Derived = "derived-from";
+
     public static IReadOnlyList<string> All { get; } =
     [
-        References, "part-of", "supports", "depends-on", "documents", "paid-by", "located-in", "derived-from",
+        References, "part-of", "supports", "depends-on", "documents", "paid-by", "located-in", Derived,
         "supersedes",
     ];
 

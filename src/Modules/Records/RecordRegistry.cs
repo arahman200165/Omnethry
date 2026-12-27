@@ -41,8 +41,11 @@ internal sealed class RecordRegistry(
     IUnitOfWork unitOfWork,
     IEnumerable<ModuleManifest> modules,
     ISearchIndex search,
+    TextKinds texts,
     IClock clock) : IRecordRegistry
 {
+    internal bool HasText(string kind) => texts.Contains(kind);
+
     public Task<long> CreateAsync(NewRecord record, CommandContext context, CancellationToken cancellationToken)
     {
         var kind = modules.SelectMany(m => m.RecordKinds).SingleOrDefault(k => k.Name == record.Kind)
@@ -109,8 +112,41 @@ internal sealed class RecordRegistry(
 
             return changed.Count == 0
                 ? record.Revision
-                : await AcceptAsync(record, RecordEvents.Updated, changed, cancel);
+                : await AcceptAsync(record, RecordEvents.Updated, changed, cancel, change.References);
         }, cancellationToken);
+
+    public async Task<RecordHeader> HoldAsync(Guid id, CommandContext context, CancellationToken cancellationToken) =>
+        Header(await LockAsync(id, context, cancellationToken));
+
+    public Task<long> TouchAsync(Guid id, RecordChange change, CancellationToken cancellationToken) =>
+        AcceptAsync(Held(id), RecordEvents.Updated, change.ChangedFields, cancellationToken, change.References);
+
+    public Task<long> PutAwayAsync(Guid id, PutAway how, CancellationToken cancellationToken)
+    {
+        var record = Held(id);
+        var now = clock.GetCurrentInstant();
+        if (how == PutAway.Archive)
+        {
+            record.ArchivedAt = now;
+        }
+        else
+        {
+            record.TrashedAt = now;
+        }
+
+        return AcceptAsync(
+            record, how == PutAway.Archive ? RecordEvents.Archived : RecordEvents.Trashed, ["lifecycle"],
+            cancellationToken);
+    }
+
+    internal static RecordHeader Header(StoredRecord record) => new(
+        record.Id, record.Kind, record.Title, record.Revision, record.Sensitivity, record.ArchivedAt is not null,
+        record.TrashedAt is not null);
+
+    /// <summary>A record that <see cref="LockAsync"/> has read in this transaction.</summary>
+    private StoredRecord Held(Guid id) =>
+        database.Records.Local.SingleOrDefault(r => r.Id == id)
+        ?? throw new InvalidOperationException("The record is not held.");
 
     /// <summary>Holds the record until the transaction ends.</summary>
     internal async Task<StoredRecord> LockAsync(

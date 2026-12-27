@@ -74,13 +74,18 @@ public enum ItemOutcome
     Conflict,
 
     Missing,
+
+    /// <summary>The change does not apply to it.</summary>
+    Refused,
 }
 
 /// <param name="Revision">The subject's revision after the change, where it has one.</param>
 /// <param name="Items">One per record, for a command that covers several.</param>
 /// <param name="ContentVersion">The version of the subject's text, where it is counted apart.</param>
+/// <param name="Warnings">Stable codes for parts of the request that could not be done.</param>
 public sealed record CommandResult(
-    long? Revision = null, IReadOnlyList<CommandItem>? Items = null, long? ContentVersion = null);
+    long? Revision = null, IReadOnlyList<CommandItem>? Items = null, long? ContentVersion = null,
+    IReadOnlyList<string>? Warnings = null);
 
 /// <summary>Implemented by the module that owns the rows a command changes.</summary>
 public interface ICommandHandler

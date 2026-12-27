@@ -36,6 +36,11 @@ public sealed class StoredCapture
     public required Instant CapturedAt { get; init; }
 
     public required Instant ReceivedAt { get; init; }
+
+    /// <summary>The project asked for, whether or not it could be given. It recognises a repeat.</summary>
+    public Guid? ChosenProject { get; init; }
+
+    public LocalDate? ChosenDue { get; init; }
 }
 
 /// <summary>A record's place in the Inbox. It is independent of what kind of record it is.</summary>

@@ -11,15 +11,20 @@ internal sealed record CapturePayload(
     string? SourceTitle = null,
     string? SourceApp = null,
     IReadOnlyList<FileDeclaration>? Files = null,
-    string? Title = null);
+    string? Title = null,
+    Guid? ProjectId = null,
+    DateOnly? Due = null);
 
 /// <summary>
 /// Stores a capture once. The client chooses the record's ID, so a repeat of the same capture is
 /// recognised even when its receipt is gone or belongs to an earlier pairing.
 /// </summary>
 internal sealed class CreateCapture(
-    RecordsDbContext database, IRecordRegistry records, Attachments attachments, IClock clock)
-    : ICommandHandler
+    RecordsDbContext database,
+    IRecordRegistry records,
+    Attachments attachments,
+    IEnumerable<ICaptureExtension> extensions,
+    IClock clock) : ICommandHandler
 {
     public const string Name = "capture.create";
 
@@ -60,6 +65,8 @@ internal sealed class CreateCapture(
             SourceApp = sourceApp,
             CapturedAt = capturedAt,
             ReceivedAt = now,
+            ChosenProject = payload.ProjectId,
+            ChosenDue = payload.Due is { } day ? LocalDate.FromDateOnly(day) : null,
         });
         database.InboxEntries.Add(new InboxEntry { EntityId = id, OwnerId = context.ActorId, SurfacedAt = now });
         await database.SaveChangesAsync(cancellationToken);
@@ -67,7 +74,18 @@ internal sealed class CreateCapture(
         {
             await attachments.AddAsync(id, context.ActorId, files, withCapture: true, cancellationToken);
         }
-        return new CommandResult(created);
+
+        List<string> warnings = [];
+        if (payload is not { ProjectId: null, Due: null })
+        {
+            foreach (var extension in extensions)
+            {
+                warnings.AddRange(await extension.CapturedAsync(
+                    id, new CaptureChoices(payload.ProjectId, payload.Due), context, cancellationToken));
+            }
+        }
+
+        return new CommandResult(created, Warnings: warnings.Count > 0 ? warnings : null);
     }
 
     /// <summary>The revision of this very capture, if the host already has it.</summary>
@@ -92,6 +110,8 @@ internal sealed class CreateCapture(
             && found.Capture.CapturedAt == capturedAt
             && found.Capture.SourceTitle == sourceTitle
             && found.Capture.SourceApp == sourceApp
+            && found.Capture.ChosenProject == payload.ProjectId
+            && found.Capture.ChosenDue?.ToDateOnly() == payload.Due
                 ? found.Revision
                 : null;
     }
@@ -104,6 +124,11 @@ internal sealed class CreateCapture(
     private static void Validate(CapturePayload payload)
     {
         Attachments.Validate(payload.Files ?? []);
+        if (payload.Due is { Year: < 1900 or > 9000 })
+        {
+            throw RequestRefusedException.Field("due", "date.invalid");
+        }
+
         if (string.IsNullOrWhiteSpace(payload.Text) && payload.Files is not { Count: > 0 })
         {
             throw RequestRefusedException.Field("text", "text.required");

@@ -7,9 +7,15 @@ using Omnethry.Kernel;
 namespace Omnethry.Modules.Search;
 
 /// <summary>The only writer of the index tables.</summary>
-internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork unitOfWork, ISearchSource source)
-    : ISearchIndex
+internal sealed class SearchIndexer(
+    NpgsqlConnection connection,
+    IUnitOfWork unitOfWork,
+    ISearchSource source,
+    IEnumerable<ISearchContributor> contributors) : ISearchIndex
 {
+    /// <summary>Stands for no date, so that sorting puts it last.</summary>
+    public static readonly LocalDate NoDate = new(9999, 12, 31);
+
     /// <summary>A shorter fragment is matched only where it begins a word.</summary>
     public const int ShortestInside = 3;
 
@@ -80,10 +86,21 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
         var records = await source.ReadAsync(
             ids, before.ToDictionary(b => b.Key, b => b.Value.Version), cancellationToken);
 
+        var facets = new Dictionary<Guid, SearchFacets>();
+        var kinds = records.Select(r => new RecordKindOf(r.Id, r.Kind)).ToList();
+        foreach (var contributor in contributors)
+        {
+            foreach (var (id, added) in await contributor.ReadAsync(kinds, cancellationToken))
+            {
+                facets[id] = added;
+            }
+        }
+
         await using var batch = new NpgsqlBatch(connection);
         foreach (var record in records)
         {
-            batch.BatchCommands.Add(Upsert(name, record, before.GetValueOrDefault(record.Id)));
+            batch.BatchCommands.Add(Upsert(
+                name, record, facets.GetValueOrDefault(record.Id), before.GetValueOrDefault(record.Id)));
         }
 
         var gone = ids.Except(records.Select(r => r.Id)).ToArray();
@@ -133,10 +150,12 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
         return past;
     }
 
-    private static NpgsqlBatchCommand Upsert(string table, SearchableRecord record, (string Words, long Version) before)
+    private static NpgsqlBatchCommand Upsert(
+        string table, SearchableRecord record, SearchFacets? facets, (string Words, long Version) before)
     {
         var title = SearchText.Words(record.Title);
-        var parts = record.Details.Prepend(record.Text).Where(p => p.Length > 0).ToList();
+        var parts = record.Details.Concat(facets?.Details ?? []).Prepend(record.Text).Where(p => p.Length > 0)
+            .ToList();
 
         // Each part ends with a mark that no word holds, so that a phrase cannot run across two.
         var words = string.Join(
@@ -163,9 +182,11 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
             INSERT INTO {table}
                 (record_id, owner_id, kind, sensitivity, created_at, updated_at, archived, trashed, inbox_open,
                  inbox_at, source, title, title_words, body, words, past_words, history_words, history_version,
-                 tag_ids, title_vector, text_vector, stem_vector, file_kinds)
+                 tag_ids, title_vector, text_vector, stem_vector, file_kinds, revision, status, rank, estimate,
+                 due, planned, container_id, steps_done, steps_total, note)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-                to_tsvector('simple', $13), to_tsvector('simple', $15), to_tsvector('english', $15), $20)
+                to_tsvector('simple', $13), to_tsvector('simple', $15), to_tsvector('english', $15), $20, $21,
+                $22, $23, $24, $25, $26, $27, $28, $29, $30)
             ON CONFLICT (record_id) DO UPDATE SET
                 owner_id = excluded.owner_id, kind = excluded.kind, sensitivity = excluded.sensitivity,
                 created_at = excluded.created_at, updated_at = excluded.updated_at, archived = excluded.archived,
@@ -175,7 +196,10 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
                 history_words = excluded.history_words, history_version = excluded.history_version,
                 tag_ids = excluded.tag_ids, title_vector = excluded.title_vector,
                 text_vector = excluded.text_vector, stem_vector = excluded.stem_vector,
-                file_kinds = excluded.file_kinds
+                file_kinds = excluded.file_kinds, revision = excluded.revision, status = excluded.status,
+                rank = excluded.rank, estimate = excluded.estimate, due = excluded.due,
+                planned = excluded.planned, container_id = excluded.container_id,
+                steps_done = excluded.steps_done, steps_total = excluded.steps_total, note = excluded.note
             """);
         var values = command.Parameters;
         values.Add(new NpgsqlParameter<Guid> { TypedValue = record.Id });
@@ -198,6 +222,17 @@ internal sealed class SearchIndexer(NpgsqlConnection connection, IUnitOfWork uni
         values.Add(new NpgsqlParameter<long> { TypedValue = version });
         values.Add(new NpgsqlParameter<Guid[]> { TypedValue = [.. record.TagIds] });
         values.Add(new NpgsqlParameter<string[]> { TypedValue = [.. record.FileKinds] });
+        values.Add(new NpgsqlParameter<long> { TypedValue = record.Revision });
+        values.Add(Nullable(facets?.Status, NpgsqlDbType.Text));
+        var rank = record.Kind == "task" ? facets?.Priority ?? 5 : 9;
+        values.Add(new NpgsqlParameter<int> { TypedValue = rank });
+        values.Add(new NpgsqlParameter<int> { TypedValue = facets?.EstimateMinutes ?? int.MaxValue });
+        values.Add(new NpgsqlParameter<LocalDate> { TypedValue = facets?.Due ?? NoDate });
+        values.Add(new NpgsqlParameter<LocalDate> { TypedValue = facets?.Planned ?? NoDate });
+        values.Add(Nullable(facets?.ContainerId, NpgsqlDbType.Uuid));
+        values.Add(new NpgsqlParameter<int> { TypedValue = facets?.StepsDone ?? 0 });
+        values.Add(new NpgsqlParameter<int> { TypedValue = facets?.StepsTotal ?? 0 });
+        values.Add(Nullable(facets?.Note, NpgsqlDbType.Text));
         return command;
     }
 

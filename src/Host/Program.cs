@@ -138,6 +138,7 @@ api.MapAuth();
 api.MapOwner();
 api.MapDevices();
 api.MapRecords();
+api.MapPlanning();
 api.MapFiles();
 api.MapSearch();
 api.MapHistory();

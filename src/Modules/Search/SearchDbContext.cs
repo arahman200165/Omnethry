@@ -55,6 +55,31 @@ internal abstract class IndexRow
     /// <summary>The kinds of file the record has.</summary>
     public required string[] FileKinds { get; init; }
 
+    public long Revision { get; init; }
+
+    public string? Status { get; init; }
+
+    /// <summary>1 to 4 for a priority, 5 for a task without one, 9 for what is not a task.</summary>
+    public int Rank { get; init; }
+
+    /// <summary>
+    /// The largest number, or the last day, where there is none, so that sorting puts those last
+    /// and can follow an index.
+    /// </summary>
+    public int Estimate { get; init; }
+
+    public LocalDate Due { get; init; }
+
+    public LocalDate Planned { get; init; }
+
+    public Guid? ContainerId { get; init; }
+
+    public int StepsDone { get; init; }
+
+    public int StepsTotal { get; init; }
+
+    public string? Note { get; init; }
+
     public required NpgsqlTsVector TitleVector { get; init; }
 
     public required NpgsqlTsVector TextVector { get; init; }
@@ -211,6 +236,14 @@ public sealed class SearchDbContext(DbContextOptions<SearchDbContext> options) :
         entity.HasIndex(r => r.TitleVector).HasMethod("gin");
         entity.HasIndex(r => r.TextVector).HasMethod("gin");
         entity.HasIndex(r => r.StemVector).HasMethod("gin");
+        entity.Property(r => r.Rank).HasDefaultValue(9);
+        entity.Property(r => r.Estimate).HasDefaultValue(int.MaxValue);
+        entity.Property(r => r.Due).HasDefaultValueSql("'9999-12-31'");
+        entity.Property(r => r.Planned).HasDefaultValueSql("'9999-12-31'");
+
+        // The order tasks are listed in.
+        entity.HasIndex(r => new { r.OwnerId, r.Rank, r.Estimate, r.Planned, r.RecordId });
+        entity.HasIndex(r => r.ContainerId);
     }
 }
 

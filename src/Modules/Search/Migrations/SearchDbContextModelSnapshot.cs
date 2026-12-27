@@ -41,9 +41,25 @@ namespace Omnethry.Modules.Search.Migrations
                         .HasColumnType("text")
                         .HasColumnName("body");
 
+                    b.Property<Guid?>("ContainerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("container_id");
+
                     b.Property<Instant>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<LocalDate>("Due")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasColumnName("due")
+                        .HasDefaultValueSql("'9999-12-31'");
+
+                    b.Property<int>("Estimate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(2147483647)
+                        .HasColumnName("estimate");
 
                     b.PrimitiveCollection<string[]>("FileKinds")
                         .IsRequired()
@@ -74,6 +90,10 @@ namespace Omnethry.Modules.Search.Migrations
                         .HasColumnType("text")
                         .HasColumnName("kind");
 
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
@@ -82,6 +102,22 @@ namespace Omnethry.Modules.Search.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("past_words");
+
+                    b.Property<LocalDate>("Planned")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasColumnName("planned")
+                        .HasDefaultValueSql("'9999-12-31'");
+
+                    b.Property<int>("Rank")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(9)
+                        .HasColumnName("rank");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
 
                     b.Property<string>("Sensitivity")
                         .IsRequired()
@@ -92,10 +128,22 @@ namespace Omnethry.Modules.Search.Migrations
                         .HasColumnType("text")
                         .HasColumnName("source");
 
+                    b.Property<string>("Status")
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
                     b.Property<NpgsqlTsVector>("StemVector")
                         .IsRequired()
                         .HasColumnType("tsvector")
                         .HasColumnName("stem_vector");
+
+                    b.Property<int>("StepsDone")
+                        .HasColumnType("integer")
+                        .HasColumnName("steps_done");
+
+                    b.Property<int>("StepsTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("steps_total");
 
                     b.PrimitiveCollection<Guid[]>("TagIds")
                         .IsRequired()
@@ -137,6 +185,9 @@ namespace Omnethry.Modules.Search.Migrations
 
                     b.HasKey("RecordId")
                         .HasName("pk_document_a");
+
+                    b.HasIndex("ContainerId")
+                        .HasDatabaseName("ix_document_a_container_id");
 
                     b.HasIndex("FileKinds")
                         .HasDatabaseName("ix_document_a_file_kinds");
@@ -181,6 +232,9 @@ namespace Omnethry.Modules.Search.Migrations
                     b.HasIndex("OwnerId", "UpdatedAt", "RecordId")
                         .HasDatabaseName("ix_document_a_owner_id_updated_at_record_id");
 
+                    b.HasIndex("OwnerId", "Rank", "Estimate", "Planned", "RecordId")
+                        .HasDatabaseName("ix_document_a_owner_id_rank_estimate_planned_record_id");
+
                     b.HasIndex(new[] { "TitleWords" }, "title_near_a")
                         .HasDatabaseName("ix_document_a_title_near");
 
@@ -210,9 +264,25 @@ namespace Omnethry.Modules.Search.Migrations
                         .HasColumnType("text")
                         .HasColumnName("body");
 
+                    b.Property<Guid?>("ContainerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("container_id");
+
                     b.Property<Instant>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<LocalDate>("Due")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasColumnName("due")
+                        .HasDefaultValueSql("'9999-12-31'");
+
+                    b.Property<int>("Estimate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(2147483647)
+                        .HasColumnName("estimate");
 
                     b.PrimitiveCollection<string[]>("FileKinds")
                         .IsRequired()
@@ -243,6 +313,10 @@ namespace Omnethry.Modules.Search.Migrations
                         .HasColumnType("text")
                         .HasColumnName("kind");
 
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
@@ -251,6 +325,22 @@ namespace Omnethry.Modules.Search.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("past_words");
+
+                    b.Property<LocalDate>("Planned")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasColumnName("planned")
+                        .HasDefaultValueSql("'9999-12-31'");
+
+                    b.Property<int>("Rank")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(9)
+                        .HasColumnName("rank");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
 
                     b.Property<string>("Sensitivity")
                         .IsRequired()
@@ -261,10 +351,22 @@ namespace Omnethry.Modules.Search.Migrations
                         .HasColumnType("text")
                         .HasColumnName("source");
 
+                    b.Property<string>("Status")
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
                     b.Property<NpgsqlTsVector>("StemVector")
                         .IsRequired()
                         .HasColumnType("tsvector")
                         .HasColumnName("stem_vector");
+
+                    b.Property<int>("StepsDone")
+                        .HasColumnType("integer")
+                        .HasColumnName("steps_done");
+
+                    b.Property<int>("StepsTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("steps_total");
 
                     b.PrimitiveCollection<Guid[]>("TagIds")
                         .IsRequired()
@@ -306,6 +408,9 @@ namespace Omnethry.Modules.Search.Migrations
 
                     b.HasKey("RecordId")
                         .HasName("pk_document_b");
+
+                    b.HasIndex("ContainerId")
+                        .HasDatabaseName("ix_document_b_container_id");
 
                     b.HasIndex("FileKinds")
                         .HasDatabaseName("ix_document_b_file_kinds");
@@ -349,6 +454,9 @@ namespace Omnethry.Modules.Search.Migrations
 
                     b.HasIndex("OwnerId", "UpdatedAt", "RecordId")
                         .HasDatabaseName("ix_document_b_owner_id_updated_at_record_id");
+
+                    b.HasIndex("OwnerId", "Rank", "Estimate", "Planned", "RecordId")
+                        .HasDatabaseName("ix_document_b_owner_id_rank_estimate_planned_record_id");
 
                     b.HasIndex(new[] { "TitleWords" }, "title_near_b")
                         .HasDatabaseName("ix_document_b_title_near");

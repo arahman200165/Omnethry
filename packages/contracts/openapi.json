@@ -1008,6 +1008,88 @@
         }
       }
     },
+    "/api/v1/records/{id}/planning": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "getRecordPlanning",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPlanning"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "getProjects",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{id}/items": {
+      "get": {
+        "tags": [
+          "Planning"
+        ],
+        "operationId": "getProjectMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectMembers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files": {
       "get": {
         "tags": [
@@ -1730,6 +1812,26 @@
           }
         }
       },
+      "ChecklistItemInfo": {
+        "required": [
+          "id",
+          "text",
+          "done"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
       "ClaimRequest": {
         "required": [
           "setupCode",
@@ -1886,6 +1988,15 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -2337,7 +2448,8 @@
           "changed",
           "unchanged",
           "conflict",
-          "missing"
+          "missing",
+          "refused"
         ]
       },
       "JobView": {
@@ -2842,6 +2954,248 @@
           }
         }
       },
+      "ProjectCounts": {
+        "required": [
+          "open",
+          "waiting",
+          "done",
+          "cancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ProjectInfo": {
+        "required": [
+          "status",
+          "outcome",
+          "counts"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ProjectState"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ProjectCounts"
+          },
+          "targetDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "ProjectList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummary"
+            }
+          }
+        }
+      },
+      "ProjectMember": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "revision",
+          "archived"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TaskState"
+              }
+            ]
+          },
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "estimateMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "due": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "planned": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "waitingReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checklistDone": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "checklistTotal": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "ProjectMembers": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectMember"
+            }
+          }
+        }
+      },
+      "ProjectRef": {
+        "required": [
+          "id",
+          "title",
+          "status",
+          "closed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectState"
+          },
+          "closed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProjectState": {
+        "enum": [
+          "active",
+          "onHold",
+          "completed",
+          "cancelled"
+        ]
+      },
+      "ProjectSummary": {
+        "required": [
+          "id",
+          "title",
+          "status",
+          "revision",
+          "archived",
+          "openCount",
+          "waitingCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectState"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "openCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waitingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "QuarantinedFile": {
         "required": [
           "file",
@@ -3016,6 +3370,48 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "RecordPlanning": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectRef"
+              }
+            ]
+          },
+          "due": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "task": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TaskInfo"
+              }
+            ]
+          },
+          "contents": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectInfo"
+              }
             ]
           }
         }
@@ -3316,7 +3712,10 @@
           "kind",
           "tag",
           "state",
-          "month"
+          "month",
+          "status",
+          "priority",
+          "project"
         ],
         "default": "none"
       },
@@ -3433,6 +3832,21 @@
               "null",
               "string"
             ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SearchPlan"
+              }
+            ]
           }
         }
       },
@@ -3481,6 +3895,74 @@
             "items": {
               "$ref": "#/components/schemas/SearchItem"
             }
+          }
+        }
+      },
+      "SearchPlan": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "estimateMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "due": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "planned": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "projectTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checklistDone": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "checklistTotal": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3547,7 +4029,11 @@
           "relevance",
           "updated",
           "created",
-          "title"
+          "title",
+          "priority",
+          "due",
+          "planned",
+          "estimate"
         ],
         "default": "relevance"
       },
@@ -3785,6 +4271,67 @@
           }
         }
       },
+      "TaskInfo": {
+        "required": [
+          "status",
+          "checklist"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemInfo"
+            }
+          },
+          "priority": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "estimateMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "planned": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "waitingReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskState": {
+        "enum": [
+          "open",
+          "doing",
+          "waiting",
+          "done",
+          "cancelled"
+        ]
+      },
       "ThemeChoice": {
         "enum": [
           "system",
@@ -3855,7 +4402,13 @@
           "state",
           "source",
           "created",
-          "updated"
+          "updated",
+          "status",
+          "priority",
+          "estimate",
+          "due",
+          "planned",
+          "project"
         ]
       },
       "ViewDefinition": {
@@ -3948,6 +4501,9 @@
     },
     {
       "name": "Records"
+    },
+    {
+      "name": "Planning"
     },
     {
       "name": "Files"

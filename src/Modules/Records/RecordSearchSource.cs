@@ -6,7 +6,8 @@ using Omnethry.Kernel;
 namespace Omnethry.Modules.Records;
 
 /// <summary>What the search index reads about records, tags and lenses.</summary>
-internal sealed class RecordSearchSource(RecordsDbContext database, KnowledgeQueries knowledge) : ISearchSource
+internal sealed class RecordSearchSource(RecordsDbContext database, KnowledgeQueries knowledge, TextKinds texts)
+    : ISearchSource
 {
     public async Task<IReadOnlyList<SearchableRecord>> ReadAsync(
         IReadOnlyCollection<Guid> ids, IReadOnlyDictionary<Guid, long> versionsAfter,
@@ -30,8 +31,8 @@ internal sealed class RecordSearchSource(RecordsDbContext database, KnowledgeQue
                 .ToListAsync(cancellationToken))
             .ToLookup(a => a.EntityId);
 
-        // A note turned back into a capture keeps its text unseen, so neither it nor its history is found.
-        var notes = records.Where(r => r.Kind == RecordsModule.NoteKind).Select(r => r.Id).ToArray();
+        // Text kept while a record is a capture again is unseen, so neither it nor its history is found.
+        var notes = records.Where(r => texts.Contains(r.Kind)).Select(r => r.Id).ToArray();
         var bodies = await database.Notes.AsNoTracking().Where(n => notes.Contains(n.EntityId))
             .ToDictionaryAsync(n => n.EntityId, n => n.Body, cancellationToken);
         var versions = await VersionsAsync(notes, versionsAfter, cancellationToken);
@@ -42,13 +43,13 @@ internal sealed class RecordSearchSource(RecordsDbContext database, KnowledgeQue
             {
                 var capture = captures.GetValueOrDefault(record.Id);
                 var entry = entries.GetValueOrDefault(record.Id);
-                var isNote = record.Kind == RecordsModule.NoteKind;
+                var isNote = texts.Contains(record.Kind);
                 var text = isNote ? Plain(bodies.GetValueOrDefault(record.Id, string.Empty)) : capture?.Text;
 
                 List<string> details = [];
                 if (capture is not null)
                 {
-                    // A note may have been rewritten since; what was first captured still finds it.
+                    // The text may have been rewritten since; what was first captured still finds it.
                     if (isNote && capture.Text != bodies.GetValueOrDefault(record.Id))
                     {
                         details.Add(capture.Text);
@@ -73,6 +74,7 @@ internal sealed class RecordSearchSource(RecordsDbContext database, KnowledgeQue
                 {
                     Archived = record.ArchivedAt is not null,
                     Trashed = record.TrashedAt is not null,
+                    Revision = record.Revision,
                     InboxOpen = entry?.Open,
                     InboxAt = entry?.SurfacedAt,
                     Source = capture is null ? null : capture.Source.ToString().ToLowerInvariant(),

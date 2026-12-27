@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
+using NodaTime.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Omnethry.Kernel;
@@ -116,7 +117,15 @@ public sealed class SearchQueries
         var tags = await database.Tags.AsNoTracking().Where(t => t.OwnerId == ownerId)
             .ToDictionaryAsync(t => t.Id, cancellationToken);
         var lenses = FilterCompiler.LensesIn(filter).ToDictionary(l => l, _ => Array.Empty<Guid>());
-        new FilterCompiler(new SqlValues(), tags, lenses, DateTimeZone.Utc, clock.GetCurrentInstant())
+        var active = await database.State.AsNoTracking().Select(s => s.Active).SingleAsync(cancellationToken);
+        var rows = active == "a"
+            ? database.Set<IndexRowA>().Where(r => r.OwnerId == ownerId && r.Kind == "project").Select(r => r.RecordId)
+            : database.Set<IndexRowB>().Where(r => r.OwnerId == ownerId && r.Kind == "project").Select(r => r.RecordId);
+        var projects = (await rows.ToListAsync(cancellationToken)).ToHashSet();
+        var values = new SqlValues();
+        new FilterCompiler(
+                values, tags, lenses, DateTimeZone.Utc, clock.GetCurrentInstant(), SearchIndexer.Table(active),
+                values.Id(ownerId), projects)
             .Compile(filter);
     }
 
@@ -136,10 +145,25 @@ public sealed class SearchQueries
             }
         }
 
+        var projects = new HashSet<Guid>();
+        if (request.Filter is not null)
+        {
+            await using var command = new NpgsqlCommand(
+                $"SELECT record_id FROM {SearchIndexer.Table(table)} WHERE owner_id = $1 AND kind = 'project'",
+                connection);
+            command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = ownerId });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                projects.Add(reader.GetGuid(0));
+            }
+        }
+
         var values = new SqlValues();
         var now = clock.GetCurrentInstant();
-        var compiler = new FilterCompiler(values, tags, lenses, zone, now);
         var owner = values.Id(ownerId);
+        var compiler = new FilterCompiler(
+            values, tags, lenses, zone, now, SearchIndexer.Table(table), owner, projects);
         List<string> scope = [$"d.owner_id = {owner}"];
         if (request.Filter is { } filter)
         {
@@ -558,6 +582,24 @@ public sealed class SearchQueries
 
             switch (request.Sort)
             {
+                case SearchSort.Priority:
+                    keys.Add(new Key("d.rank", false, NpgsqlDbType.Integer));
+                    keys.Add(new Key("d.estimate", false, NpgsqlDbType.Integer));
+                    keys.Add(new Key("d.planned", false, NpgsqlDbType.Date));
+                    keys.Add(new Key("d.record_id", false, NpgsqlDbType.Uuid));
+                    break;
+                case SearchSort.Due:
+                    keys.Add(new Key("d.due", false, NpgsqlDbType.Date));
+                    keys.Add(new Key("d.record_id", false, NpgsqlDbType.Uuid));
+                    break;
+                case SearchSort.Planned:
+                    keys.Add(new Key("d.planned", false, NpgsqlDbType.Date));
+                    keys.Add(new Key("d.record_id", false, NpgsqlDbType.Uuid));
+                    break;
+                case SearchSort.Estimate:
+                    keys.Add(new Key("d.estimate", false, NpgsqlDbType.Integer));
+                    keys.Add(new Key("d.record_id", false, NpgsqlDbType.Uuid));
+                    break;
                 case SearchSort.Created:
                     keys.Add(new Key("d.created_at", true, NpgsqlDbType.TimestampTz));
                     keys.Add(new Key("d.record_id", true, NpgsqlDbType.Uuid));
@@ -584,9 +626,20 @@ public sealed class SearchQueries
                 "(CASE WHEN d.trashed THEN '4' WHEN d.archived THEN '3' "
                 + $"WHEN d.inbox_open IS TRUE AND d.inbox_at > {values.Add(now, NpgsqlDbType.TimestampTz)} THEN '2' "
                 + "WHEN d.inbox_open IS TRUE THEN '1' ELSE '0' END)",
-            // A record shows once, under the first of its tags, with the untagged last.
+            // A record shows once, under the first of its tags, with the untagged last. The leading
+            // digit says which, as no character reliably sorts after every other.
             SearchGroup.Tag =>
-                @"COALESCE((SELECT min(t.path) FROM search.tag t WHERE t.id = ANY(d.tag_ids)), U&'\+10FFFF')",
+                "COALESCE('0' || (SELECT min(t.path) FROM search.tag t WHERE t.id = ANY(d.tag_ids)), '1')",
+            // What is being done comes first, then what can be, then what cannot yet.
+            SearchGroup.Status =>
+                "(CASE d.status WHEN 'doing' THEN '1' WHEN 'open' THEN '2' WHEN 'waiting' THEN '3' "
+                + "WHEN 'done' THEN '4' WHEN 'cancelled' THEN '5' WHEN 'active' THEN '6' WHEN 'onHold' THEN '7' "
+                + "WHEN 'completed' THEN '8' ELSE '9' END)",
+            SearchGroup.Priority => "d.rank::text",
+            // By title, then by project, so that two of one title stay apart; what has none comes last.
+            SearchGroup.Project =>
+                $"COALESCE((SELECT '0' || lower(left(g.title, 200)) || chr(1) || g.record_id || chr(1) || g.title "
+                + $"FROM {table} g WHERE g.record_id = d.container_id AND {Shown("g")}), '1')",
             _ => $"to_char({(request.Sort == SearchSort.Created ? "d.created_at" : "d.updated_at")} "
                 + $"AT TIME ZONE {values.Text(zone.Id)}, 'YYYY-MM')",
         };
@@ -601,9 +654,32 @@ public sealed class SearchQueries
                 "1" => "inbox",
                 _ => "active",
             },
-            SearchGroup.Tag => raw == "\U0010FFFF" ? string.Empty : raw,
+            SearchGroup.Tag => raw == "1" ? string.Empty : raw?[1..],
+            SearchGroup.Status => raw switch
+            {
+                "1" => "doing",
+                "2" => "open",
+                "3" => "waiting",
+                "4" => "done",
+                "5" => "cancelled",
+                "6" => "active",
+                "7" => "onHold",
+                "8" => "completed",
+                _ => string.Empty,
+            },
+            SearchGroup.Priority => raw switch
+            {
+                "5" => "none",
+                "9" => string.Empty,
+                _ => "p" + raw,
+            },
+            SearchGroup.Project => raw == "1" ? string.Empty : raw?[(raw.LastIndexOf('\u0001') + 1)..],
             _ => raw,
         };
+
+        /// <summary>A restricted project's title is not shown unless restricted records are asked for.</summary>
+        private string Shown(string alias) =>
+            request.IncludeRestricted ? "true" : $"{alias}.sensitivity <> 'restricted'";
 
         /// <summary>The condition for coming after the row these keys were taken from.</summary>
         private string After(IReadOnlyList<Key> keys, string[] last)
@@ -638,10 +714,12 @@ public sealed class SearchQueries
                         Instant.FromUnixTimeTicks(long.Parse(value, CultureInfo.InvariantCulture)),
                     NpgsqlDbType.Uuid => Guid.ParseExact(value, "D"),
                     NpgsqlDbType.Integer => int.Parse(value, CultureInfo.InvariantCulture),
+                    NpgsqlDbType.Date => LocalDatePattern.Iso.Parse(value).GetValueOrThrow(),
                     _ => value,
                 };
             }
-            catch (Exception exception) when (exception is FormatException or OverflowException or ArgumentException)
+            catch (Exception exception) when (exception is FormatException or OverflowException or ArgumentException
+                or UnparsableValueException)
             {
                 throw RequestRefusedException.Field("cursor", "cursor.invalid");
             }
@@ -668,7 +746,10 @@ public sealed class SearchQueries
                 SELECT d.record_id, d.kind, d.title, d.sensitivity, d.created_at, d.updated_at, d.archived, d.trashed,
                     d.inbox_open, d.inbox_at, d.source, d.tag_ids,
                     substring(d.body from {start} for {SnippetRead}), {start} > 1,
-                    {heading ?? "NULL"}, {tier ?? "0"}, {TitleKey}
+                    {heading ?? "NULL"}, {tier ?? "0"}, {TitleKey},
+                    d.revision, d.status, d.rank, d.estimate, d.due, d.planned, d.container_id,
+                    (SELECT c.title FROM {table} c WHERE c.record_id = d.container_id AND {Shown("c")}),
+                    d.steps_done, d.steps_total, d.note
                 FROM {source} d
                 WHERE {where}
                 ORDER BY {order}
@@ -713,13 +794,19 @@ public sealed class SearchQueries
                         .OfType<string>().Order(StringComparer.OrdinalIgnoreCase)],
                     Excerpts.Piece(reader.GetString(12), terms, reader.GetBoolean(13)),
                     reader.IsDBNull(10) ? null : reader.GetString(10),
-                    HeadingName(group));
+                    HeadingName(group),
+                    reader.GetInt64(17),
+                    Plan(reader));
 
                 var last = keys.Select(key => key.Sql switch
                 {
                     "d.updated_at" => Ticks(updated),
                     "d.created_at" => Ticks(created),
                     "d.record_id" => id.ToString(),
+                    "d.rank" => reader.GetInt32(19).ToString(CultureInfo.InvariantCulture),
+                    "d.estimate" => reader.GetInt32(20).ToString(CultureInfo.InvariantCulture),
+                    "d.due" => LocalDatePattern.Iso.Format(reader.GetFieldValue<LocalDate>(21)),
+                    "d.planned" => LocalDatePattern.Iso.Format(reader.GetFieldValue<LocalDate>(22)),
                     TitleKey => reader.GetString(16),
                     _ when key.Sql == tier => level.ToString(CultureInfo.InvariantCulture),
                     _ => group!,
@@ -728,6 +815,29 @@ public sealed class SearchQueries
             }
 
             return rows;
+        }
+
+        private static SearchPlan? Plan(NpgsqlDataReader reader)
+        {
+            var status = reader.IsDBNull(18) ? null : reader.GetString(18);
+            var rank = reader.GetInt32(19);
+            var estimate = reader.GetInt32(20);
+            var due = reader.GetFieldValue<LocalDate>(21);
+            var planned = reader.GetFieldValue<LocalDate>(22);
+            var project = reader.IsDBNull(23) ? (Guid?)null : reader.GetGuid(23);
+            return status is null && project is null && due == SearchIndexer.NoDate
+                ? null
+                : new SearchPlan(
+                    status,
+                    rank is >= 1 and <= 4 ? rank : null,
+                    estimate == int.MaxValue ? null : estimate,
+                    due == SearchIndexer.NoDate ? null : due.ToDateOnly(),
+                    planned == SearchIndexer.NoDate ? null : planned.ToDateOnly(),
+                    project,
+                    reader.IsDBNull(24) ? null : reader.GetString(24),
+                    reader.GetInt32(25),
+                    reader.GetInt32(26),
+                    reader.IsDBNull(27) ? null : reader.GetString(27));
         }
 
         private static string Ticks(Instant instant) =>

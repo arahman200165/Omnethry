@@ -35,9 +35,13 @@ internal abstract class RecordStateCommand(RecordRegistry records) : ICommandHan
             throw RequestRefusedException.RevisionConflict(record.Id, record.Revision);
         }
 
+        await CheckAsync(record, cancellationToken);
         Apply(command, record);
         return new CommandResult(await records.AcceptAsync(record, EventKind, Changed, cancellationToken));
     }
+
+    /// <summary>Refuses what another module says may not happen.</summary>
+    protected virtual Task CheckAsync(StoredRecord record, CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>Reads the request, and says what counts as already done.</summary>
     protected abstract Func<StoredRecord, bool> Prepare(CommandEnvelope command);
@@ -45,7 +49,26 @@ internal abstract class RecordStateCommand(RecordRegistry records) : ICommandHan
     protected abstract void Apply(CommandEnvelope command, StoredRecord record);
 }
 
-internal sealed class ArchiveRecord(RecordRegistry records, IClock clock) : RecordStateCommand(records)
+internal static class Guards
+{
+    public static async Task<string?> RefusalAsync(
+        this IEnumerable<ILifecycleGuard> guards, StoredRecord record, PutAway how,
+        CancellationToken cancellationToken)
+    {
+        foreach (var guard in guards)
+        {
+            if (await guard.RefusalAsync(RecordRegistry.Header(record), how, cancellationToken) is { } code)
+            {
+                return code;
+            }
+        }
+
+        return null;
+    }
+}
+
+internal sealed class ArchiveRecord(RecordRegistry records, IEnumerable<ILifecycleGuard> guards, IClock clock)
+    : RecordStateCommand(records)
 {
     public const string Name = "record.archive";
 
@@ -59,6 +82,14 @@ internal sealed class ArchiveRecord(RecordRegistry records, IClock clock) : Reco
     {
         RecordRegistry.RequireNotTrashed(record);
         record.ArchivedAt = clock.GetCurrentInstant();
+    }
+
+    protected override async Task CheckAsync(StoredRecord record, CancellationToken cancellationToken)
+    {
+        if (await guards.RefusalAsync(record, PutAway.Archive, cancellationToken) is { } code)
+        {
+            throw new RequestRefusedException(code, FailureKind.Conflict);
+        }
     }
 }
 
@@ -79,7 +110,8 @@ internal sealed class UnarchiveRecord(RecordRegistry records) : RecordStateComma
     }
 }
 
-internal sealed class TrashRecord(RecordRegistry records, IClock clock) : RecordStateCommand(records)
+internal sealed class TrashRecord(RecordRegistry records, IEnumerable<ILifecycleGuard> guards, IClock clock)
+    : RecordStateCommand(records)
 {
     public const string Name = "record.trash";
 
@@ -91,6 +123,14 @@ internal sealed class TrashRecord(RecordRegistry records, IClock clock) : Record
 
     protected override void Apply(CommandEnvelope command, StoredRecord record) =>
         record.TrashedAt = clock.GetCurrentInstant();
+
+    protected override async Task CheckAsync(StoredRecord record, CancellationToken cancellationToken)
+    {
+        if (await guards.RefusalAsync(record, PutAway.Trash, cancellationToken) is { } code)
+        {
+            throw new RequestRefusedException(code, FailureKind.Conflict);
+        }
+    }
 }
 
 internal sealed class RestoreRecord(RecordRegistry records) : RecordStateCommand(records)

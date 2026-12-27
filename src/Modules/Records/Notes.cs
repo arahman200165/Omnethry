@@ -67,7 +67,7 @@ internal sealed class Notes(
         Guid id, CommandContext context, CancellationToken cancellationToken)
     {
         var record = await records.LockAsync(id, context, cancellationToken);
-        if (record.Kind != RecordsModule.NoteKind)
+        if (!records.HasText(record.Kind))
         {
             throw new RequestRefusedException("record.not_note", FailureKind.Conflict);
         }

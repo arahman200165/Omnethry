@@ -35,6 +35,8 @@ public sealed record SearchableRecord(
 
     public IReadOnlyList<Guid> TagIds { get; init; } = [];
 
+    public long Revision { get; init; }
+
     /// <summary>The kinds of file it has: image, pdf.</summary>
     public IReadOnlyList<string> FileKinds { get; init; } = [];
 
@@ -46,6 +48,46 @@ public sealed record SearchableRecord(
 }
 
 public sealed record SearchTag(Guid Id, Guid OwnerId, string Path);
+
+/// <summary>
+/// What a module adds to a record in the search index: values that lists filter and sort by, and
+/// other text the record is found by.
+/// </summary>
+public sealed record SearchFacets
+{
+    public string? Status { get; init; }
+
+    /// <summary>A priority, 1 highest, or none.</summary>
+    public int? Priority { get; init; }
+
+    public int? EstimateMinutes { get; init; }
+
+    public LocalDate? Due { get; init; }
+
+    public LocalDate? Planned { get; init; }
+
+    /// <summary>The record it belongs to.</summary>
+    public Guid? ContainerId { get; init; }
+
+    public int StepsDone { get; init; }
+
+    public int StepsTotal { get; init; }
+
+    /// <summary>Why it is waiting, or what it is meant to achieve.</summary>
+    public string? Note { get; init; }
+
+    public IReadOnlyList<string> Details { get; init; } = [];
+}
+
+public interface ISearchContributor
+{
+    /// <summary>The facets of those records that have any.</summary>
+    Task<IReadOnlyDictionary<Guid, SearchFacets>> ReadAsync(
+        IReadOnlyList<RecordKindOf> records, CancellationToken cancellationToken);
+}
+
+/// <summary>A record and the kind it now has, which decides what of a module's rows apply.</summary>
+public sealed record RecordKindOf(Guid Id, string Kind);
 
 /// <summary>Implemented by the module that owns the records, for the search index to read.</summary>
 public interface ISearchSource

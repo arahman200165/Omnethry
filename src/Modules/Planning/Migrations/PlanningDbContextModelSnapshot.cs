@@ -24,7 +24,44 @@ namespace Omnethry.Modules.Planning.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Omnethry.Modules.Planning.StoredTask", b =>
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredChecklistItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("boolean")
+                        .HasColumnName("done");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklist_item");
+
+                    b.HasIndex("EntityId", "Position")
+                        .HasDatabaseName("ix_checklist_item_entity_id_position");
+
+                    b.ToTable("checklist_item", "planning");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredProject", b =>
                 {
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uuid")
@@ -33,6 +70,12 @@ namespace Omnethry.Modules.Planning.Migrations
                     b.Property<Instant>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("outcome");
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
@@ -44,13 +87,170 @@ namespace Omnethry.Modules.Planning.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("state");
 
+                    b.Property<LocalDate?>("TargetDate")
+                        .HasColumnType("date")
+                        .HasColumnName("target_date");
+
+                    b.HasKey("EntityId")
+                        .HasName("pk_project");
+
+                    b.ToTable("project", "planning", t =>
+                        {
+                            t.HasCheckConstraint("ck_project_state", "state IN ('active', 'onHold', 'completed', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredProjectItem", b =>
+                {
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("record_id");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.HasKey("RecordId")
+                        .HasName("pk_project_item");
+
+                    b.HasIndex("ProjectId", "Position")
+                        .HasDatabaseName("ix_project_item_project_id_position");
+
+                    b.ToTable("project_item", "planning");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Instant>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<bool>("Correction")
+                        .HasColumnType("boolean")
+                        .HasColumnName("correction");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("FromState")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("from_state");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("ToState")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("to_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_status_change");
+
+                    b.HasIndex("EntityId")
+                        .HasDatabaseName("ix_status_change_entity_id");
+
+                    b.HasIndex("OwnerId", "At")
+                        .HasDatabaseName("ix_status_change_owner_id_at");
+
+                    b.ToTable("status_change", "planning");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredTask", b =>
+                {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<Instant?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<LocalDate?>("Due")
+                        .HasColumnType("date")
+                        .HasColumnName("due");
+
+                    b.Property<int?>("EstimateMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("estimate_minutes");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<LocalDate?>("Planned")
+                        .HasColumnType("date")
+                        .HasColumnName("planned");
+
+                    b.Property<int?>("Priority")
+                        .HasColumnType("integer")
+                        .HasColumnName("priority");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("WaitingReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("waiting_reason");
+
                     b.HasKey("EntityId")
                         .HasName("pk_task");
 
                     b.ToTable("task", "planning", t =>
                         {
-                            t.HasCheckConstraint("ck_task_state", "state IN ('open')");
+                            t.HasCheckConstraint("ck_task_estimate", "estimate_minutes >= 0");
+
+                            t.HasCheckConstraint("ck_task_priority", "priority BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("ck_task_state", "state IN ('open', 'doing', 'waiting', 'done', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_task_waiting", "state <> 'waiting' OR waiting_reason IS NOT NULL");
                         });
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredChecklistItem", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Planning.StoredTask", null)
+                        .WithMany()
+                        .HasForeignKey("EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_checklist_item_task_entity_id");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Planning.StoredProjectItem", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Planning.StoredProject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_item_project_project_id");
                 });
 #pragma warning restore 612, 618
         }

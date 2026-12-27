@@ -188,6 +188,14 @@ namespace Omnethry.Modules.Records.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("captured_at");
 
+                    b.Property<LocalDate?>("ChosenDue")
+                        .HasColumnType("date")
+                        .HasColumnName("chosen_due");
+
+                    b.Property<Guid?>("ChosenProject")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chosen_project");
+
                     b.Property<Instant>("ReceivedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");

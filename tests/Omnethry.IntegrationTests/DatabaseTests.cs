@@ -9,6 +9,7 @@ using Omnethry.Infrastructure.Database;
 using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
+using Omnethry.Modules.Planning;
 using Omnethry.Modules.Records;
 using Omnethry.Modules.Search;
 
@@ -278,6 +279,73 @@ public sealed class DatabaseTests(PostgresFixture postgres)
         await using var kinds = new NpgsqlCommand(
             $"SELECT cardinality(file_kinds) FROM search.document_a WHERE record_id = '{capture}'", connection);
         Assert.Equal(0, await kinds.ExecuteScalarAsync(Cancel));
+    }
+
+    [Fact]
+    public async Task Upgrading_from_the_eighth_milestone_gives_tasks_their_text_and_facets()
+    {
+        var database = await postgres.CreateDatabaseAsync(Cancel);
+        await using var host = HostFactory.Create(
+            database.Runtime, database.Migrator, configure: builder => builder.UseSetting("Jobs:Enabled", "false"));
+        foreach (var (type, last) in new[]
+        {
+            (typeof(OperationsDbContext), "HistoryFields"),
+            (typeof(RecordsDbContext), "Files"),
+            (typeof(IdentityStoreContext), "Shortcuts"),
+            (typeof(SearchDbContext), "FileKinds"),
+            (typeof(PlanningDbContext), "InitialPlanning"),
+        })
+        {
+            var module = host.Services.GetServices<ModuleDatabase>().Single(m => m.ContextType == type);
+            await using var context = module.Connect(database.Migrator);
+            await context.GetService<IMigrator>().MigrateAsync(last, Cancel);
+        }
+
+        var owner = Guid.CreateVersion7();
+        var task = Guid.CreateVersion7();
+        await database.ExecuteAsMigratorAsync(
+            $"""
+            INSERT INTO records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at)
+            VALUES ('{task}', '{owner}', 'task', 'Synthetic upgrade task', 'ordinary', 2, now(), now());
+            INSERT INTO records.capture (entity_id, text, source, captured_at, received_at)
+            VALUES ('{task}', 'Synthetic upgrade task and more', 'web', now(), now());
+            INSERT INTO planning.task (entity_id, owner_id, state, created_at)
+            VALUES ('{task}', '{owner}', 'open', now());
+            UPDATE search.index_state SET built_at = now()
+            """, Cancel);
+
+        await host.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            foreach (var retention in scope.ServiceProvider.GetServices<IRetentionTask>())
+            {
+                await retention.PruneAsync(Cancel);
+            }
+        }
+
+        while (true)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            if (!await scope.ServiceProvider.GetRequiredService<JobRunner>().RunNextAsync(Cancel))
+            {
+                break;
+            }
+        }
+
+        await using var checked_ = host.Services.CreateAsyncScope();
+        var note = await checked_.ServiceProvider.GetRequiredService<RecordsDbContext>().Notes.SingleAsync(Cancel);
+        Assert.Equal((task, "Synthetic upgrade task and more", 1L), (note.EntityId, note.Body, note.Version));
+        var kept = await checked_.ServiceProvider.GetRequiredService<PlanningDbContext>().Tasks.SingleAsync(Cancel);
+        Assert.Equal(TaskState.Open, kept.State);
+
+        await using var connection = new NpgsqlConnection(database.Migrator);
+        await connection.OpenAsync(Cancel);
+        await using var indexed = new NpgsqlCommand(
+            $"""
+            SELECT status || ' ' || rank FROM search.document_a WHERE record_id = '{task}'
+            UNION ALL SELECT status || ' ' || rank FROM search.document_b WHERE record_id = '{task}'
+            """, connection);
+        Assert.Equal("open 5", await indexed.ExecuteScalarAsync(Cancel));
     }
 
     [Fact]

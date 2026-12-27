@@ -58,14 +58,10 @@ internal sealed class ConvertRecord(
         var entry = await inbox.FindAsync(subject, cancellationToken);
         if (to == RecordsModule.CaptureKind)
         {
-            if (extensions.SingleOrDefault(e => e.Kind == record.Kind) is { } leaving)
+            // What the other module keeps about it stays, unseen.
+            if (records.HasText(record.Kind) && await notes.FindAsync(subject, cancellationToken) is { } note)
             {
-                await leaving.DetachAsync(subject, cancellationToken);
-            }
-
-            if (record.Kind == RecordsModule.NoteKind && await notes.FindAsync(subject, cancellationToken) is { } note)
-            {
-                // The text and its history stay, unseen, for the next time it becomes a note.
+                // The text and its history stay, unseen, for the next time it has text.
                 notes.Keep(note, record.Title);
                 note.KeptTitle = record.Title;
                 note.EditorId = null;
@@ -86,7 +82,7 @@ internal sealed class ConvertRecord(
                 await joining.AttachAsync(subject, context, cancellationToken);
             }
 
-            if (to == RecordsModule.NoteKind)
+            if (records.HasText(to))
             {
                 var note = await notes.FindAsync(subject, cancellationToken)
                     ?? notes.Add(subject, capture.Text, null, context);
@@ -129,7 +125,7 @@ internal sealed class RenameRecord(RecordsDbContext database, RecordRegistry rec
             throw new RequestRefusedException("record.read_only", FailureKind.Conflict);
         }
 
-        if (record.Kind != RecordsModule.NoteKind)
+        if (!records.HasText(record.Kind))
         {
             return new CommandResult(await records.ReviseAsync(
                 subject, record.Kind, expected, new RecordChange(title, []), context, cancellationToken));
@@ -141,7 +137,7 @@ internal sealed class RenameRecord(RecordsDbContext database, RecordRegistry rec
             throw RequestRefusedException.RevisionConflict(record.Id, record.Revision);
         }
 
-        // A note's title is part of its text, so renaming is a change of that.
+        // A title is versioned with the text, so renaming is a change of that.
         var (_, note) = await notes.LockAsync(subject, context, cancellationToken);
         await notes.ApplyAsync(
             record, note, title, note.Body, note.Version, command.CommandId!.Value, context, cancellationToken);

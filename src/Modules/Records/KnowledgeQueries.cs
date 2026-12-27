@@ -62,7 +62,7 @@ public sealed record LookupItem(Guid Id, string Title, string Kind);
 public sealed record LookupResult(IReadOnlyList<LookupItem> Items);
 
 /// <summary>Reads notes, tags and links for their owner.</summary>
-public sealed class KnowledgeQueries(RecordsDbContext database)
+public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts)
 {
     private const int LookupSize = 20;
     private const int RevisionPageSize = 50;
@@ -261,11 +261,12 @@ public sealed class KnowledgeQueries(RecordsDbContext database)
             found.Name);
     }
 
-    /// <summary>History belongs to a record that is a note now.</summary>
+    /// <summary>History belongs to a record that has text now.</summary>
     private async Task RequireAsync(Guid id, Guid ownerId, CancellationToken cancellationToken)
     {
+        var kinds = texts.All;
         if (!await database.Records.AnyAsync(
-                r => r.Id == id && r.OwnerId == ownerId && r.Kind == RecordsModule.NoteKind, cancellationToken))
+                r => r.Id == id && r.OwnerId == ownerId && kinds.Contains(r.Kind), cancellationToken))
         {
             throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
         }

@@ -29,6 +29,7 @@ internal sealed class BulkRecords(
     RecordRegistry records,
     Inbox inbox,
     Tags tags,
+    IEnumerable<ILifecycleGuard> guards,
     IClock clock) : ICommandHandler
 {
     public const string Name = "record.bulk";
@@ -109,6 +110,13 @@ internal sealed class BulkRecords(
                 || (payload.Action == BulkAction.Defer && entry is not { Open: true }))
             {
                 outcomes.Add(new CommandItem(item.Id, ItemOutcome.Conflict, record.Revision, previous));
+                continue;
+            }
+
+            if (payload.Action == BulkAction.Archive
+                && await guards.RefusalAsync(record, PutAway.Archive, cancellationToken) is not null)
+            {
+                outcomes.Add(new CommandItem(item.Id, ItemOutcome.Refused, record.Revision, previous));
                 continue;
             }
 

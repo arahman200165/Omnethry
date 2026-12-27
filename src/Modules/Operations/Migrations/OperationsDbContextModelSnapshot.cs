@@ -313,6 +313,10 @@ namespace Omnethry.Modules.Operations.Migrations
                         .HasColumnType("text")
                         .HasColumnName("type");
 
+                    b.PrimitiveCollection<List<string>>("Warnings")
+                        .HasColumnType("text[]")
+                        .HasColumnName("warnings");
+
                     b.HasKey("Epoch", "OwnerId", "DeviceId", "CommandId")
                         .HasName("pk_command_receipt");
 
