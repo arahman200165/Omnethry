@@ -10,6 +10,7 @@ using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
 using Omnethry.Modules.Records;
+using Omnethry.Modules.Search;
 
 namespace Omnethry.IntegrationTests;
 
@@ -228,6 +229,55 @@ public sealed class DatabaseTests(PostgresFixture postgres)
         await using var old = new NpgsqlCommand(
             $"SELECT COUNT(*) FROM operations.event WHERE subject_id = '{note}' AND action IS NULL", connection);
         Assert.Equal(1L, await old.ExecuteScalarAsync(Cancel));
+    }
+
+    [Fact]
+    public async Task Upgrading_from_the_seventh_milestone_keeps_captures_and_their_index()
+    {
+        var database = await postgres.CreateDatabaseAsync(Cancel);
+        await using var host = HostFactory.Create(
+            database.Runtime, database.Migrator, configure: builder => builder.UseSetting("Jobs:Enabled", "false"));
+        foreach (var (type, last) in new[]
+        {
+            (typeof(OperationsDbContext), "HistoryFields"),
+            (typeof(RecordsDbContext), "Knowledge"),
+            (typeof(IdentityStoreContext), "Shortcuts"),
+            (typeof(SearchDbContext), "TitleOrder"),
+        })
+        {
+            var module = host.Services.GetServices<ModuleDatabase>().Single(m => m.ContextType == type);
+            await using var context = module.Connect(database.Migrator);
+            await context.GetService<IMigrator>().MigrateAsync(last, Cancel);
+        }
+
+        var owner = Guid.CreateVersion7();
+        var capture = Guid.CreateVersion7();
+        await database.ExecuteAsMigratorAsync(
+            $"""
+            INSERT INTO records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at)
+            VALUES ('{capture}', '{owner}', 'capture', 'Synthetic', 'ordinary', 1, now(), now());
+            INSERT INTO records.capture (entity_id, text, source, captured_at, received_at)
+            VALUES ('{capture}', 'Synthetic capture text', 'web', now(), now());
+            INSERT INTO search.document_a (record_id, owner_id, kind, sensitivity, created_at, updated_at, archived,
+                trashed, title, title_words, body, words, past_words, history_words, history_version, tag_ids,
+                title_vector, text_vector, stem_vector)
+            VALUES ('{capture}', '{owner}', 'capture', 'ordinary', now(), now(), false, false, 'Synthetic',
+                ' synthetic ', 'Synthetic capture text', ' synthetic ', '', '', 0, ARRAY[]::uuid[], ''::tsvector,
+                ''::tsvector, ''::tsvector)
+            """, Cancel);
+
+        await host.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var records = scope.ServiceProvider.GetRequiredService<RecordsDbContext>();
+        Assert.Equal("Synthetic capture text", (await records.Captures.SingleAsync(Cancel)).Text);
+        Assert.Empty(await records.Attachments.ToListAsync(Cancel));
+
+        await using var connection = new NpgsqlConnection(database.Migrator);
+        await connection.OpenAsync(Cancel);
+        await using var kinds = new NpgsqlCommand(
+            $"SELECT cardinality(file_kinds) FROM search.document_a WHERE record_id = '{capture}'", connection);
+        Assert.Equal(0, await kinds.ExecuteScalarAsync(Cancel));
     }
 
     [Fact]

@@ -30,6 +30,13 @@ internal static class BenchmarkTool
         var rounds = int.Parse(Setting("--rounds", "3"), System.Globalization.CultureInfo.InvariantCulture);
         var cancel = CancellationToken.None;
 
+        // The reference profile: 10,000 attachments of 10 GiB in all. Their bytes are written only
+        // where the folder the host keeps files in can be reached.
+        var fileCount = int.Parse(Setting("--files", "10000"), System.Globalization.CultureInfo.InvariantCulture);
+        var fileBytes = long.Parse(
+            Setting("--file-bytes", "10737418240"), System.Globalization.CultureInfo.InvariantCulture);
+        var folder = settings.GetValueOrDefault("--files-directory");
+
         using var client = new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer() })
         {
             BaseAddress = address,
@@ -107,7 +114,12 @@ internal static class BenchmarkTool
 
             Console.WriteLine($"Writing {records} synthetic records, seed {seed}.");
             var watch = Stopwatch.StartNew();
-            var written = await CorpusGenerator.WriteAsync(database, ownerId, records, seed, cancel);
+            var installation = await ScalarAsync<Guid>("SELECT id FROM operations.installation");
+            var written = await CorpusGenerator.WriteAsync(
+                database, ownerId, records, seed, cancel,
+                new CorpusFiles(
+                    fileCount, fileBytes,
+                    folder is null ? null : Path.Combine(folder, installation.ToString("N"))));
             var writeSeconds = Math.Round(watch.Elapsed.TotalSeconds);
 
             Console.WriteLine($"Written in {writeSeconds} s. Building the index.");
@@ -154,6 +166,11 @@ internal static class BenchmarkTool
         async Task<int> SearchAsync(object request, CancellationToken _) =>
             (await PostAsync("/api/v1/search", request))!.Value.GetProperty("items").GetArrayLength();
 
+        // Adding up what files use is asked for whenever the storage page is open.
+        var overview = Stopwatch.StartNew();
+        await GetAsync("/api/v1/files");
+        var overviewMs = Math.Round(overview.Elapsed.TotalMilliseconds, 1);
+
         var queries = QuerySet.For(corpus);
         var timings = await QuerySet.TimeAsync(queries, rounds, SearchAsync, cancel);
         var layouts = await QuerySet.TimeAsync(QuerySet.Layouts(corpus), rounds, SearchAsync, cancel);
@@ -161,7 +178,17 @@ internal static class BenchmarkTool
         var report = new
         {
             measuredAt = DateTimeOffset.UtcNow,
-            corpus = new { corpus.Records, corpus.Seed, corpus.Relations, corpus.Revisions, tags = 500 },
+            corpus = new
+            {
+                corpus.Records,
+                corpus.Seed,
+                corpus.Relations,
+                corpus.Revisions,
+                tags = 500,
+                corpus.Files,
+                corpus.FileBytes,
+                fileBytesOnDisk = folder is not null,
+            },
             environment = new
             {
                 os = RuntimeInformation.OSDescription,
@@ -179,6 +206,7 @@ internal static class BenchmarkTool
             rounds,
             keywordSearch = timings,
             otherLayouts = layouts,
+            fileOverviewMs = overviewMs,
         };
         var json = JsonSerializer.Serialize(report, Indented);
         if (settings.TryGetValue("--out", out var path))

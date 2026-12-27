@@ -30,7 +30,8 @@ public sealed class SearchPerformanceTests(PostgresFixture postgres)
         await connection.OpenAsync(Cancel);
         await using var owner = new NpgsqlCommand("SELECT id FROM identity.owner", connection);
         var ownerId = (Guid)(await owner.ExecuteScalarAsync(Cancel))!;
-        var corpus = await CorpusGenerator.WriteAsync(host.Database.Migrator, ownerId, Records, 7, Cancel);
+        var corpus = await CorpusGenerator.WriteAsync(
+            host.Database.Migrator, ownerId, Records, 7, Cancel, new CorpusFiles(300, 300 * 1024));
 
         var response = await browser.CommandAsync("search.rebuild");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -56,13 +57,13 @@ public sealed class SearchPerformanceTests(PostgresFixture postgres)
         }
 
         var queries = QuerySet.For(corpus);
-        Assert.Equal(100, queries.Count);
+        Assert.Equal(110, queries.Count);
         var timings = await QuerySet.TimeAsync(queries, 1, SearchAsync, Cancel);
         await QuerySet.TimeAsync(QuerySet.Layouts(corpus), 1, SearchAsync, Cancel);
 
         // Generous, because a shared build machine is slow and noisy.
         Assert.True(timings[0].P95 < 2000, $"p95 was {timings[0].P95} ms");
-        foreach (var category in (string[])["common word", "rare word", "phrase", "identifier", "typo"])
+        foreach (var category in (string[])["common word", "rare word", "phrase", "identifier", "typo", "file name", "word with a file"])
         {
             Assert.True(timings.Single(t => t.Category == category).Hits > 0, $"{category} found nothing");
         }

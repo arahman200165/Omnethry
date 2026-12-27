@@ -19,6 +19,9 @@ for (const folder of reuse ? ['host', 'bench'] : ['']) {
   rmSync(`${root}TestResults/perf/${folder}`, { recursive: true, force: true });
 }
 mkdirSync(`${root}TestResults/perf/results`, { recursive: true });
+// The corpus writes about 10 GiB here, on the computer's own disk rather than inside Docker's.
+if (!reuse) rmSync(`${root}TestResults/perf/files`, { recursive: true, force: true });
+mkdirSync(`${root}TestResults/perf/files`, { recursive: true });
 for (const [project, out] of [
   ['src/Host', 'host'],
   ['tests/Omnethry.Corpus', 'bench'],
@@ -61,6 +64,8 @@ try {
     ...signIn,
     '--keep-corpus',
     '/results/corpus.json',
+    '--files-directory',
+    '/files',
     '--database',
     'Host=postgres;Database=omnethry;Username=omnethry_migrator;Timeout=60;Command Timeout=600',
     '--records',
@@ -76,6 +81,9 @@ try {
   failed = true;
   console.error(error.message);
 } finally {
-  if (!args.includes('--keep')) compose(['down', '-v']);
+  if (!args.includes('--keep')) {
+    compose(['down', '-v']);
+    rmSync(`${root}TestResults/perf/files`, { recursive: true, force: true });
+  }
 }
 process.exit(failed ? 1 : 0);

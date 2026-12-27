@@ -17,7 +17,18 @@ public sealed record Corpus(
     IReadOnlyList<string> RareWords,
     IReadOnlyList<string> Phrases,
     IReadOnlyList<Guid> Ids,
-    IReadOnlyList<Guid> Tags);
+    IReadOnlyList<Guid> Tags,
+    int Files,
+    long FileBytes,
+    IReadOnlyList<string> FileNames);
+
+/// <param name="Count">How many attachments to put on records.</param>
+/// <param name="TotalBytes">What they add up to, roughly.</param>
+/// <param name="Folder">
+/// Where to write their bytes, as the installation's own folder of files. Left out, only the rows are
+/// written, which is all that search reads.
+/// </param>
+public sealed record CorpusFiles(int Count, long TotalBytes, string? Folder = null);
 
 /// <summary>
 /// Writes synthetic records straight into the tables, far faster than a command each could, with the
@@ -44,7 +55,8 @@ public static class CorpusGenerator
     ];
 
     public static async Task<Corpus> WriteAsync(
-        string connectionString, Guid ownerId, int records, int seed, CancellationToken cancellationToken)
+        string connectionString, Guid ownerId, int records, int seed, CancellationToken cancellationToken,
+        CorpusFiles? files = null)
     {
         var random = new Random(seed);
         var vocabulary = Vocabulary(random, 20_000);
@@ -272,6 +284,11 @@ public static class CorpusGenerator
             relations = seen.Count;
         }
 
+        // Their own generator, so that adding files changes nothing else in a corpus.
+        var (attached, names) = await FilesAsync(
+            connection, ownerId, [.. made.Select(m => (m.Id, m.At))], files ?? new CorpusFiles(0, 0),
+            new Random(seed + 1), vocabulary, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         return new Corpus(
@@ -284,7 +301,111 @@ public static class CorpusGenerator
             rare,
             phrases,
             [.. Enumerable.Range(0, 20).Select(_ => made[random.Next(records)].Id)],
-            [.. tags.Take(20)]);
+            [.. tags.Take(20)],
+            attached,
+            files?.TotalBytes ?? 0,
+            names);
+    }
+
+    /// <summary>
+    /// Attachments with names made of words, spread over the records. Their bytes are noise: nothing
+    /// that is measured opens them.
+    /// </summary>
+    private static async Task<(int, List<string>)> FilesAsync(
+        NpgsqlConnection connection, Guid ownerId, List<(Guid Id, DateTime At)> records, CorpusFiles files,
+        Random random, List<string> vocabulary, CancellationToken cancellationToken)
+    {
+        var names = new List<string>();
+        if (files.Count == 0 || records.Count == 0)
+        {
+            return (0, names);
+        }
+
+        var average = Math.Max(1, files.TotalBytes / files.Count);
+        var held = new Dictionary<Guid, int>();
+        var rows = new List<(Guid Id, Guid Record, string Name, string Type, int Bytes, string Digest, DateTime At, int At2)>();
+        for (var i = 0; i < files.Count; i++)
+        {
+            var record = records[random.Next(records.Count)];
+            var there = held.GetValueOrDefault(record.Id);
+            if (there == 10)
+            {
+                continue;
+            }
+
+            held[record.Id] = there + 1;
+            var (type, extension) = (i % 5) switch
+            {
+                0 => ("application/pdf", "pdf"),
+                1 => ("image/png", "png"),
+                _ => ("image/jpeg", "jpg"),
+            };
+            var word = vocabulary[random.Next(200, vocabulary.Count)];
+            var name = $"{word}-{vocabulary[random.Next(200, vocabulary.Count)]}.{extension}";
+            var bytes = (int)Math.Min(26214400, (long)(average * (0.2 + (1.6 * random.NextDouble()))) + 1);
+            var digest = new byte[32];
+            random.NextBytes(digest);
+            if (files.Folder is { } folder)
+            {
+                var content = new byte[bytes];
+                random.NextBytes(content);
+                digest = System.Security.Cryptography.SHA256.HashData(content);
+                var hex = Convert.ToHexStringLower(digest);
+                var directory = Path.Combine(folder, "blobs", hex[..2]);
+                Directory.CreateDirectory(directory);
+                await File.WriteAllBytesAsync(Path.Combine(directory, hex), content, cancellationToken);
+            }
+
+            if (i % Math.Max(1, files.Count / 20) == 0)
+            {
+                names.Add(word);
+            }
+
+            rows.Add((Id(random, record.At), record.Id, name, type, bytes, Convert.ToHexStringLower(digest),
+                record.At, there));
+        }
+
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.blob (digest, bytes, content_type, has_preview, created_at) FROM STDIN (FORMAT BINARY)",
+            cancellationToken))
+        {
+            foreach (var row in rows)
+            {
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(row.Digest, NpgsqlDbType.Char, cancellationToken);
+                await copy.WriteAsync((long)row.Bytes, NpgsqlDbType.Bigint, cancellationToken);
+                await copy.WriteAsync(row.Type, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(false, NpgsqlDbType.Boolean, cancellationToken);
+                await copy.WriteAsync(row.At, NpgsqlDbType.TimestampTz, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        await using (var copy = await connection.BeginBinaryImportAsync(
+            "COPY records.attachment (id, entity_id, owner_id, name, content_type, bytes, digest, state, "
+            + "with_capture, added_at, position) FROM STDIN (FORMAT BINARY)", cancellationToken))
+        {
+            foreach (var row in rows)
+            {
+                await copy.StartRowAsync(cancellationToken);
+                await copy.WriteAsync(row.Id, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(row.Record, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
+                await copy.WriteAsync(row.Name, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(row.Type, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync((long)row.Bytes, NpgsqlDbType.Bigint, cancellationToken);
+                await copy.WriteAsync(row.Digest, NpgsqlDbType.Char, cancellationToken);
+                await copy.WriteAsync("ready", NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(false, NpgsqlDbType.Boolean, cancellationToken);
+                await copy.WriteAsync(row.At, NpgsqlDbType.TimestampTz, cancellationToken);
+                await copy.WriteAsync(row.At2, NpgsqlDbType.Integer, cancellationToken);
+            }
+
+            await copy.CompleteAsync(cancellationToken);
+        }
+
+        return (rows.Count, names);
     }
 
     private sealed record Made(Guid Id, string Kind, DateTime At, int Index);

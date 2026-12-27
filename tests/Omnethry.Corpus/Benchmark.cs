@@ -8,10 +8,11 @@ public sealed record Query(string Category, object Request);
 /// <summary>Milliseconds from sending a query to holding its whole answer.</summary>
 public sealed record Timing(string Category, int Samples, double P50, double P95, double Max, double Hits);
 
-/// <summary>The hundred mixed queries the keyword search budget is measured with.</summary>
+/// <summary>The mixed queries the keyword search budget is measured with.</summary>
 public static class QuerySet
 {
     private static readonly string[] Notes = ["note"];
+    private static readonly string[] AnyFile = ["any"];
     private static readonly string[] OneQuarter = ["2024-01-01", "2024-03-31"];
 
     public static IReadOnlyList<Query> For(Corpus corpus)
@@ -54,6 +55,15 @@ public static class QuerySet
         });
         Add("identifier", 3, i => Text(corpus.Ids[i].ToString()));
         Add("nothing", 3, i => Text($"zzyzx{i}none"));
+        if (corpus.FileNames.Count > 0)
+        {
+            Add("file name", 5, i => Text(corpus.FileNames[i % corpus.FileNames.Count]));
+            Add("word with a file", 5, i => new
+            {
+                query = Common(i),
+                filter = new { field = "file", values = AnyFile },
+            });
+        }
         return queries;
     }
 

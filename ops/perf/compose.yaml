@@ -26,8 +26,10 @@ services:
       ConnectionStrings__Runtime: Host=postgres;Database=omnethry;Username=omnethry_app
       ConnectionStrings__Migrator: Host=postgres;Database=omnethry;Username=omnethry_migrator
       Database__MigrateOnStartup: 'true'
+      Files__Directory: /files
     volumes:
       - ../../TestResults/perf/host:/app:ro
+      - ../../TestResults/perf/files:/files
     depends_on:
       postgres:
         condition: service_healthy
@@ -43,4 +45,5 @@ services:
     volumes:
       - ../../TestResults/perf/bench:/bench:ro
       - ../../TestResults/perf/results:/results
+      - ../../TestResults/perf/files:/files
     cpuset: '2,3'
