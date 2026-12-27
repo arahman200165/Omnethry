@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M07 Search, command palette and history:** built and checked locally on 2026-12-27; waiting for CI. The owner approved the plan the same day. M08 is next and needs its plan approved.
+**M07 Search, command palette and history:** done on 2026-12-27. CI passes. M08 is next and needs its plan approved.
 
 Owner decisions:
 
@@ -28,7 +28,7 @@ Tasks:
 - [x] 7. History: action and referenced ID on events, names of revoked devices, autosave grouping
 - [x] 8. Web: search, views, commands, palette, help, rebinding, history
 - [x] 9. Android: search, views, history, Activity, ID-only links
-- [ ] 10. End-to-end tests, accessibility, right-to-left, emulator, records, CI
+- [x] 10. End-to-end tests, accessibility, right-to-left, emulator, records, CI
 
 The 250 ms budget was met without limiting inside-word matching or older versions.
 
