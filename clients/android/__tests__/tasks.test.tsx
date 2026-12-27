@@ -179,6 +179,83 @@ describe('a task', () => {
   });
 });
 
+/**
+ * Every move an owner can make from each state, with the button that makes it. A finished task
+ * offers only to be reopened.
+ */
+const reason = 'A synthetic reply';
+const moves = {
+  open: [
+    ['Complete', 'Done', { type: 'task.complete' }],
+    ['Start', 'Doing', { type: 'task.set_status', payload: { status: 'doing' } }],
+    ['Waiting for something', 'Waiting', { type: 'task.set_status', payload: { status: 'waiting' } }],
+    ['Cancel task', 'Cancelled', { type: 'task.cancel' }],
+  ],
+  doing: [
+    ['Complete', 'Done', { type: 'task.complete' }],
+    ['Back to open', 'Open', { type: 'task.set_status', payload: { status: 'open' } }],
+    ['Waiting for something', 'Waiting', { type: 'task.set_status', payload: { status: 'waiting' } }],
+    ['Cancel task', 'Cancelled', { type: 'task.cancel' }],
+  ],
+  waiting: [
+    ['Complete', 'Done', { type: 'task.complete' }],
+    ['Start', 'Doing', { type: 'task.set_status', payload: { status: 'doing' } }],
+    ['Back to open', 'Open', { type: 'task.set_status', payload: { status: 'open' } }],
+    ['Change reason', 'Waiting', { type: 'task.set_status', payload: { status: 'waiting' } }],
+    ['Cancel task', 'Cancelled', { type: 'task.cancel' }],
+  ],
+  done: [['Reopen', 'Open', { type: 'task.reopen' }]],
+  cancelled: [['Reopen', 'Open', { type: 'task.reopen' }]],
+} as const;
+
+const buttons = [...new Set(Object.values(moves).flatMap((from) => from.map(([name]) => name)))];
+const reasonFor = (status: string) => (status === 'waiting' ? 'An earlier reply' : null);
+
+describe('every move between states', () => {
+  it.each(Object.entries(moves))('from %s offers exactly these', async (from, offered) => {
+    hasTask(task(from, { waitingReason: reasonFor(from) }));
+    await start('/record/t1');
+    await see('Checklist');
+
+    const names = offered.map(([name]) => name as string);
+    expect(buttons.filter((name) => screen.queryByRole('button', { name }))).toEqual(
+      buttons.filter((name) => names.includes(name)),
+    );
+  });
+
+  const every = Object.entries(moves).flatMap(([from, offered]) =>
+    offered.map(([name, to, command]) => ({ from, name, to, command })),
+  );
+
+  it.each(every)('$from, $name: is made, and can be taken back', async ({ from, name, to, command }) => {
+    hasTask(task(from, { waitingReason: reasonFor(from) }));
+    await start('/record/t1');
+
+    await press(name);
+    if (to === 'Waiting') {
+      await type('What are you waiting for?', reason);
+      await press('Save');
+    }
+    await see(`Now ${to}`);
+    await press('Undo');
+    await see('Undone');
+
+    expect(commands()).toMatchObject([
+      to === 'Waiting'
+        ? { ...command, payload: { status: 'waiting', waitingReason: reason }, expectedRevision: 1 }
+        : { ...command, expectedRevision: 1 },
+      {
+        type: 'task.bulk',
+        payload: {
+          action: 'status',
+          undo: true,
+          items: [{ id: 't1', revision: 2, status: from, waitingReason: reasonFor(from) }],
+        },
+      },
+    ]);
+  });
+});
+
 describe('a project', () => {
   it('asks what becomes of its open tasks before it is archived', async () => {
     host.routes['GET /api/v1/records/p1'] = () => [200, detail('p1', 'project', 'Synthetic project')];

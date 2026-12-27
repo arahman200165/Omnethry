@@ -311,3 +311,69 @@ test('reads from right to left and fits a narrow window', async ({ page }) => {
   await expect(card(page, 'Open', 'Synthetic measure')).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
+
+test('offers every move between states, and each can be taken back', async ({ page }) => {
+  await page.goto('/library/tasks');
+  await newTask(page, 'Synthetic states');
+  const status = detail(page).locator('app-task-panel .status');
+  const actions = detail(page).getByRole('group', { name: 'Status' });
+  const why = page.getByRole('dialog', { name: 'Waiting for something' });
+
+  async function make(button: string, reason: string): Promise<void> {
+    await actions.getByRole('button', { name: button, exact: true }).click();
+    if (button !== 'Waiting for something' && button !== 'Change reason') return;
+    await why.getByLabel('What are you waiting for?').fill(reason);
+    await why.getByRole('button', { name: 'Save' }).click();
+  }
+
+  // How each state is reached from a new task, what it offers, and where each offer leads.
+  const states = [
+    {
+      name: 'Open',
+      reach: [],
+      offers: ['Complete', 'Start', 'Waiting for something', 'Cancel task'],
+      leads: ['Done', 'Doing', 'Waiting', 'Cancelled'],
+    },
+    {
+      name: 'Doing',
+      reach: ['Start'],
+      offers: ['Complete', 'Back to open', 'Waiting for something', 'Cancel task'],
+      leads: ['Done', 'Open', 'Waiting', 'Cancelled'],
+    },
+    {
+      name: 'Waiting',
+      reach: ['Waiting for something'],
+      offers: ['Complete', 'Start', 'Back to open', 'Change reason', 'Cancel task'],
+      leads: ['Done', 'Doing', 'Open', 'Waiting', 'Cancelled'],
+    },
+    { name: 'Done', reach: ['Complete'], offers: ['Reopen'], leads: ['Open'] },
+    { name: 'Cancelled', reach: ['Cancel task'], offers: ['Reopen'], leads: ['Open'] },
+  ];
+
+  /** The state shown, with its reason while it waits and no reason otherwise. */
+  async function expectState(name: string, reason: string): Promise<void> {
+    await expect(state(page)).toHaveText(name);
+    if (name === 'Waiting') await expect(status).toContainText(reason);
+    else await expect(status).not.toContainText('synthetic reply');
+  }
+
+  for (const from of states) {
+    // Back to a plain open task first.
+    const current = await state(page).innerText();
+    if (current === 'Done' || current === 'Cancelled') await make('Reopen', '');
+    else if (current !== 'Open') await make('Back to open', '');
+    await expect(state(page)).toHaveText('Open');
+
+    for (const step of from.reach) await make(step, 'An earlier synthetic reply');
+    await expectState(from.name, 'An earlier synthetic reply');
+    await expect(actions.getByRole('button')).toHaveText(from.offers);
+
+    for (const [index, button] of from.offers.entries()) {
+      await make(button, 'A later synthetic reply');
+      await expectState(from.leads[index]!, 'A later synthetic reply');
+      await undo(page).click();
+      await expect(outcome(page)).toHaveText('Undone');
+      await expectState(from.name, 'An earlier synthetic reply');
+    }
+  }
+});
