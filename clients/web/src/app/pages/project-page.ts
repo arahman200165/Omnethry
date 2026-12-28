@@ -98,7 +98,14 @@ export class ProjectPage {
       this.failure.set(null);
     } catch (error) {
       if (attempt !== this.latest) return;
-      this.failure.set(error instanceof ApiError && error.status === 404 ? { key: 'record.missing' } : describe(error));
+      const missing = error instanceof ApiError && error.status === 404;
+      // Deleted or closed: what was shown goes with it.
+      if (missing) {
+        this.record.set(undefined);
+        this.project.set(undefined);
+        this.members.set(undefined);
+      }
+      this.failure.set(missing ? { key: 'record.missing' } : describe(error));
     }
   }
 

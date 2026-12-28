@@ -159,6 +159,24 @@ export class NotePage implements OnDestroy {
       ];
       onCleanup(untracked(() => this.actions.offer(offered)));
     });
+    // Deleted for good from elsewhere: nothing of it stays on the screen.
+    effect(() => {
+      if (!this.editors.purged().has(this.id())) return;
+      untracked(() => {
+        this.attempt++;
+        // Its editor is already gone, so there is nothing to leave or to save.
+        this.unsubscribe?.();
+        this.unsubscribe = undefined;
+        this.sync = null;
+        this.record.set(null);
+        this.view.set(null);
+        this.picking.set(null);
+        this.merging.set(false);
+        this.discarding.set(false);
+        this.loading.set(false);
+        this.failure.set({ key: 'record.missing' });
+      });
+    });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => void this.show(params.get('id')));
     inject(Changes)
       .all.pipe(takeUntilDestroyed())

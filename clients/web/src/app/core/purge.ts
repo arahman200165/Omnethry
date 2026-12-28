@@ -1,8 +1,7 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, Injector, signal } from '@angular/core';
 import { components } from '@omnethry/contracts';
 import { API_CLIENT } from './api-client';
 import { ApiError, call } from './api';
-import { NoteEditors } from './note-editors';
 import { RecentSearches } from './recent-searches';
 import { Session } from './session';
 import { Undo } from './undo';
@@ -25,7 +24,7 @@ const reviewLaterMs = 7 * 24 * 60 * 60 * 1000;
 export class Purging {
   private readonly client = inject(API_CLIENT);
   private readonly session = inject(Session);
-  private readonly editors = inject(NoteEditors);
+  private readonly injector = inject(Injector);
   private readonly recent = inject(RecentSearches);
   private readonly undo = inject(Undo);
 
@@ -102,12 +101,19 @@ export class Purging {
     write(reviewKey, String(Date.now() + reviewLaterMs));
   }
 
+  /** Loaded when first needed, so that what reads Markdown stays out of the first bundle. */
+  private async editors() {
+    const { NoteEditors } = await import('./note-editors');
+    return this.injector.get(NoteEditors);
+  }
+
   private async drop(): Promise<void> {
-    const ids = (await this.editors.heldIds()).slice(0, 1000);
+    const editors = await this.editors();
+    const ids = (await editors.heldIds()).slice(0, 1000);
     if (!ids.length && !this.recent.list()?.length) return;
 
     const check = await call(this.client.POST('/api/v1/records/purge-check', { body: { ids } }));
-    if (check.purged.length && (await this.editors.purge(new Set(check.purged)))) this.lost.set(true);
+    if (check.purged.length && (await editors.purge(new Set(check.purged)))) this.lost.set(true);
 
     // What was searched for may have been typed to find what is now gone.
     if (check.latest && check.latest !== read(seenKey)) {

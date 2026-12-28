@@ -31,6 +31,10 @@ export class NoteEditors {
   private readonly kept = new Map<NoteSync, { key: string; from?: { key: string; savedAt: number } }>();
   private readonly count = signal(0);
 
+  private readonly gone = signal<ReadonlySet<string>>(new Set());
+  /** Notes deleted for good, for a screen that may still be showing one. */
+  readonly purged = this.gone.asReadonly();
+
   /** Changes whenever any note's state does. */
   readonly changes = this.count.asReadonly();
 
@@ -154,6 +158,7 @@ export class NoteEditors {
 
   /** Drops everything held of records that were deleted for good. Says whether unsaved text went. */
   async purge(ids: ReadonlySet<string>): Promise<boolean> {
+    this.gone.update((known) => new Set([...known, ...ids]));
     let lost = false;
     for (const sync of [...this.open.values()]) {
       if (!ids.has(sync.noteId)) continue;
