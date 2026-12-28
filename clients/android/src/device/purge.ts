@@ -25,6 +25,7 @@ const named = (kept: unknown) =>
   [...JSON.stringify(kept ?? null).matchAll(/"(?:id|recordId|projectId)":"([0-9a-f-]{36})"/g)].map((match) => match[1]);
 
 let running: Promise<void> | null = null;
+let again = false;
 
 async function drop(link: HostLink): Promise<void> {
   const here = link.pairing.installationId;
@@ -90,9 +91,22 @@ async function drop(link: HostLink): Promise<void> {
   if (lost) await queue.noteRemoved();
 }
 
-/** One at a time. A computer that cannot be asked is asked again later. */
+/**
+ * One at a time, and once more if asked meanwhile, as what was deleted may have been deleted after
+ * the question left. A computer that cannot be asked is asked again later.
+ */
 export function dropPurged(link: HostLink): Promise<void> {
-  running ??= drop(link)
+  if (running) {
+    again = true;
+    return running;
+  }
+
+  running = (async () => {
+    do {
+      again = false;
+      await drop(link);
+    } while (again);
+  })()
     .catch(() => undefined)
     .finally(() => (running = null));
   return running;
