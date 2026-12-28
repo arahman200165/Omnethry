@@ -132,6 +132,17 @@ internal sealed class Device
     /// <summary>Until when one change that needs approval may be made, or none.</summary>
     public Instant? ApprovedUntil { get; set; }
 
+    /// <summary>
+    /// The public half of a key that the phone uses only after its owner's fingerprint, or none. It
+    /// was added with the password.
+    /// </summary>
+    public byte[]? FingerprintKey { get; set; }
+
+    /// <summary>What the phone may sign once to prove the fingerprint, and until when.</summary>
+    public string? Challenge { get; set; }
+
+    public Instant? ChallengeUntil { get; set; }
+
     public required byte[] RefreshTokenHash { get; set; }
 
     public byte[]? PreviousRefreshTokenHash { get; set; }

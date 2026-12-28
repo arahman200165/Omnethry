@@ -13,7 +13,7 @@ using Omnethry.Modules.Identity;
 namespace Omnethry.Modules.Identity.Migrations
 {
     [DbContext(typeof(IdentityStoreContext))]
-    [Migration("20261228071812_ProtectedAccess")]
+    [Migration("20261228075733_ProtectedAccess")]
     partial class ProtectedAccess
     {
         /// <inheritdoc />
@@ -86,6 +86,18 @@ namespace Omnethry.Modules.Identity.Migrations
                     b.Property<Instant?>("AuthenticatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("authenticated_at");
+
+                    b.Property<string>("Challenge")
+                        .HasColumnType("text")
+                        .HasColumnName("challenge");
+
+                    b.Property<Instant?>("ChallengeUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("challenge_until");
+
+                    b.Property<byte[]>("FingerprintKey")
+                        .HasColumnType("bytea")
+                        .HasColumnName("fingerprint_key");
 
                     b.Property<string>("Label")
                         .IsRequired()

@@ -210,7 +210,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+                "$ref": "#/components/schemas/ProofRequest"
               }
             }
           },
@@ -273,7 +273,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+                "$ref": "#/components/schemas/ProofRequest"
               }
             }
           },
@@ -286,6 +286,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProtectedReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/fingerprint": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "addFingerprint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddFingerprintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/fingerprint/remove": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "removeFingerprint",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/fingerprint/challenge": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "fingerprintChallenge",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeReply"
                 }
               }
             }
@@ -1770,6 +1826,21 @@
   },
   "components": {
     "schemas": {
+      "AddFingerprintRequest": {
+        "required": [
+          "password",
+          "publicKey"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          }
+        }
+      },
       "AntiforgeryToken": {
         "required": [
           "token"
@@ -1953,6 +2024,17 @@
           "android",
           "androidShare"
         ]
+      },
+      "ChallengeReply": {
+        "required": [
+          "challenge"
+        ],
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string"
+          }
+        }
       },
       "ChangeNotice": {
         "required": [
@@ -3502,6 +3584,23 @@
           },
           "sensitivity": {
             "$ref": "#/components/schemas/Sensitivity"
+          }
+        }
+      },
+      "ProofRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signature": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -217,6 +217,9 @@ internal sealed class Phone : IDisposable
 
     public Task<HttpResponseMessage> GetAsync(string path) => SendAsync(HttpMethod.Get, path);
 
+    public Task<HttpResponseMessage> PostAsync(string path, object? body = null) =>
+        SendAsync(HttpMethod.Post, path, body ?? new { });
+
     public Task<HttpResponseMessage> ConfirmPasswordAsync(string password = TestHost.Password) =>
         SendAsync(HttpMethod.Post, "/api/v1/auth/confirm", new { password });
 

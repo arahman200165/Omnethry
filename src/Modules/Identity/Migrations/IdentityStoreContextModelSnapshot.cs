@@ -84,6 +84,18 @@ namespace Omnethry.Modules.Identity.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("authenticated_at");
 
+                    b.Property<string>("Challenge")
+                        .HasColumnType("text")
+                        .HasColumnName("challenge");
+
+                    b.Property<Instant?>("ChallengeUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("challenge_until");
+
+                    b.Property<byte[]>("FingerprintKey")
+                        .HasColumnType("bytea")
+                        .HasColumnName("fingerprint_key");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(60)

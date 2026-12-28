@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using Omnethry.Kernel;
@@ -19,6 +21,8 @@ public sealed class DeviceRegistry
     public static readonly Duration IdleExpiry = Duration.FromDays(90);
 
     public const int LongestLabel = 60;
+
+    private static readonly Duration ChallengeWindow = Duration.FromMinutes(2);
 
     private const int MostPendingCaptures = 100_000;
 
@@ -148,6 +152,56 @@ public sealed class DeviceRegistry
             .ExecuteUpdateAsync(
                 set => set.SetProperty(d => d.ApprovedUntil, (Instant?)null), cancellationToken) > 0;
     }
+
+    internal Task SetFingerprintAsync(Guid deviceId, byte[]? publicKey, CancellationToken cancellationToken) =>
+        database.Devices.Where(d => d.Id == deviceId).ExecuteUpdateAsync(
+            set => set.SetProperty(d => d.FingerprintKey, publicKey), cancellationToken);
+
+    /// <summary>Something new for the phone to sign with the fingerprint's key, good once.</summary>
+    public async Task<string> ChallengeAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        var challenge = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        Instant? until = clock.GetCurrentInstant() + ChallengeWindow;
+        await database.Devices.Where(d => d.Id == deviceId).ExecuteUpdateAsync(
+            set => set.SetProperty(d => d.Challenge, challenge).SetProperty(d => d.ChallengeUntil, until),
+            cancellationToken);
+        return challenge;
+    }
+
+    /// <summary>
+    /// Whether the phone signed its last challenge for this purpose with the fingerprint's key. The
+    /// challenge is spent either way.
+    /// </summary>
+    internal async Task<bool> ProveAsync(
+        Guid deviceId, string purpose, string signature, CancellationToken cancellationToken)
+    {
+        var now = clock.GetCurrentInstant();
+        var device = await database.Devices.AsNoTracking()
+            .SingleOrDefaultAsync(d => d.Id == deviceId, cancellationToken);
+        if (device is not { FingerprintKey: { } key, Challenge: { } challenge } || !(device.ChallengeUntil > now))
+        {
+            return false;
+        }
+
+        var spent = await database.Devices.Where(d => d.Id == deviceId && d.Challenge == challenge)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(d => d.Challenge, (string?)null).SetProperty(d => d.ChallengeUntil, (Instant?)null),
+                cancellationToken);
+        return spent > 0 && Signatures.Verify(key, ProofMessage(purpose, deviceId, challenge), signature);
+    }
+
+    private static byte[] ProofMessage(string purpose, Guid deviceId, string challenge) =>
+        Encoding.UTF8.GetBytes($"omnethry-{purpose}-v1\n{deviceId:D}\n{challenge}");
+
+    /// <summary>After a changed password: what the old one opened or added no longer counts.</summary>
+    internal Task ForgetProofsAsync(CancellationToken cancellationToken) =>
+        database.Devices.ExecuteUpdateAsync(
+            set => set
+                .SetProperty(d => d.ProtectedUntil, (Instant?)null)
+                .SetProperty(d => d.ApprovedUntil, (Instant?)null)
+                .SetProperty(d => d.FingerprintKey, (byte[]?)null)
+                .SetProperty(d => d.Challenge, (string?)null),
+            cancellationToken);
 
     public async Task<Instant> KeepProtectedAsync(Guid deviceId, CancellationToken cancellationToken)
     {

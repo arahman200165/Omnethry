@@ -191,9 +191,9 @@ public sealed class OwnerService
     }
 
     public async Task<Instant> OpenProtectedAsync(
-        DeviceState device, string password, bool network, CancellationToken cancellationToken)
+        DeviceState device, string? password, string? signature, bool network, CancellationToken cancellationToken)
     {
-        await RequirePasswordAsync(device.OwnerId, password, network, cancellationToken);
+        await RequireProofAsync(device, "open", password, signature, network, cancellationToken);
         return await unitOfWork.ExecuteAsync(async cancel =>
         {
             await log.RecordAsync(
@@ -213,11 +213,52 @@ public sealed class OwnerService
     }
 
     public async Task<Instant> ApproveAsync(
-        DeviceState device, string password, bool network, CancellationToken cancellationToken)
+        DeviceState device, string? password, string? signature, bool network, CancellationToken cancellationToken)
     {
-        await RequirePasswordAsync(device.OwnerId, password, network, cancellationToken);
+        await RequireProofAsync(device, "approve", password, signature, network, cancellationToken);
         return await unitOfWork.ExecuteAsync(
             cancel => devices.ApproveAsync(device.DeviceId, cancel), cancellationToken);
+    }
+
+    /// <summary>
+    /// Lets this phone prove its owner by fingerprint from now on. The password is what says that
+    /// the fingerprint belongs to them.
+    /// </summary>
+    public async Task AddFingerprintAsync(
+        DeviceState device, string password, string publicKey, bool network, CancellationToken cancellationToken)
+    {
+        if (!Signatures.TryReadKey(publicKey, out var key))
+        {
+            throw RequestRefusedException.Field("publicKey", "key.invalid");
+        }
+
+        await RequirePasswordAsync(device.OwnerId, password, network, cancellationToken);
+        await unitOfWork.ExecuteAsync(async cancel =>
+        {
+            await devices.SetFingerprintAsync(device.DeviceId, key, cancel);
+            await log.RecordAsync(
+                SecurityEventTypes.FingerprintAdded, SecurityLog.Owner, null,
+                await devices.LabelAsync(device.DeviceId, cancel), cancel);
+            return true;
+        }, cancellationToken);
+    }
+
+    public Task RemoveFingerprintAsync(DeviceState device, CancellationToken cancellationToken) =>
+        devices.SetFingerprintAsync(device.DeviceId, null, cancellationToken);
+
+    /// <summary>The password, or what the phone signed after the fingerprint.</summary>
+    private async Task RequireProofAsync(
+        DeviceState device, string purpose, string? password, string? signature, bool network,
+        CancellationToken cancellationToken)
+    {
+        if (signature is null)
+        {
+            await RequirePasswordAsync(device.OwnerId, password ?? string.Empty, network, cancellationToken);
+        }
+        else if (!await devices.ProveAsync(device.DeviceId, purpose, signature, cancellationToken))
+        {
+            throw new RequestRefusedException("auth.fingerprint_refused", FailureKind.Forbidden);
+        }
     }
 
     /// <summary>Takes a recovery code, or a reset code issued at the host.</summary>
@@ -294,8 +335,7 @@ public sealed class OwnerService
 
             // What the old password opened closes with it.
             await sessions.CloseProtectedAsync(session.SessionId, cancel);
-            await database.Devices.ExecuteUpdateAsync(
-                set => set.SetProperty(d => d.ProtectedUntil, (Instant?)null), cancel);
+            await devices.ForgetProofsAsync(cancel);
             await log.RecordAsync(
                 SecurityEventTypes.PasswordChanged, SecurityLog.Owner, session.SessionId, null, cancel);
             if (unpairDevices && await devices.RevokeAllAsync(Devices.Browser, cancel))

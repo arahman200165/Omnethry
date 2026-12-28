@@ -71,7 +71,7 @@ public sealed class PairingService
     {
         await throttle.ReserveAsync(Throttle.Pairing, cancellationToken);
         var name = DeviceRegistry.Label(label);
-        if (!TryReadKey(publicKey, out var key) || !Verify(key, RedeemMessage(code, publicKey), signature))
+        if (!Signatures.TryReadKey(publicKey, out var key) || !Signatures.Verify(key, RedeemMessage(code, publicKey), signature))
         {
             throw new RequestRefusedException("pairing.proof_invalid");
         }
@@ -142,7 +142,7 @@ public sealed class PairingService
                 var revoked = await database.RevokedDevices.AsNoTracking()
                     .SingleOrDefaultAsync(d => d.DeviceId == deviceId, cancel);
                 throw new RequestRefusedException(
-                    revoked is not null && Verify(revoked.PublicKey, RenewMessage(deviceId, refreshToken), signature)
+                    revoked is not null && Signatures.Verify(revoked.PublicKey, RenewMessage(deviceId, refreshToken), signature)
                         ? "device.revoked"
                         : "device.unpaired",
                     FailureKind.Unauthenticated);
@@ -153,7 +153,7 @@ public sealed class PairingService
                 throw new RequestRefusedException("device.unpaired", FailureKind.Unauthenticated);
             }
 
-            if (!Verify(device.PublicKey, RenewMessage(deviceId, refreshToken), signature))
+            if (!Signatures.Verify(device.PublicKey, RenewMessage(deviceId, refreshToken), signature))
             {
                 throw new RequestRefusedException("device.grant_invalid", FailureKind.Unauthenticated);
             }
@@ -195,46 +195,4 @@ public sealed class PairingService
     }
 
     private static string NewToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-
-    private static bool TryReadKey(string publicKey, out byte[] key)
-    {
-        key = new byte[256];
-        if (!Convert.TryFromBase64String(publicKey, key, out var length))
-        {
-            return false;
-        }
-
-        key = key[..length];
-        try
-        {
-            using var ecdsa = ECDsa.Create();
-            ecdsa.ImportSubjectPublicKeyInfo(key, out var read);
-            return read == key.Length && ecdsa.KeySize == 256;
-        }
-        catch (CryptographicException)
-        {
-            return false;
-        }
-    }
-
-    private static bool Verify(byte[] publicKey, byte[] message, string signature)
-    {
-        var bytes = new byte[256];
-        if (!Convert.TryFromBase64String(signature, bytes, out var length))
-        {
-            return false;
-        }
-
-        try
-        {
-            using var ecdsa = ECDsa.Create();
-            ecdsa.ImportSubjectPublicKeyInfo(publicKey, out _);
-            return ecdsa.VerifyData(
-                message, bytes.AsSpan(0, length), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
-        }
-        catch (CryptographicException)
-        {
-            return false;
-        }
-    }
 }

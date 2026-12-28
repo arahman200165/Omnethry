@@ -27,6 +27,7 @@ public static class SecurityEventTypes
     public const string DevicesUnpaired = "devices.unpaired_all";
     public const string DeviceRenewalRefused = "device.renewal_refused";
     public const string ProtectedOpened = "protected.opened";
+    public const string FingerprintAdded = "device.fingerprint_added";
 }
 
 public sealed class SecurityLog : ISecurityAudit

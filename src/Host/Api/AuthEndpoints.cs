@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Omnethry.Host.Security;
+using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 using Omnethry.Modules.Operations;
 
@@ -40,6 +41,14 @@ public sealed record RecoverRequest(string Code, string NewPassword);
 public sealed record UnlockRequest(string Password);
 
 public sealed record ConfirmPasswordRequest(string Password);
+
+/// <summary>The password, or from a phone what it signed after the owner's fingerprint.</summary>
+public sealed record ProofRequest(string? Password = null, string? Signature = null);
+
+public sealed record AddFingerprintRequest(string Password, string PublicKey);
+
+/// <summary>What to sign once, as <c>omnethry-{open|approve}-v1\n{device id}\n{challenge}</c>.</summary>
+public sealed record ChallengeReply(string Challenge);
 
 /// <param name="UnpairDevices">Also remove every paired phone and tablet.</param>
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword, bool UnpairDevices = false);
@@ -82,6 +91,12 @@ internal static class AuthEndpoints
             .WithName("closeProtected").RequireAuthorization().RequireEpoch();
         auth.MapPost("/approve", Approve)
             .WithName("approve").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/fingerprint", AddFingerprint)
+            .WithName("addFingerprint").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/fingerprint/remove", RemoveFingerprint)
+            .WithName("removeFingerprint").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/fingerprint/challenge", FingerprintChallenge)
+            .WithName("fingerprintChallenge").RequireAuthorization().RequireEpoch();
         auth.MapPost("/password", ChangePassword).WithName("changePassword")
             .RequireAuthorization(Policies.WebSession).RequireEpoch().RequireLocal();
         auth.MapPost("/recovery-codes", GenerateRecoveryCodes).WithName("generateRecoveryCodes")
@@ -162,23 +177,46 @@ internal static class AuthEndpoints
 
     /// <summary>Opening protected records, which signing in does not do.</summary>
     private static async Task<ProtectedReply> OpenProtected(
-        ConfirmPasswordRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+        ProofRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
     {
         var until = http.Features.Get<DeviceState>() is { } device
-            ? await owner.OpenProtectedAsync(device, request.Password, !http.IsLocal(), cancel)
-            : await owner.OpenProtectedAsync(Session(http), request.Password, !http.IsLocal(), cancel);
+            ? await owner.OpenProtectedAsync(device, request.Password, request.Signature, !http.IsLocal(), cancel)
+            : await owner.OpenProtectedAsync(Session(http), request.Password ?? string.Empty, !http.IsLocal(), cancel);
         return new ProtectedReply(until.ToDateTimeOffset());
     }
 
-    /// <summary>The password again, for one change that needs it at the moment.</summary>
+    /// <summary>Proof again, for one change that needs it at the moment.</summary>
     private static async Task<ProtectedReply> Approve(
-        ConfirmPasswordRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+        ProofRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
     {
         var until = http.Features.Get<DeviceState>() is { } device
-            ? await owner.ApproveAsync(device, request.Password, !http.IsLocal(), cancel)
-            : await owner.ApproveAsync(Session(http), request.Password, !http.IsLocal(), cancel);
+            ? await owner.ApproveAsync(device, request.Password, request.Signature, !http.IsLocal(), cancel)
+            : await owner.ApproveAsync(Session(http), request.Password ?? string.Empty, !http.IsLocal(), cancel);
         return new ProtectedReply(until.ToDateTimeOffset());
     }
+
+    private static async Task<NoContent> AddFingerprint(
+        AddFingerprintRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        await owner.AddFingerprintAsync(Device(http), request.Password, request.PublicKey, !http.IsLocal(), cancel);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> RemoveFingerprint(
+        HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        await owner.RemoveFingerprintAsync(Device(http), cancel);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<ChallengeReply> FingerprintChallenge(
+        HttpContext http, DeviceRegistry devices, CancellationToken cancel) =>
+        new(await devices.ChallengeAsync(Device(http).DeviceId, cancel));
+
+    /// <summary>Only a paired phone has a fingerprint to prove.</summary>
+    private static DeviceState Device(HttpContext http) =>
+        http.Features.Get<DeviceState>()
+        ?? throw new RequestRefusedException("device.required", FailureKind.Forbidden);
 
     private static async Task<ProtectedReply> KeepProtected(
         HttpContext http, Sessions sessions, DeviceRegistry devices, CancellationToken cancel)

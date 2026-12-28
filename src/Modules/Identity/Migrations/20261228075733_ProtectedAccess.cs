@@ -32,6 +32,27 @@ namespace Omnethry.Modules.Identity.Migrations
                 type: "timestamp with time zone",
                 nullable: true);
 
+            migrationBuilder.AddColumn<string>(
+                name: "challenge",
+                schema: "identity_secrets",
+                table: "device",
+                type: "text",
+                nullable: true);
+
+            migrationBuilder.AddColumn<Instant>(
+                name: "challenge_until",
+                schema: "identity_secrets",
+                table: "device",
+                type: "timestamp with time zone",
+                nullable: true);
+
+            migrationBuilder.AddColumn<byte[]>(
+                name: "fingerprint_key",
+                schema: "identity_secrets",
+                table: "device",
+                type: "bytea",
+                nullable: true);
+
             migrationBuilder.AddColumn<Instant>(
                 name: "protected_until",
                 schema: "identity_secrets",
@@ -55,6 +76,21 @@ namespace Omnethry.Modules.Identity.Migrations
 
             migrationBuilder.DropColumn(
                 name: "approved_until",
+                schema: "identity_secrets",
+                table: "device");
+
+            migrationBuilder.DropColumn(
+                name: "challenge",
+                schema: "identity_secrets",
+                table: "device");
+
+            migrationBuilder.DropColumn(
+                name: "challenge_until",
+                schema: "identity_secrets",
+                table: "device");
+
+            migrationBuilder.DropColumn(
+                name: "fingerprint_key",
                 schema: "identity_secrets",
                 table: "device");
 
