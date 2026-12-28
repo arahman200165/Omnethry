@@ -51,6 +51,15 @@ import { Modal } from './modal';
             </div>
           </div>
         </div>
+        <label class="check">
+          <input
+            #restricted
+            type="checkbox"
+            [checked]="capture.restricted()"
+            (change)="capture.restricted.set(restricted.checked)"
+          />
+          {{ 'capture.restricted' | t }}
+        </label>
         <app-file-chooser [disabled]="capture.saving()" (picked)="capture.add($event)" />
         @for (refusal of capture.refused(); track $index) {
           <app-form-message [message]="refusal" />

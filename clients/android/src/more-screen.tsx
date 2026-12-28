@@ -1,6 +1,7 @@
 import { fontSize, radius, spacing, themePreferences, touchTarget, type MessageKey } from '@omnethry/design';
 import { Link, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { useDevice } from './device/context';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { defaultFileSettings, fileSettings, type FileSettings } from './files/settings';
 import { t } from './i18n';
@@ -32,6 +33,7 @@ const delays: { seconds: number; label: MessageKey }[] = [
 export function MoreScreen() {
   const { colors, preference, choose } = useTheme();
   const lock = useLock();
+  const { restricted, showRestricted, hideRestricted } = useDevice();
   const [files, setFiles] = useState<FileSettings>(defaultFileSettings);
   useEffect(() => {
     void fileSettings.read().then(setFiles);
@@ -70,6 +72,19 @@ export function MoreScreen() {
             </Pressable>
           </Link>
         ))}
+      </View>
+
+      <View style={panel}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void (restricted ? hideRestricted() : showRestricted())}
+          style={styles.row}
+        >
+          <Text style={[styles.text, { color: colors.accentText }]}>
+            {t(restricted ? 'protected.hide' : 'protected.show')}
+          </Text>
+        </Pressable>
+        <Text style={[styles.heading, styles.note, { color: colors.textMuted }]}>{t('phone.protected.hint')}</Text>
       </View>
 
       <View style={panel} accessibilityRole="radiogroup" accessibilityLabel={t('theme.label')}>

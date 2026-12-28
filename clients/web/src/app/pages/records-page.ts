@@ -11,7 +11,16 @@ import { Lenses } from '../core/lens';
 import { NoteEditors } from '../core/note-editors';
 import { Preferences } from '../core/preferences';
 import { RecordList } from '../core/record-list';
-import { bulkLimit, kindKey, ListName, Records, RecordSummary, sourceKey, TagInfo } from '../core/records';
+import {
+  bulkLimit,
+  kindKey,
+  ListName,
+  Records,
+  RecordSummary,
+  sensitivityKey,
+  sourceKey,
+  TagInfo,
+} from '../core/records';
 import { choosable, Planning, projectName } from '../core/planning';
 import { PlanningChanges } from '../core/planning-changes';
 import { ProjectSummary } from '@omnethry/contracts/planning';
@@ -98,6 +107,7 @@ export class RecordsPage {
   protected readonly preview = signal<Preview | null>(null);
   protected readonly applying = signal(false);
   protected readonly kind = kindKey;
+  protected readonly mark = sensitivityKey;
   protected readonly source = sourceKey;
   protected readonly limit = bulkLimit;
 

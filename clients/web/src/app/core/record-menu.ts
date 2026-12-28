@@ -1,7 +1,7 @@
 import { effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Session } from './session';
 
-export type MenuStep = 'menu' | 'due' | 'remind' | 'project' | 'swap';
+export type MenuStep = 'menu' | 'due' | 'remind' | 'project' | 'swap' | 'sensitivity';
 
 export interface MenuState {
   id: string;

@@ -2,27 +2,37 @@ import { computed, DestroyRef, DOCUMENT, effect, inject, Injectable, untracked }
 import { Session } from './session';
 
 export const idleLockMs = 15 * 60_000;
+/** How long restricted records stay shown with nobody using the page. */
+export const protectedIdleMs = 5 * 60_000;
 const reportEveryMs = 30_000;
 const checkEveryMs = 10_000;
 const activityKey = 'omnethry.lastActivity';
 const activity = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll', 'visibilitychange'];
 
-/** Locks after 15 minutes without the owner, counting activity in any tab. */
+/**
+ * Locks after 15 minutes without the owner, and hides restricted records after 5, counting
+ * activity in any tab.
+ */
 @Injectable({ providedIn: 'root' })
 export class IdleLock {
   private readonly session = inject(Session);
   private readonly open = computed(() => this.session.view() === 'shell' || this.session.view() === 'setup');
   private lastSeen = Date.now();
   private lastReported = 0;
+  private lastKept = 0;
 
   constructor() {
     const document = inject(DOCUMENT);
     const noticed = () => this.note();
     // Capture, so that scrolling inside a pane counts too.
     for (const type of activity) document.addEventListener(type, noticed, { capture: true, passive: true });
+    // Closing the tab hides what was restricted.
+    const leaving = () => this.session.closeProtectedNow();
+    addEventListener('pagehide', leaving);
     const timer = setInterval(() => this.check(), checkEveryMs);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
+      removeEventListener('pagehide', leaving);
       for (const type of activity) document.removeEventListener(type, noticed, { capture: true });
     });
 
@@ -34,7 +44,9 @@ export class IdleLock {
 
   private check(): boolean {
     if (!this.open() || this.session.report()?.status !== 'active') return false;
-    if (Date.now() - this.lastActivity() < idleLockMs) return false;
+    const idle = Date.now() - this.lastActivity();
+    if (idle >= protectedIdleMs && this.session.report()?.protectedUntil) void this.session.closeProtected();
+    if (idle < idleLockMs) return false;
 
     void this.session.lock();
     return true;
@@ -49,6 +61,10 @@ export class IdleLock {
     if (now - this.lastReported >= reportEveryMs) {
       this.lastReported = now;
       void this.session.reportActivity();
+    }
+    if (this.session.report()?.protectedUntil && now - this.lastKept >= reportEveryMs) {
+      this.lastKept = now;
+      void this.session.keepProtected();
     }
   }
 

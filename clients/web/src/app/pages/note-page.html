@@ -10,7 +10,9 @@
     <p class="state" role="status" [class.warning]="view.state !== 'saved' && view.state !== 'saving'">
       {{ stateKey(view.state) | t }}
     </p>
-    @if (view.dirty && drafts.enabled() && drafts.failing()) {
+    @if (mark(); as mark) {
+    <p><span class="badge">{{ mark | t }}</span></p>
+    } @if (view.dirty && drafts.enabled() && drafts.failing()) {
     <p class="notice" role="alert">{{ 'drafts.failing' | t }}</p>
     } @if (view.state === 'paused' || view.state === 'blocked') {
     <div class="notice">

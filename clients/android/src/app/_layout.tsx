@@ -2,7 +2,9 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { ShareReceiver } from '../capture/share';
+import { activity } from '../device/activity';
 import { DeviceProvider, useDevice } from '../device/context';
+import { HideRestricted } from '../host-status';
 import { t } from '../i18n';
 import { LockProvider } from '../lock';
 import { LensProvider } from '../records/lens';
@@ -44,21 +46,46 @@ function Navigation() {
   }
 
   return (
-    <NavigationTheme value={navigationTheme}>
-      <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-      {phase === 'paired' && <ReminderSync />}
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={phase === 'paired'}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="record/[id]" options={{ ...header, headerShown: true, title: t('inspector.title') }} />
-          <Stack.Screen name="file/[id]" options={{ ...header, headerShown: true, title: t('file.section') }} />
-          <Stack.Screen name="queue" options={{ ...header, headerShown: true, title: t('phone.queue.title') }} />
-        </Stack.Protected>
-        <Stack.Protected guard={phase === 'unpaired'}>
-          <Stack.Screen name="pair" />
-        </Stack.Protected>
-      </Stack>
-    </NavigationTheme>
+    // Sees every touch on its way to what was touched, without taking it.
+    <View
+      style={styles.fill}
+      onStartShouldSetResponderCapture={() => {
+        activity.touch();
+        return false;
+      }}
+    >
+      <NavigationTheme value={navigationTheme}>
+        <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
+        {phase === 'paired' && <ReminderSync />}
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Protected guard={phase === 'paired'}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="record/[id]"
+              options={{
+                ...header,
+                headerShown: true,
+                title: t('inspector.title'),
+                headerRight: () => <HideRestricted />,
+              }}
+            />
+            <Stack.Screen
+              name="file/[id]"
+              options={{
+                ...header,
+                headerShown: true,
+                title: t('file.section'),
+                headerRight: () => <HideRestricted />,
+              }}
+            />
+            <Stack.Screen name="queue" options={{ ...header, headerShown: true, title: t('phone.queue.title') }} />
+          </Stack.Protected>
+          <Stack.Protected guard={phase === 'unpaired'}>
+            <Stack.Screen name="pair" />
+          </Stack.Protected>
+        </Stack>
+      </NavigationTheme>
+    </View>
   );
 }
 

@@ -7,7 +7,7 @@ import { Changes } from '../core/changes';
 import { Dates } from '../core/dates';
 import { TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
-import { kindKey, RecordDetail, Records, sourceKey, webAddress } from '../core/records';
+import { kindKey, sensitivityKey, RecordDetail, Records, sourceKey, webAddress } from '../core/records';
 import { copyRecordLink } from '../core/record-link';
 import { RecordMenu } from '../core/record-menu';
 import { Selection } from '../core/selection';
@@ -48,6 +48,9 @@ import { RecordTags } from './record-tags';
       }
       <p class="tags">
         <span class="badge">{{ kind(record.kind) | t }}</span>
+        @if (mark(record.sensitivity); as mark) {
+          <span class="badge">{{ mark | t }}</span>
+        }
         @if (record.trashedAt) {
           <span class="badge">{{ 'record.trashedState' | t }}</span>
         } @else if (record.archivedAt) {
@@ -60,6 +63,10 @@ import { RecordTags } from './record-tags';
           <span class="badge">{{ 'record.deferredUntil' | t: { date: dates.day(record.inbox!.until!) } }}</span>
         }
       </p>
+
+      @if (record.sensitivity === 'restricted' && record.ownSensitivity !== 'restricted') {
+        <p class="hint">{{ 'sensitivity.inherited' | t }}</p>
+      }
 
       @if (record.kind !== 'capture' && !record.trashedAt) {
         <form class="form" novalidate (submit)="rename($event)">
@@ -272,6 +279,7 @@ export class RecordDetailView {
   /** A title being typed, and what it was typed over. A reload must not take it away. */
   protected readonly edit = signal<{ base: string; value: string } | null>(null);
   protected readonly kind = kindKey;
+  protected readonly mark = sensitivityKey;
   protected readonly source = sourceKey;
   protected readonly inInbox = computed(() => {
     const record = this.record();

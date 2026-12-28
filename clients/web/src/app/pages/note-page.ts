@@ -25,7 +25,7 @@ import { NoteEditors } from '../core/note-editors';
 import { PageTitle } from '../core/page-title';
 import { copyRecordLink } from '../core/record-link';
 import { RecordMenu } from '../core/record-menu';
-import { kindKey, LookupItem, RecordDetail, Records } from '../core/records';
+import { kindKey, LookupItem, RecordDetail, Records, sensitivityKey } from '../core/records';
 import { Session } from '../core/session';
 import { Triage } from '../core/triage';
 import { Undo } from '../core/undo';
@@ -131,6 +131,7 @@ export class NotePage implements OnDestroy {
   });
   protected readonly links = computed(() => this.record()?.links.outgoing ?? []);
   protected readonly trashed = computed(() => !!this.record()?.trashedAt);
+  protected readonly mark = computed(() => sensitivityKey(this.record()?.sensitivity));
   protected readonly whole = computed(() => {
     const text = this.view()?.text;
     return text ? `${text.title}\n\n${text.body}` : '';

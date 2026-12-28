@@ -33,6 +33,7 @@ export class Capture {
   /** Both optional: a project's ID, and a civil date. */
   readonly project = signal('');
   readonly due = signal('');
+  readonly restricted = signal(false);
   readonly files = signal<Chosen[]>([]);
   readonly refused = signal<Message[]>([]);
   readonly removeLocation = signal(true);
@@ -63,6 +64,7 @@ export class Capture {
     this.text.set('');
     this.project.set('');
     this.due.set('');
+    this.restricted.set(false);
     this.files.set([]);
     this.refused.set([]);
     this.located = false;
@@ -109,7 +111,8 @@ export class Capture {
     const removeLocation = this.removeLocation();
     const projectId = this.project();
     const due = this.due();
-    const draft = JSON.stringify([text, projectId, due, removeLocation, files.map((file) => file.id)]);
+    const restricted = this.restricted();
+    const draft = JSON.stringify([text, projectId, due, restricted, removeLocation, files.map((file) => file.id)]);
     if (this.attempt?.draft !== draft) {
       this.attempt = {
         draft,
@@ -145,14 +148,19 @@ export class Capture {
           files: prepared.length ? prepared.map((each) => each.declaration) : undefined,
           projectId: projectId || undefined,
           due: due || undefined,
+          restricted: restricted || undefined,
         },
         { subjectId: id, commandId, occurredAt },
       );
       if (prepared.length) this.uploads.send(id, prepared);
       // Typed on while it was being sent: that text is a new capture, not yet stored.
-      if (this.text() === text && this.files() === files && this.project() === projectId && this.due() === due) {
-        this.discard();
-      }
+      const same =
+        this.text() === text &&
+        this.files() === files &&
+        this.project() === projectId &&
+        this.due() === due &&
+        this.restricted() === restricted;
+      if (same) this.discard();
       const lost = receipt.warnings?.includes('capture.project_unavailable');
       this.undo.show({ key: lost ? 'capture.savedWithoutProject' : 'capture.saved' });
       return true;

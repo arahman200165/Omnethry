@@ -2,6 +2,7 @@ import { call, type components } from '@omnethry/contracts';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useDevice, useFollow } from './device/context';
+import { native } from './device/native';
 import { describe } from './errors';
 import { useFormat } from './format';
 import { t } from './i18n';
@@ -61,6 +62,8 @@ export function SecurityScreen() {
         </Panel>
       ) : null}
       {error ? <Body error>{error}</Body> : null}
+
+      <Fingerprint />
 
       <Panel title={t('devices.title')}>
         {devices.map((device) => (
@@ -136,5 +139,70 @@ export function SecurityScreen() {
         />
       </Panel>
     </Screen>
+  );
+}
+
+/** Lets this phone show and approve restricted records after a fingerprint instead of the password. */
+function Fingerprint() {
+  const { link } = useDevice();
+  const [set, setSet] = useState(() => native.hasFingerprintKey());
+  // Null until the owner asks to set it up.
+  const [password, setPassword] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const usable = native.canUseFingerprint();
+
+  const add = async () => {
+    if (!link || !password) return;
+    setBusy(true);
+    setError('');
+    try {
+      await link.addFingerprint(password);
+      setSet(true);
+      setPassword(null);
+    } catch (failure) {
+      setError(describe(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title={t('phone.fingerprint.title')}>
+      <Body muted>{t(usable ? 'phone.fingerprint.intro' : 'phone.fingerprint.none')}</Body>
+      {set && <Body>{t('phone.fingerprint.on')}</Body>}
+      {set && (
+        <Button
+          label={t('phone.fingerprint.remove')}
+          onPress={() => void link?.removeFingerprint().then(() => setSet(false))}
+        />
+      )}
+      {!set && usable && password === null && (
+        <Button label={t('phone.fingerprint.add')} onPress={() => setPassword('')} />
+      )}
+      {!set && password !== null && (
+        <>
+          <Field
+            label={t('field.password')}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoFocus
+            autoComplete="current-password"
+            onSubmitEditing={() => void add()}
+            error={error}
+          />
+          <View style={styles.actions}>
+            <Button
+              label={t('phone.fingerprint.add')}
+              primary
+              disabled={busy || !password}
+              onPress={() => void add()}
+            />
+            <Button label={t('common.cancel')} onPress={() => setPassword(null)} />
+          </View>
+        </>
+      )}
+    </Panel>
   );
 }

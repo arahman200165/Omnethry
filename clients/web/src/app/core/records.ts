@@ -82,6 +82,10 @@ const kinds: Partial<Record<string, MessageKey>> = {
 /** The host may know kinds that this client does not. */
 export const kindKey = (kind: string): MessageKey => kinds[kind] ?? 'record.kind.other';
 
+/** The mark a record carries, or none for an ordinary one. */
+export const sensitivityKey = (sensitivity: string | null | undefined): MessageKey | null =>
+  sensitivity === 'private' ? 'sensitivity.private' : sensitivity === 'restricted' ? 'sensitivity.restricted' : null;
+
 export const sourceKey = (source: CaptureSource): MessageKey => `source.${source}`;
 
 /** The address a capture consists of, when it is nothing but a web address. */

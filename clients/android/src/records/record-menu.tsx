@@ -11,13 +11,14 @@ import type { MessageKey } from '@omnethry/design';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { useDevice } from '../device/context';
 import { describe } from '../errors';
 import { useOwner } from '../format';
 import { t } from '../i18n';
 import { ReminderForm } from '../today/reminder-form';
 import { useTodayChanges } from '../today/today-changes';
-import { Body, Button, Select, Sheet } from '../ui';
+import { Body, Button, Checkbox, Select, Sheet, styles } from '../ui';
 import { fetchPlanning, fetchProjects, fetchRecord, fetchToday, type RecordDetail } from './api';
 import { addDays, today } from './dates';
 import { DueEditor } from './due-editor';
@@ -25,9 +26,20 @@ import { usePlanningChanges } from './planning-changes';
 import { projectName } from './planning-text';
 import { UndoBar, useTriage } from './triage';
 
-export type MenuStep = 'menu' | 'due' | 'remind' | 'project' | 'swap';
+export type MenuStep = 'menu' | 'due' | 'remind' | 'project' | 'sensitivity' | 'swap';
+
+const levels = ['ordinary', 'private', 'restricted'] as const;
+type Level = (typeof levels)[number];
+
+const levelWords: Record<Level, { label: MessageKey; help: MessageKey }> = {
+  ordinary: { label: 'sensitivity.ordinary', help: 'sensitivity.ordinaryHelp' },
+  private: { label: 'sensitivity.private', help: 'sensitivity.privateHelp' },
+  restricted: { label: 'sensitivity.restricted', help: 'sensitivity.restrictedHelp' },
+};
 
 interface Asked {
+  /** The drawing of the screens it was asked over: a menu does not outlast it. */
+  drawing: number;
   id: string;
   step: MenuStep;
   /** The day a task is being committed to, while asking which to give up. */
@@ -56,6 +68,7 @@ const labels: Record<MenuAction, MessageKey> = {
   file: 'triage.file',
   toTask: 'triage.toTask',
   toNote: 'triage.toNote',
+  sensitivity: 'menu.sensitivity',
   copyLink: 'action.copyLink',
   archive: 'triage.archive',
   unarchive: 'triage.unarchive',
@@ -65,15 +78,20 @@ const labels: Record<MenuAction, MessageKey> = {
 
 /** The one menu of actions, opened on any record from any list. */
 export function RecordMenuProvider({ children }: { children: ReactNode }) {
-  const { link } = useDevice();
+  const { link, drawing } = useDevice();
   const [asked, setAsked] = useState<Asked | null>(null);
-  const menu = useMemo<Menu>(() => ({ open: (id, step = 'menu', date) => setAsked({ id, step, date }) }), []);
+  const menu = useMemo<Menu>(
+    () => ({ open: (id, step = 'menu', date) => setAsked({ drawing: drawing ?? 0, id, step, date }) }),
+    [drawing],
+  );
   const close = useCallback(() => setAsked(null), []);
 
   return (
     <MenuContext value={menu}>
       {children}
-      {asked && link && <MenuSheet key={asked.id} asked={asked} step={menu.open} close={close} />}
+      {asked && link && asked.drawing === drawing && (
+        <MenuSheet key={asked.id} asked={asked} step={menu.open} close={close} />
+      )}
     </MenuContext>
   );
 }
@@ -93,7 +111,7 @@ interface Subject {
 }
 
 function MenuSheet({ asked, step, close }: { asked: Asked; step: Menu['open']; close: () => void }) {
-  const { link } = useDevice();
+  const { link, restricted } = useDevice();
   const router = useRouter();
   const owner = useOwner();
   const triage = useTriage();
@@ -102,6 +120,7 @@ function MenuSheet({ asked, step, close }: { asked: Asked; step: Menu['open']; c
   const [subject, setSubject] = useState<Subject | null>(null);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const { id, date } = asked;
   const busy = triage.busy || planningChanges.busy || changes.busy;
 
@@ -190,6 +209,7 @@ function MenuSheet({ asked, step, close }: { asked: Asked; step: Menu['open']; c
       case 'due':
       case 'remind':
       case 'project':
+      case 'sensitivity':
         step(id, action);
         break;
       case 'file':
@@ -280,6 +300,22 @@ function MenuSheet({ asked, step, close }: { asked: Asked; step: Menu['open']; c
           }}
         />
       )}
+      {asked.step === 'sensitivity' && (
+        <SensitivityChoice
+          value={record.ownSensitivity ?? 'ordinary'}
+          inherited={record.sensitivity !== record.ownSensitivity}
+          disabled={busy}
+          onChoose={(level) =>
+            void triage.setSensitivity(target, level, record.ownSensitivity ?? 'ordinary').then((done) => {
+              if (!done) return;
+              // Restricting while restricted records are hidden takes it out of view, which is said.
+              if (level === 'restricted' && !restricted) setHidden(true);
+              else close();
+            })
+          }
+        />
+      )}
+      {hidden && <Body>{t('sensitivity.restrictedDone')}</Body>}
       {asked.step === 'swap' && (
         <>
           <Body>{t('today.swap')}</Body>
@@ -295,5 +331,42 @@ function MenuSheet({ asked, step, close }: { asked: Asked; step: Menu['open']; c
       )}
       <Button label={t('capture.close')} onPress={close} />
     </Sheet>
+  );
+}
+
+function SensitivityChoice({
+  value,
+  inherited,
+  disabled,
+  onChoose,
+}: {
+  value: string;
+  inherited: boolean;
+  disabled: boolean;
+  onChoose: (level: Level) => void;
+}) {
+  const [chosen, setChosen] = useState(value as Level);
+
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('sensitivity.field')} style={styles.field}>
+      {levels.map((level) => (
+        <View key={level}>
+          <Checkbox
+            radio
+            label={t(levelWords[level].label)}
+            checked={chosen === level}
+            onChange={() => setChosen(level)}
+          />
+          <Body muted>{t(levelWords[level].help)}</Body>
+        </View>
+      ))}
+      {inherited && <Body muted>{t('sensitivity.inherited')}</Body>}
+      <Button
+        label={t('planning.save')}
+        primary
+        disabled={disabled || chosen === value}
+        onPress={() => onChoose(chosen)}
+      />
+    </View>
   );
 }

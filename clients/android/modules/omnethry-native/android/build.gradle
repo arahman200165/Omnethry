@@ -18,6 +18,8 @@ dependencies {
   // The version React Native already brings.
   implementation "com.squareup.okhttp3:okhttp:4.9.2"
   implementation "androidx.activity:activity-ktx:1.10.1"
+  // The version expo-local-authentication already brings.
+  implementation "androidx.biometric:biometric:1.2.0-alpha04"
   implementation "androidx.camera:camera-camera2:1.6.2"
   implementation "androidx.camera:camera-lifecycle:1.6.2"
   implementation "androidx.camera:camera-view:1.6.2"

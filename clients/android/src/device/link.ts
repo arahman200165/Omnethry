@@ -39,7 +39,14 @@ export interface LinkEvents {
   revoked?(): void | Promise<void>;
   /** Asks the owner for the password. Answers whether the host accepted it. */
   askPassword(): Promise<boolean>;
+  /** Asks the owner to approve one change, by fingerprint or password. */
+  askApproval?(): Promise<boolean>;
 }
+
+/** What a phone proves itself for: showing restricted records, or one change that needs it. */
+export type ProofPurpose = 'open' | 'approve';
+
+const closePath = '/api/v1/auth/protected/close';
 
 export interface CommandOptions {
   subjectId?: string;
@@ -117,6 +124,9 @@ export class HostLink {
   private renewing: Promise<string> | null = null;
   private working: string | null = null;
   private ended = false;
+  // Restricted records are to be closed on the computer before anything else is asked of it.
+  private owesClose = false;
+  private closing: Promise<void> | null = null;
 
   constructor(
     private readonly native: OmnethryNative,
@@ -162,6 +172,7 @@ export class HostLink {
     request.headers.forEach((value, name) => (headers[name] = value));
     const body = request.method === 'GET' || request.method === 'HEAD' ? null : await request.text();
 
+    if (path !== closePath) await this.settle();
     const attempt = async () =>
       this.exchange(request.method, path, { ...headers, Authorization: `Bearer ${await this.token()}` }, body);
     let reply = await attempt();
@@ -260,6 +271,79 @@ export class HostLink {
     );
   }
 
+  private get epochHeader() {
+    return { 'If-Omnethry-Epoch': this.current.epoch };
+  }
+
+  /** Shows restricted records to this phone, or approves the next change that needs it. */
+  async prove(purpose: ProofPurpose, proof: { password: string } | { signature: string }): Promise<void> {
+    const request = { body: proof, headers: this.epochHeader };
+    await call(
+      purpose === 'open'
+        ? this.client.POST('/api/v1/auth/protected/open', request)
+        : this.client.POST('/api/v1/auth/approve', request),
+    );
+  }
+
+  /** Proves with the key that a fingerprint releases. False if the owner gave up on the fingerprint. */
+  async proveByFingerprint(purpose: ProofPurpose, title: string, cancel: string): Promise<boolean> {
+    const { challenge } = await call(
+      this.client.POST('/api/v1/auth/fingerprint/challenge', { headers: this.epochHeader }),
+    );
+    const message = `omnethry-${purpose}-v1\n${this.current.deviceId}\n${challenge}`;
+    const signature = await this.native.signWithFingerprint(message, title, cancel);
+    if (!signature) return false;
+    await this.prove(purpose, { signature });
+    return true;
+  }
+
+  /** Lets this phone use a fingerprint from now on. The password says that the finger is the owner's. */
+  async addFingerprint(password: string): Promise<void> {
+    const publicKey = await this.native.createFingerprintKey();
+    try {
+      await call(
+        this.client.POST('/api/v1/auth/fingerprint', { body: { password, publicKey }, headers: this.epochHeader }),
+      );
+    } catch (error) {
+      await this.native.deleteFingerprintKey();
+      throw error;
+    }
+  }
+
+  /** Without its key this phone can prove nothing, whether or not the computer can be told. */
+  async removeFingerprint(): Promise<void> {
+    await this.native.deleteFingerprintKey();
+    await call(this.client.POST('/api/v1/auth/fingerprint/remove', { headers: this.epochHeader })).catch(
+      () => undefined,
+    );
+  }
+
+  /** While the owner is at work, so that the computer does not close restricted records on them. */
+  async keepProtected(): Promise<void> {
+    await call(this.client.POST('/api/v1/auth/protected/keep', { headers: this.epochHeader }));
+  }
+
+  /** Hides restricted records from this phone. If the computer is away, it hears first on its return. */
+  async closeProtected(): Promise<void> {
+    this.owesClose = true;
+    await this.settle();
+  }
+
+  private settle(): Promise<void> {
+    if (!this.owesClose) return Promise.resolve();
+    this.closing ??= call(this.client.POST(closePath, { headers: this.epochHeader }))
+      .then(() => {
+        this.owesClose = false;
+      })
+      .catch((error: unknown) => {
+        // A computer that refuses has nothing left open for this phone as it now is.
+        if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) throw error;
+        this.owesClose = false;
+      })
+      .finally(() => (this.closing = null));
+    return this.closing;
+  }
+
   /** Whether a command sent earlier, and never answered, was applied. */
   async hasReceipt(commandId: string, epoch: string): Promise<boolean> {
     try {
@@ -278,6 +362,7 @@ export class HostLink {
 
   /** Where and with what a file's bytes are sent or fetched, which native code does. */
   async target(path: string): Promise<{ url: string; headers: Record<string, string>; pin: string }> {
+    await this.settle();
     const token = await this.token();
     return {
       url: `https://${this.addresses[0]}${path}`,
@@ -301,7 +386,7 @@ export class HostLink {
     );
   }
 
-  /** A change. Where the host wants the password first, it asks and sends the same change again. */
+  /** A change. Where the host wants proof first, it asks and sends the same change again. */
   async command(type: string, payload: unknown, options: CommandOptions = {}): Promise<CommandReceipt> {
     const body = {
       type,
@@ -317,8 +402,15 @@ export class HostLink {
     try {
       return await run();
     } catch (error) {
-      if (!(error instanceof ApiError) || error.code !== 'auth.password_required') throw error;
-      if (!(await this.events.askPassword())) throw new ApiError(403, 'auth.cancelled');
+      if (!(error instanceof ApiError)) throw error;
+      const ask =
+        error.code === 'auth.password_required'
+          ? this.events.askPassword
+          : error.code === 'auth.approval_required'
+            ? this.events.askApproval
+            : undefined;
+      if (!ask) throw error;
+      if (!(await ask())) throw new ApiError(403, 'auth.cancelled');
       return run();
     }
   }

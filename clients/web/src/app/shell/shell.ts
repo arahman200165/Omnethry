@@ -23,10 +23,12 @@ import { TranslatePipe } from '../core/i18n';
 import { Lenses } from '../core/lens';
 import { Lens } from '../core/records';
 import { PageTitle } from '../core/page-title';
+import { PasswordPrompt } from '../core/password-prompt';
 import { RecordMenu } from '../core/record-menu';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
 import { announced, bindable, pressed, Shortcuts } from '../core/shortcuts';
+import { Undo } from '../core/undo';
 import { AddDialog } from '../shared/add-dialog';
 import { CaptureDialog } from '../shared/capture-dialog';
 import { carried, Uploads } from '../core/files';
@@ -85,6 +87,12 @@ export class Shell {
   protected readonly adding = signal(false);
 
   protected readonly session = inject(Session);
+  private readonly undo = inject(Undo);
+  private readonly prompt = inject(PasswordPrompt);
+  /** Whether restricted records are being shown. */
+  protected readonly open = computed(() => !!this.session.report()?.protectedUntil && !this.session.closing());
+  /** Screens are built again when this changes, so that they read again what may now be read. */
+  protected readonly showing = computed(() => (this.session.closing() ? 'closing' : this.open() ? 'all' : 'open'));
   protected readonly page = inject(PageTitle).page;
   protected readonly items: readonly { path: string; label: MessageKey; icon: IconName }[] = [
     { path: '/today', label: 'nav.today', icon: 'today' },
@@ -114,6 +122,19 @@ export class Shell {
       const selected = this.selection.id() !== null && this.showOpener();
       untracked(() => (selected ? this.openDrawer() : this.selection.id() === null && this.closeDrawer()));
     });
+    let shown = false;
+    effect(() => {
+      const open = this.open();
+      // What was on screen is built again, and so read again, when what may be read changes.
+      if (shown && !open) {
+        untracked(() => {
+          this.recordMenu.close();
+          this.panel.set(null);
+          this.undo.dismiss();
+        });
+      }
+      shown = open;
+    });
     const withdraw = this.actions.offer([
       action('palette.open', () => this.panel.set('palette')),
       action('help.open', () => this.panel.set('help')),
@@ -135,6 +156,10 @@ export class Shell {
       withdraw();
       this.dialog.closeAll();
     });
+  }
+
+  protected showRestricted(): void {
+    void this.prompt.ask('open');
   }
 
   protected openDrawer(): void {

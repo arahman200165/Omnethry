@@ -64,6 +64,7 @@ test('the menu offers what applies to the record', () => {
     'due',
     'remind',
     'project',
+    'sensitivity',
     'copyLink',
     'archive',
     'trash',

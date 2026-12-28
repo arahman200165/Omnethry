@@ -38,6 +38,12 @@ function useNote(id: string, record: RecordDetail | null, failure: Failure | nul
   useEffect(() => noteSessions.subscribe(() => setDropped((times) => times + 1)), []);
   useEffect(() => noteSessions.show(id), [id]);
 
+  const sensitivity = record?.sensitivity;
+  const open = !!opened;
+  useEffect(() => {
+    if (sensitivity) void noteSessions.mark(id, sensitivity === 'restricted').catch(() => undefined);
+  }, [id, sensitivity, open]);
+
   useEffect(() => {
     if (!link) return;
     let current = true;
@@ -222,6 +228,7 @@ function Heading({ titled, ...shown }: Shown & { titled?: boolean }) {
     inbox?.state === 'filed' ? t('record.filed') : null,
     record.archivedAt ? t('record.archivedState') : null,
     trashed ? t('record.trashedState') : null,
+    record.sensitivity && record.sensitivity !== 'ordinary' ? t(`sensitivity.${record.sensitivity}`) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -229,6 +236,7 @@ function Heading({ titled, ...shown }: Shown & { titled?: boolean }) {
   return (
     <Panel title={kind === 'note' ? undefined : record.title}>
       <Body muted>{state}</Body>
+      {record.sensitivity !== record.ownSensitivity && <Body muted>{t('sensitivity.inherited')}</Body>}
       {(kind === 'task' || kind === 'project') && !trashed && !titled && (
         <>
           <Field label={t('record.title')} value={title} onChangeText={setTyped} maxLength={500} autoCorrect />

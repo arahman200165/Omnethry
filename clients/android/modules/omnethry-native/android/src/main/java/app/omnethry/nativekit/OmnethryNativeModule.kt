@@ -1,5 +1,6 @@
 package app.omnethry.nativekit
 
+import androidx.fragment.app.FragmentActivity
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -268,6 +269,21 @@ class OmnethryNativeModule : Module() {
     AsyncFunction("createDeviceKey") { -> DeviceKey.create() }
     AsyncFunction("sign") { message: String -> DeviceKey.sign(message) }
     AsyncFunction("deleteDeviceKey") { -> DeviceKey.delete() }
+
+    Function("canUseFingerprint") { FingerprintKey.available(context) }
+    Function("hasFingerprintKey") { FingerprintKey.exists() }
+    AsyncFunction("createFingerprintKey") { -> FingerprintKey.create() }
+    AsyncFunction("deleteFingerprintKey") { -> FingerprintKey.delete() }
+    AsyncFunction("signWithFingerprint") { message: String, title: String, cancel: String, promise: Promise ->
+      val activity = appContext.currentActivity as? FragmentActivity
+      if (activity == null) {
+        promise.reject("fingerprint.unavailable", "No screen to ask on.", null)
+      } else {
+        FingerprintKey.sign(activity, message, title, cancel) { signature, failure ->
+          if (failure == null) promise.resolve(signature) else promise.reject(failure, "Not signed.", null)
+        }
+      }
+    }
 
     Function("randomHex") { bytes: Int ->
       val random = ByteArray(bytes).also { SecureRandom().nextBytes(it) }

@@ -106,6 +106,17 @@ export interface OmnethryNative {
   createDeviceKey(): Promise<string>;
   sign(message: string): Promise<string>;
   deleteDeviceKey(): Promise<void>;
+  /** Whether this phone has a fingerprint, or another strong biometric, enrolled. */
+  canUseFingerprint(): boolean;
+  hasFingerprintKey(): boolean;
+  /** A new key that signs only after a fingerprint. Returns the public half. */
+  createFingerprintKey(): Promise<string>;
+  deleteFingerprintKey(): Promise<void>;
+  /**
+   * Nothing if the owner gave up. Rejects with `fingerprint.invalidated` once the enrolled fingers
+   * have changed, or `fingerprint.unavailable`.
+   */
+  signWithFingerprint(message: string, title: string, cancel: string): Promise<string | null>;
   randomHex(bytes: number): string;
   randomUuid(): string;
   setSecureScreen(secure: boolean): void;

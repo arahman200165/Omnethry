@@ -73,7 +73,14 @@ describe('Today on the phone', () => {
       (body.payload as { replaces?: string }).replaces ? [200, {}] : [409, { code: 'commitment.full' }];
     host.routes['GET /api/v1/records/t4'] = () => [
       200,
-      { id: 't4', kind: 'task', title: 'Synthetic seal', revision: 3, sensitivity: 'normal' },
+      {
+        id: 't4',
+        kind: 'task',
+        title: 'Synthetic seal',
+        revision: 3,
+        sensitivity: 'ordinary',
+        ownSensitivity: 'ordinary',
+      },
     ];
     host.routes['GET /api/v1/records/t4/planning'] = () => [
       200,

@@ -12,6 +12,7 @@ import { noteSessions, untitled } from './sessions';
 
 export function useDrafts(): StoredDraft[] {
   const [items, setItems] = useState<StoredDraft[]>([]);
+  const { restricted } = useDevice();
 
   useEffect(() => {
     let current = true;
@@ -30,7 +31,7 @@ export function useDrafts(): StoredDraft[] {
     };
   }, []);
 
-  return items;
+  return restricted ? items : items.filter((draft) => !draft.restricted);
 }
 
 const name = (draft: StoredDraft) => draft.title.trim() || untitled(draft.body);

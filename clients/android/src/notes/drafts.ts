@@ -11,6 +11,8 @@ export interface StoredDraft extends NoteDraft {
   epoch: string;
   /** For a note that does not exist yet. */
   tags: string[];
+  /** Of a restricted note: kept like any other, and shown only while restricted records are. */
+  restricted?: boolean;
 }
 
 interface Row {
@@ -21,6 +23,7 @@ interface Row {
   title: string;
   body: string;
   tags: string;
+  restricted: number;
 }
 
 const read = (row: Row): StoredDraft => ({
@@ -31,6 +34,7 @@ const read = (row: Row): StoredDraft => ({
   title: row.title,
   body: row.body,
   tags: JSON.parse(row.tags) as string[],
+  restricted: row.restricted === 1,
 });
 
 const listeners = new Set<() => void>();
@@ -75,8 +79,8 @@ export const drafts = {
 
   put: (draft: StoredDraft): Promise<void> =>
     write(
-      `INSERT OR REPLACE INTO draft (note_id, installation_id, epoch, version, title, body, tags, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO draft (note_id, installation_id, epoch, version, title, body, tags, restricted, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       draft.noteId,
       draft.installationId,
       draft.epoch,
@@ -84,10 +88,19 @@ export const drafts = {
       draft.title,
       draft.body,
       JSON.stringify(draft.tags),
+      draft.restricted ? 1 : 0,
       Date.now(),
     ),
 
   remove: (noteId: string): Promise<void> => write('DELETE FROM draft WHERE note_id = ?', noteId),
+
+  restrict: (noteId: string, restricted: boolean): Promise<void> =>
+    write(
+      'UPDATE draft SET restricted = ? WHERE note_id = ? AND restricted <> ?',
+      restricted ? 1 : 0,
+      noteId,
+      restricted ? 1 : 0,
+    ),
 
   subscribe(listener: () => void): () => void {
     listeners.add(listener);

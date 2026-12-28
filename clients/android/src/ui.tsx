@@ -13,6 +13,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { activity } from './device/activity';
 import { t } from './i18n';
 import { useTheme } from './theme';
 
@@ -23,6 +24,7 @@ export function Screen({ children }: { children: ReactNode }) {
       style={{ backgroundColor: colors.canvas }}
       contentContainerStyle={[styles.content, styles.clear]}
       keyboardShouldPersistTaps="handled"
+      onScrollBeginDrag={activity.touch}
     >
       {children}
     </ScrollView>
@@ -83,7 +85,10 @@ export function Button({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        activity.touch();
+        onPress();
+      }}
       style={[
         styles.button,
         {
@@ -113,6 +118,11 @@ export function Field({
         autoCorrect={false}
         placeholderTextColor={colors.textMuted}
         {...input}
+        onChangeText={(text) => {
+          // Typing is doing something, though nothing is touched.
+          activity.touch();
+          input.onChangeText?.(text);
+        }}
         style={[
           styles.input,
           input.multiline && styles.multiline,

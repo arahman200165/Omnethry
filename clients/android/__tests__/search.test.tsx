@@ -34,7 +34,8 @@ const found = {
   title: { text: 'Synthetic ledger', highlights: [{ start: 10, length: 6 }] },
   snippet: null,
   state: 'active',
-  sensitivity: 'normal',
+  sensitivity: 'ordinary',
+  ownSensitivity: 'ordinary',
   source: 'androidshare',
   tags: [],
   createdAt: at,
@@ -112,7 +113,11 @@ describe('searching', () => {
   it('keeps a search as a view, which never holds the choice to include restricted records', async () => {
     await open();
     await type('Search your records', 'ledger');
+    host.routes['POST /api/v1/auth/protected/open'] = () => [200, { until: '2026-01-01T00:05:00Z' }];
     await tick('Include restricted');
+    // Including them shows them, which the password is asked for.
+    await type('Password', 'synthetic passphrase');
+    await press('Continue');
     await waitFor(() => expect(lastSearch()).toMatchObject({ query: 'ledger', includeRestricted: true }));
 
     await press('Save as view');

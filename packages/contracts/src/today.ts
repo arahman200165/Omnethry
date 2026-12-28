@@ -73,6 +73,7 @@ export type MenuAction =
   | 'file'
   | 'toTask'
   | 'toNote'
+  | 'sensitivity'
   | 'copyLink'
   | 'archive'
   | 'unarchive'
@@ -118,6 +119,6 @@ export function menuActions(subject: MenuSubject): MenuAction[] {
   if (subject.kind !== 'project') actions.push('project');
   if (subject.inInbox && !subject.archived) actions.push('file');
   if (subject.captured && subject.kind === 'capture') actions.push('toTask', 'toNote');
-  actions.push('copyLink', subject.archived ? 'unarchive' : 'archive', 'trash');
+  actions.push('sensitivity', 'copyLink', subject.archived ? 'unarchive' : 'archive', 'trash');
   return actions;
 }

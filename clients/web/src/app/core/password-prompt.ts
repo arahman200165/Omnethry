@@ -1,12 +1,20 @@
 import { Injectable, signal } from '@angular/core';
 
-/** Asks the owner to enter the password again, for a change that the host will not take without it. */
+/**
+ * Why the password is asked for: a change that wants it to have been entered lately, showing the
+ * restricted records, or one change that wants it at that moment.
+ */
+export type PasswordPurpose = 'confirm' | 'open' | 'approve';
+
+/** Asks the owner to enter the password again, for what the host will not do without it. */
 @Injectable({ providedIn: 'root' })
 export class PasswordPrompt {
   private waiting: ((confirmed: boolean) => void)[] = [];
   readonly asking = signal(false);
+  readonly purpose = signal<PasswordPurpose>('confirm');
 
-  ask(): Promise<boolean> {
+  ask(purpose: PasswordPurpose = 'confirm'): Promise<boolean> {
+    this.purpose.set(purpose);
     this.asking.set(true);
     return new Promise((resolve) => this.waiting.push(resolve));
   }

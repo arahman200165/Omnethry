@@ -4,7 +4,7 @@ import { RecordPlanning } from '@omnethry/contracts/planning';
 import { addDays } from '@omnethry/contracts/time';
 import { MenuAction, menuActions, taskFields, TodayTask } from '@omnethry/contracts/today';
 import { MessageKey } from '@omnethry/design';
-import { describe, Message } from '../core/api';
+import { ApiError, describe, Message } from '../core/api';
 import { Dates } from '../core/dates';
 import { TranslatePipe } from '../core/i18n';
 import { choosable, Planning, projectName } from '../core/planning';
@@ -13,6 +13,7 @@ import { copyRecordLink } from '../core/record-link';
 import { MenuState, RecordMenu } from '../core/record-menu';
 import { RecordDetail, Records } from '../core/records';
 import { Selection } from '../core/selection';
+import { Session } from '../core/session';
 import { Today } from '../core/today';
 import { Triage } from '../core/triage';
 import { Undo } from '../core/undo';
@@ -42,6 +43,7 @@ const labels: Record<MenuAction, MessageKey> = {
   file: 'triage.file',
   toTask: 'triage.toTask',
   toNote: 'triage.toNote',
+  sensitivity: 'menu.sensitivity',
   copyLink: 'action.copyLink',
   archive: 'triage.archive',
   unarchive: 'triage.unarchive',
@@ -110,6 +112,34 @@ const labels: Record<MenuAction, MessageKey> = {
                 </div>
               </form>
             }
+            @case ('sensitivity') {
+              <form class="form" novalidate (submit)="setSensitivity($event)">
+                <fieldset>
+                  <legend>{{ 'sensitivity.field' | t }}</legend>
+                  @for (level of levels; track level.value; let first = $first) {
+                    <label class="check">
+                      <input
+                        type="radio"
+                        name="sensitivity"
+                        [value]="level.value"
+                        [attr.data-autofocus]="first ? '' : null"
+                        [checked]="subject.record.ownSensitivity === level.value"
+                      />
+                      <span>
+                        {{ level.label | t }}
+                        <span class="hint">{{ level.help | t }}</span>
+                      </span>
+                    </label>
+                  }
+                </fieldset>
+                @if (inherited()) {
+                  <p class="hint">{{ 'sensitivity.inherited' | t }}</p>
+                }
+                <div class="actions">
+                  <button type="submit" class="button primary" [disabled]="busy()">{{ 'planning.save' | t }}</button>
+                </div>
+              </form>
+            }
             @case ('swap') {
               <p>{{ 'today.swap' | t }}</p>
               <ul>
@@ -149,6 +179,18 @@ const labels: Record<MenuAction, MessageKey> = {
     p {
       margin: 0;
     }
+
+    fieldset {
+      display: grid;
+      gap: var(--space-s);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    fieldset .hint {
+      display: block;
+    }
   `,
 })
 export class RecordMenuDialog {
@@ -162,8 +204,14 @@ export class RecordMenuDialog {
   private readonly router = inject(Router);
   private readonly undo = inject(Undo);
   private readonly dates = inject(Dates);
+  private readonly session = inject(Session);
 
   protected readonly name = projectName;
+  protected readonly levels = [
+    { value: 'ordinary', label: 'sensitivity.ordinary', help: 'sensitivity.ordinaryHelp' },
+    { value: 'private', label: 'sensitivity.private', help: 'sensitivity.privateHelp' },
+    { value: 'restricted', label: 'sensitivity.restricted', help: 'sensitivity.restrictedHelp' },
+  ] as const;
   protected readonly subject = signal<Subject | undefined>(undefined);
   protected readonly failure = signal<Message | null>(null);
   protected readonly busy = signal(false);
@@ -188,6 +236,12 @@ export class RecordMenuDialog {
       today,
       tomorrow: addDays(today, 1),
     });
+  });
+
+  /** Held at restricted by something else, whatever is chosen here. */
+  protected readonly inherited = computed(() => {
+    const record = this.subject()?.record;
+    return record?.sensitivity === 'restricted' && record.ownSensitivity !== 'restricted';
   });
 
   protected readonly due = computed<Due>(() => {
@@ -255,6 +309,7 @@ export class RecordMenuDialog {
       case 'due':
       case 'remind':
       case 'project':
+      case 'sensitivity':
         this.menu.open(id, undefined, action);
         break;
       case 'file':
@@ -283,6 +338,31 @@ export class RecordMenuDialog {
         void this.finish(() => this.triage.restore(target));
         break;
     }
+  }
+
+  protected setSensitivity(event: Event): void {
+    event.preventDefault();
+    const chosen = new FormData(event.target as HTMLFormElement).get('sensitivity') as string | null;
+    const record = this.subject()?.record;
+    if (!record || !chosen) return;
+    void this.act(async () => {
+      try {
+        await this.session.command(
+          'record.set_sensitivity',
+          { sensitivity: chosen },
+          { subjectId: record.id, expectedRevision: Number(record.revision) },
+        );
+      } catch (error) {
+        if (!(error instanceof ApiError && error.code === 'auth.cancelled')) this.failure.set(describe(error));
+        return;
+      }
+
+      // Restricting what is not being shown takes it off the screen, so say where it went.
+      const hidden = chosen === 'restricted' && !this.session.report()?.protectedUntil;
+      this.undo.show({ key: hidden ? 'sensitivity.restrictedDone' : 'sensitivity.done' });
+      this.menu.close();
+      if (hidden && this.selection.id() === record.id) void this.selection.select(null, true);
+    });
   }
 
   protected setDue(due: Due): void {

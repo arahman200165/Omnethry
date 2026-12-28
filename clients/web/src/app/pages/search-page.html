@@ -67,7 +67,7 @@
         #restricted
         type="checkbox"
         [checked]="state.includeRestricted()"
-        (change)="state.includeRestricted.set(restricted.checked)"
+        (change)="includeRestricted(restricted)"
       />
       {{ 'search.includeRestricted' | t }}
     </label>

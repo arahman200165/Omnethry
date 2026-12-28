@@ -1,6 +1,7 @@
 import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { titleFrom } from '@omnethry/contracts/markdown';
+import { ApiError } from './api';
 import { NoteCommand, NoteDraft, NoteSync, NoteTransport, SavedNote } from '@omnethry/contracts/note-sync';
 import { Changes } from './changes';
 import { DraftStore, KeptDraft } from './draft-store';
@@ -60,6 +61,8 @@ export class NoteEditors {
       if (this.session.view() === 'setup') untracked(() => void this.discardAll());
     });
 
+    this.session.onProtectedClosed(() => this.conceal());
+
     const warn = (event: BeforeUnloadEvent) => {
       if (this.unsaved().length > 0) event.preventDefault();
     };
@@ -77,15 +80,19 @@ export class NoteEditors {
       opening = (async () => {
         const draft = await this.drafts.get(id).catch(() => undefined);
         let saved: SavedNote | null = null;
+        let reached = false;
         try {
           const detail = await record();
+          reached = true;
           saved = detail && savedNote(detail);
         } catch (error) {
           // Out of reach: a stored draft can still be read and worked on.
           if (!draft) throw error;
         }
 
-        return saved || draft ? this.create(id, saved, draft) : null;
+        // A draft of a note that the host no longer gives out is kept, and not shown.
+        const hidden = !saved && draft && draft.version > 0 && reached;
+        return !hidden && (saved || draft) ? this.create(id, saved, draft) : null;
       })().finally(() => this.opening.delete(id));
       this.opening.set(id, opening);
     }
@@ -157,6 +164,25 @@ export class NoteEditors {
     }
     if (!keep) this.forget(sync);
     return keep;
+  }
+
+  /**
+   * Restricted records have been hidden. Editors of notes that can no longer be read are dropped,
+   * after their unsaved text is put away, encrypted, to come back when they are shown again.
+   */
+  async conceal(): Promise<void> {
+    for (const sync of [...this.open.values()]) {
+      if (sync.version === 0) continue;
+      try {
+        await this.records.get(sync.noteId);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) continue;
+        clearTimeout(this.writes.get(sync.noteId));
+        this.writes.delete(sync.noteId);
+        await this.keep(sync).catch(() => undefined);
+        this.forget(sync);
+      }
+    }
   }
 
   async discardAll(): Promise<void> {

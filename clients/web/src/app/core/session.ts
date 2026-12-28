@@ -22,6 +22,12 @@ export class Session {
   private readonly failed = signal(false);
   private readonly concealed = signal(readFlag());
   private latest = 0;
+  private readonly closingNow = signal(false);
+  /** True while what was restricted is being taken off the screen, which shows nothing meanwhile. */
+  readonly closing = this.closingNow.asReadonly();
+  private readonly closers: (() => Promise<void>)[] = [];
+  /** Kept from when the restricted records were opened, for closing them as the page goes. */
+  private antiforgery: string | null = null;
 
   readonly report = this.current.asReadonly();
 
@@ -85,8 +91,12 @@ export class Session {
       // An older answer arriving late would undo a newer one.
       if (attempt !== this.latest) return;
 
+      // Closed elsewhere, or by the host itself.
+      const closed = !!this.current()?.protectedUntil && !report.protectedUntil;
+      if (closed) this.closingNow.set(true);
       this.current.set(report);
       this.failed.set(false);
+      if (closed) void this.conceal();
       if (report.status === 'signedOut' || report.status === 'unclaimed') this.reveal();
     } catch {
       if (attempt === this.latest) this.failed.set(true);
@@ -174,6 +184,70 @@ export class Session {
     await call(this.client.POST('/api/v1/auth/confirm', { body: { password }, headers: this.epochHeader() }));
   }
 
+  /** Shows the restricted records until they are closed again or left alone. */
+  async openProtected(password: string): Promise<void> {
+    await call(this.client.POST('/api/v1/auth/protected/open', { body: { password }, headers: this.epochHeader() }));
+    this.antiforgery = (await call(this.client.GET('/api/v1/auth/antiforgery'))).token;
+    await this.load();
+  }
+
+  /** The owner is still using them. */
+  async keepProtected(): Promise<void> {
+    try {
+      await call(this.client.POST('/api/v1/auth/protected/keep', { headers: this.epochHeader() }));
+    } catch {
+      // Closed already, or unreachable; the report says which.
+      await this.load();
+    }
+  }
+
+  /** What holds restricted text of its own lets go of it here, before screens are built again. */
+  onProtectedClosed(closer: () => Promise<void>): void {
+    this.closers.push(closer);
+  }
+
+  async closeProtected(): Promise<void> {
+    if (!this.current()?.protectedUntil) return;
+    // Off the screen at once. It is built again only after the host has closed, or cannot be asked.
+    this.closingNow.set(true);
+    try {
+      await call(this.client.POST('/api/v1/auth/protected/close', { headers: this.epochHeader() }));
+    } catch {
+      // The host closes them by itself after a while.
+    }
+
+    // An answer still on its way from before must not show them again.
+    this.latest++;
+    this.current.update((report) => report && { ...report, protectedUntil: null });
+    await this.conceal();
+  }
+
+  private async conceal(): Promise<void> {
+    try {
+      await Promise.all(this.closers.map((closer) => closer()));
+    } finally {
+      this.closingNow.set(false);
+    }
+  }
+
+  /**
+   * For a page that is going away, when there is no time to ask for anything first: the request
+   * goes on by itself after the page has gone.
+   */
+  closeProtectedNow(): void {
+    if (!this.current()?.protectedUntil || !this.antiforgery) return;
+    void fetch('/api/v1/auth/protected/close', {
+      method: 'POST',
+      keepalive: true,
+      headers: { ...this.epochHeader(), 'X-Omnethry-Antiforgery': this.antiforgery },
+    }).catch(() => undefined);
+  }
+
+  /** Lets the next change that needs the password at the moment go through. */
+  async approve(password: string): Promise<void> {
+    await call(this.client.POST('/api/v1/auth/approve', { body: { password }, headers: this.epochHeader() }));
+  }
+
   /**
    * Sends one change. Repeating a `commandId` cannot apply it twice; a repeat must also carry the
    * first attempt's `occurredAt`, or the host takes it for a different request.
@@ -203,8 +277,9 @@ export class Session {
     try {
       return await action();
     } catch (error) {
-      if (!(error instanceof ApiError) || error.code !== 'auth.password_required') throw error;
-      const confirmed = await this.prompt.ask();
+      const code = error instanceof ApiError ? error.code : null;
+      if (code !== 'auth.password_required' && code !== 'auth.approval_required') throw error;
+      const confirmed = await this.prompt.ask(code === 'auth.approval_required' ? 'approve' : 'confirm');
       setTimeout(() => opener?.focus());
       if (!confirmed) throw new ApiError(403, 'auth.cancelled');
       return action();

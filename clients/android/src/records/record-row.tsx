@@ -39,6 +39,7 @@ export function RecordRow({
     // A deferred item is placed by the day it returns, which is said below.
     until ? null : when,
     record.source ? t(`source.${record.source}`) : null,
+    record.sensitivity && record.sensitivity !== 'ordinary' ? t(`sensitivity.${record.sensitivity}`) : null,
     record.fileCount ? t('phone.file.count', { count: Number(record.fileCount) }) : null,
     until ? t('record.deferredUntil', { date: day(until, region) }) : null,
   ]

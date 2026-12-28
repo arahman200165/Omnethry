@@ -14,8 +14,8 @@ import { FormMessage } from './form-message';
   template: `
     <dialog #dialog class="panel" aria-labelledby="confirm-title" (cancel)="cancel($event)">
       <form class="form" novalidate (submit)="confirm($event)">
-        <h2 id="confirm-title">{{ 'confirm.title' | t }}</h2>
-        <p>{{ 'confirm.intro' | t }}</p>
+        <h2 id="confirm-title">{{ words[prompt.purpose()].title | t }}</h2>
+        <p>{{ words[prompt.purpose()].intro | t }}</p>
         <app-field
           label="field.password"
           name="password"
@@ -45,7 +45,12 @@ import { FormMessage } from './form-message';
 })
 export class PasswordDialog {
   private readonly session = inject(Session);
-  private readonly prompt = inject(PasswordPrompt);
+  protected readonly prompt = inject(PasswordPrompt);
+  protected readonly words = {
+    confirm: { title: 'confirm.title', intro: 'confirm.intro' },
+    open: { title: 'protected.title', intro: 'protected.intro' },
+    approve: { title: 'approve.title', intro: 'approve.intro' },
+  } as const;
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   protected readonly state = new FormState();
 
@@ -60,11 +65,19 @@ export class PasswordDialog {
 
   protected async confirm(event: Event): Promise<void> {
     const { value } = formValues(event);
-    const confirmed = await this.state.run(
-      () => this.session.confirmPassword(value('password')),
-      checkFields(value, ['password']),
-    );
+    const confirmed = await this.state.run(() => this.send(value('password')), checkFields(value, ['password']));
     if (confirmed) this.close(true);
+  }
+
+  private send(password: string): Promise<void> {
+    switch (this.prompt.purpose()) {
+      case 'open':
+        return this.session.openProtected(password);
+      case 'approve':
+        return this.session.approve(password);
+      default:
+        return this.session.confirmPassword(password);
+    }
   }
 
   protected cancel(event: Event): void {

@@ -194,7 +194,7 @@ export function Composer({ bottom }: { bottom: number }) {
             <Button label={t('capture.close')} onPress={() => setOpen(false)} />
             <Button
               label={t('capture.discard')}
-              disabled={!text && !attached.files.length && !plan.project && !plan.due}
+              disabled={!text && !attached.files.length && !plan.project && !plan.due && !plan.restricted}
               onPress={() => {
                 void drop(attached.files);
                 attached.reset();

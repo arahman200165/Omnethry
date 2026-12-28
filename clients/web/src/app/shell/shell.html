@@ -58,6 +58,13 @@
       >
         {{ 'add.open' | t }}
       </button>
+      @if (open()) {
+      <button type="button" class="button" (click)="session.closeProtected()">{{ 'protected.hide' | t }}</button>
+      } @else {
+      <button type="button" class="button" aria-haspopup="dialog" (click)="showRestricted()">
+        {{ 'protected.show' | t }}
+      </button>
+      }
       <button type="button" class="button" (click)="session.lock()">{{ 'lock.now' | t }}</button>
       @if (showOpener()) {
       <button type="button" class="button" aria-haspopup="dialog" (click)="openDrawer()">
@@ -67,9 +74,9 @@
     </header>
     @if (uploads.active(); as count) {
     <p class="hint" role="status">{{ 'file.uploading' | t: { count: count } }}</p>
-    }
+    } @for (key of [showing()]; track key) { @if (key !== 'closing') {
     <router-outlet />
-    @if (!drawerOpen()) {
+    } } @if (!drawerOpen()) {
     <app-undo-bar />
     }
   </main>
@@ -87,7 +94,9 @@
   <app-shortcut-help (dismissed)="panel.set(null)" />
   } } @if (showPane()) {
   <aside aria-labelledby="inspector-title">
+    @for (key of [showing()]; track key) { @if (key !== 'closing') {
     <app-inspector />
+    } }
   </aside>
   }
 </div>

@@ -1,6 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, BackHandler, Modal, View } from 'react-native';
+import { choosing as atChooser, doneChoosing } from './device/activity';
 import { useDevice } from './device/context';
 import { native } from './device/native';
 import { defaultLock, vault, type LockSettings } from './device/vault';
@@ -22,24 +23,6 @@ interface Lock {
 
 const LockContext = createContext<Lock | null>(null);
 
-/** How long the owner may be at the camera or a file picker before the app asks again. */
-const chooserMs = 5 * 60_000;
-let chooserUntil = 0;
-
-/**
- * Runs something that shows the camera or a picker over the app. Coming back from it needs no
- * unlock: the owner never left.
- */
-export async function whileChoosing<T>(show: () => Promise<T>): Promise<T> {
-  chooserUntil = Date.now() + chooserMs;
-  try {
-    return await show();
-  } finally {
-    // The app's return can be heard of just after the answer. Nothing later is excused.
-    setTimeout(() => (chooserUntil = 0), 2000);
-  }
-}
-
 const hasScreenLock = async () =>
   (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE;
 
@@ -48,7 +31,7 @@ const hasScreenLock = async () =>
  * long enough away. What was on screen stays underneath, so nothing half typed is lost.
  */
 export function LockProvider({ children }: { children: ReactNode }) {
-  const { pairing, held, heldDrafts } = useDevice();
+  const { pairing, held, heldDrafts, hideRestricted } = useDevice();
   // What is kept from an earlier pairing is as much the owner's as anything paired.
   const paired = pairing !== null || held + heldDrafts > 0;
   const [settings, setSettings] = useState<LockSettings>(defaultLock);
@@ -117,8 +100,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
         const since = leftAt.current;
         leftAt.current = null;
         setAway(false);
-        const choosing = Date.now() < chooserUntil;
-        chooserUntil = 0;
+        const choosing = atChooser();
+        doneChoosing();
         if (!choosing && since !== null && guarding && Date.now() - since >= settings.afterSeconds * 1000) {
           void sealViewed();
           setLocked(true);
@@ -143,11 +126,12 @@ export function LockProvider({ children }: { children: ReactNode }) {
       },
       lockNow() {
         if (!guarding) return;
+        void hideRestricted();
         void sealViewed();
         setLocked(true);
       },
     }),
-    [covered, settings, available, unlock, guarding],
+    [covered, settings, available, unlock, guarding, hideRestricted],
   );
 
   return (

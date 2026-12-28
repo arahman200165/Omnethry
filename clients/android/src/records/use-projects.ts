@@ -13,7 +13,7 @@ const key = 'projects';
  * what there is until the computer answers.
  */
 export function useProjects() {
-  const { link } = useDevice();
+  const { link, restricted } = useDevice();
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [error, setError] = useState('');
 
@@ -28,12 +28,20 @@ export function useProjects() {
       .then(async (found) => {
         setProjects(found);
         setError('');
-        await store.write(key, found);
+        // What is restricted is never kept on the phone.
+        await store.write(
+          key,
+          found.filter((project) => project.sensitivity !== 'restricted'),
+        );
       })
       .catch((failure: unknown) => setError(describe(failure)));
   }, [link]);
 
   useFollow(['record'], reload);
 
-  return { projects, error, reload };
+  return {
+    projects: restricted ? projects : (projects?.filter((project) => project.sensitivity !== 'restricted') ?? null),
+    error,
+    reload,
+  };
 }

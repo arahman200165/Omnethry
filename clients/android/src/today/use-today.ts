@@ -12,6 +12,26 @@ const key = 'today';
 /** Time passes without anything changing, and what is left of the day with it. */
 const refreshMs = 60_000;
 
+/** What is marked private is shown when read and left out of what is kept. */
+function withoutPrivate(view: TodayView): TodayView {
+  const open = <T extends { private?: boolean }>(items: T[]) => items.filter((item) => !item.private);
+  const section = ({ items, total }: TodayView['remaining']) => {
+    const kept = open(items);
+    return { items: kept, total: Number(total) - (items.length - kept.length) };
+  };
+  return {
+    ...view,
+    commitments: open(view.commitments),
+    offerAgain: open(view.offerAgain),
+    remaining: section(view.remaining),
+    pastDue: section(view.pastDue),
+    plannedEarlier: section(view.plannedEarlier),
+    completed: section(view.completed),
+    timeline: open(view.timeline),
+    due: open(view.due),
+  };
+}
+
 /**
  * One day from the computer. No date means today, whose last reading is kept and shown, out of date,
  * until the computer answers.
@@ -38,7 +58,7 @@ export function useToday(date: string | null) {
         if (mine !== request.current) return;
         setLoaded({ date, view, fresh: true });
         setError('');
-        if (date === null) await store.write(key, view);
+        if (date === null) await store.write(key, withoutPrivate(view));
       })
       .catch((failure: unknown) => {
         if (mine === request.current) setError(describe(failure));

@@ -30,6 +30,7 @@ import { ApiError, describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
 import { translate, TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
+import { PasswordPrompt } from '../core/password-prompt';
 import { RecentSearches } from '../core/recent-searches';
 import { kindKey, Records, TagInfo } from '../core/records';
 import { Planning, priorityKey, projectStatusKey, statusKey } from '../core/planning';
@@ -75,10 +76,11 @@ export class SearchView {
   private readonly search = inject(Search);
   private readonly records = inject(Records);
   private readonly planning = inject(Planning);
-  private readonly session = inject(Session);
   private readonly router = inject(Router);
   private readonly preferences = inject(Preferences);
   protected readonly state = inject(SearchState);
+  private readonly prompt = inject(PasswordPrompt);
+  private readonly session = inject(Session);
   protected readonly recent = inject(RecentSearches);
   protected readonly selection = inject(Selection);
   protected readonly recordMenu = inject(RecordMenu);
@@ -163,9 +165,23 @@ export class SearchView {
     this.state.change(patch);
   }
 
+  /** Restricted records are shown first, if they are not already. */
+  protected async includeRestricted(box: HTMLInputElement): Promise<void> {
+    if (box.checked && !this.session.report()?.protectedUntil && !(await this.prompt.ask('open'))) {
+      box.checked = false;
+    }
+
+    this.state.includeRestricted.set(box.checked);
+  }
+
+  /** What was typed while looking for restricted records is not kept. */
+  private remember(query: string): void {
+    if (!this.state.includeRestricted()) this.recent.add(query);
+  }
+
   protected submit(event: Event): void {
     event.preventDefault();
-    this.recent.add(this.state.criteria().query);
+    this.remember(this.state.criteria().query);
     void this.run();
   }
 
@@ -189,7 +205,7 @@ export class SearchView {
 
   protected chooseRecent(query: string): void {
     this.change({ query });
-    this.recent.add(query);
+    this.remember(query);
   }
 
   protected reset(): void {

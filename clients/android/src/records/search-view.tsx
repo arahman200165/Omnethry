@@ -64,7 +64,7 @@ export function SearchView({
   fresh: () => Searching;
   header: ReactNode;
 }) {
-  const { link } = useDevice();
+  const { link, showRestricted } = useDevice();
   const router = useRouter();
   const menu = useRecordMenu();
   const { colors } = useTheme();
@@ -86,6 +86,11 @@ export function SearchView({
 
   const change = (patch: Partial<Criteria>) =>
     setSearching((old) => ({ ...old, criteria: { ...old.criteria, ...patch } }));
+
+  /** A search that reached into restricted records is not remembered. */
+  const remember = (query: string) => {
+    if (!includeRestricted) recent.add(query);
+  };
 
   const asked = JSON.stringify(requestOf(criteria, includeRestricted));
   const run = useCallback(() => {
@@ -294,7 +299,7 @@ export function SearchView({
         onChangeText={(query) => change({ query })}
         returnKeyType="search"
         onSubmitEditing={() => {
-          recent.add(criteria.query);
+          remember(criteria.query);
           run();
         }}
         maxLength={500}
@@ -304,7 +309,12 @@ export function SearchView({
         <Checkbox
           label={t('search.includeRestricted')}
           checked={includeRestricted}
-          onChange={(on) => setSearching((old) => ({ ...old, includeRestricted: on }))}
+          onChange={(on) =>
+            // Including them means showing them, which asks for proof.
+            void (on ? showRestricted() : Promise.resolve(true)).then(
+              (allowed) => allowed && setSearching((old) => ({ ...old, includeRestricted: on })),
+            )
+          }
         />
         <Checkbox label={t('phone.search.remember')} checked={recent.list !== null} onChange={recent.enable} />
       </View>
@@ -364,7 +374,7 @@ export function SearchView({
                 accessibilityRole="button"
                 style={own.words}
                 onPress={() => {
-                  recent.add(criteria.query);
+                  remember(criteria.query);
                   router.push({ pathname: '/record/[id]', params: { id: row.item.id } });
                 }}
               >

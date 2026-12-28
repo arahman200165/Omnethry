@@ -7,7 +7,7 @@ import { useDevice, useFollow } from '../device/context';
 import { native } from '../device/native';
 import { describe } from '../errors';
 import { t } from '../i18n';
-import { whileChoosing } from '../lock';
+import { whileChoosing } from '../device/activity';
 import { fetchRecord } from '../records/api';
 import { useTheme } from '../theme';
 import { Body, Button, Panel, styles } from '../ui';

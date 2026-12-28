@@ -20,6 +20,13 @@ export class SearchState {
       // Nothing typed before a lock or sign-out is still on screen after it.
       if (session.view() !== 'shell') untracked(() => this.clear());
     });
+    let open = false;
+    effect(() => {
+      const now = !!session.report()?.protectedUntil;
+      // Asked for again each time they are shown.
+      if (open && !now) untracked(() => this.includeRestricted.set(false));
+      open = now;
+    });
   }
 
   change(patch: Partial<Criteria>): void {

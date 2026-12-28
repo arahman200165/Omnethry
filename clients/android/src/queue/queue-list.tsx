@@ -31,13 +31,18 @@ export function status(item: QueuedCapture, sending: boolean): string {
 }
 
 function Item({ item, sending }: { item: QueuedCapture; sending: boolean }) {
-  const { pairing, send } = useDevice();
+  const { pairing, send, restricted } = useDevice();
   const { colors } = useTheme();
   const format = useFormat();
   const [expanded, setExpanded] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { text, capturedAt, title, files = [] } = item.payload;
+  const { capturedAt, ...payload } = item.payload;
+  // Waiting to be sent, and still not to be read until restricted records are shown.
+  const withheld = !!payload.restricted && !restricted;
+  const text = withheld ? '' : payload.text;
+  const title = withheld ? t('sensitivity.restricted') : payload.title;
+  const files = withheld ? [] : (payload.files ?? []);
   const long = text.length > 200 || text.split('\n').length > 4;
   const stopped = item.state === 'review' || item.state === 'held';
   const same = pairing?.installationId === item.installationId;

@@ -46,6 +46,7 @@ interface Triage {
   unarchive(target: Target): Promise<boolean>;
   trash(target: Target): Promise<boolean>;
   restore(target: Target): Promise<boolean>;
+  setSensitivity(target: Target, level: string, before: string): Promise<boolean>;
   /** One command for many records. Undo covers those it changed. */
   bulk(action: BulkAction, targets: Target[], extra?: { until?: string; tag?: string }): Promise<boolean>;
 }
@@ -58,6 +59,8 @@ const TriageContext = createContext<Triage | null>(null);
 
 export function explain(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
+  // The owner turned back when asked to approve, which needs no explaining.
+  if (code === 'auth.cancelled') return '';
   if (code === 'revision_conflict') return t('error.changedElsewhere');
   if (code === 'record.trashed') return t('phone.error.recordTrashed');
   if (code && ['inbox.none', 'inbox.closed', 'record.not_convertible', 'record.read_only'].includes(code)) {
@@ -181,6 +184,19 @@ export function TriageProvider({ children }: { children: ReactNode }) {
       unarchive: (target) => run(target, 'record.unarchive', {}, 'done.unarchived', ['record.archive', {}]),
       trash: (target) => away(target, 'trash', 'record.restore'),
       restore: (target) => run(target, 'record.restore', {}, 'done.restored', ['record.trash', {}]),
+      setSensitivity: (target, level, before) =>
+        attempt(async () => {
+          const receipt = await send('record.set_sensitivity', { sensitivity: level }, target);
+          const changed = { id: target.id, revision: receipt.revision ?? target.revision };
+          setNotice({
+            text: t('sensitivity.done'),
+            // What was just restricted may be out of reach, and could not be changed back from here.
+            undo:
+              level === 'restricted'
+                ? undefined
+                : undoing(() => send('record.set_sensitivity', { sensitivity: before }, changed)),
+          });
+        }),
       bulk: (action, targets, { until, tag } = {}) =>
         attempt(async () => {
           const receipt = await send('record.bulk', {

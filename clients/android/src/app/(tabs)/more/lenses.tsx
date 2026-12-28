@@ -1,1 +1,4 @@
-export { LensesScreen as default } from '../../../lenses-screen';
+import { shielded } from '../../../device/shielded';
+import { LensesScreen } from '../../../lenses-screen';
+
+export default shielded(LensesScreen);

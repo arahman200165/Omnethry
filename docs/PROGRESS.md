@@ -13,8 +13,8 @@ Architecture: one purge command in one transaction, each module supplying previe
 Tasks:
 
 1. [x] Effective sensitivity, unlock state and filtering on every read path (`ProtectedTests`).
-2. [ ] Web: set sensitivity, unlock, capture toggle, label masking.
-3. [ ] Android: the same, with fingerprint and password.
+2. [x] Web: set sensitivity, unlock, capture toggle, label masking (`protected.spec.ts`).
+3. [x] Android: the same, with fingerprint and password (`protected.test.tsx`, `FingerprintTests`; checked on the emulator, including a fingerprint and a restricted capture while offline).
 4. [ ] Host: purge, preview, tombstone, file, index and label cleanup.
 5. [ ] Both clients: Trash selection and purge, the device wipe list, the 30-day prompt.
 6. [ ] Version cleanup.

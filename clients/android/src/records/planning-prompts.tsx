@@ -72,8 +72,12 @@ export function PlanningPromptsProvider({ children }: { children: ReactNode }) {
 }
 
 function Asking({ question }: { question: Question }) {
+  const { restricted } = useDevice();
   if (question.kind === 'reason') return <Reason question={question} />;
-  if (question.kind === 'openTasks') return <OpenTasks question={question} />;
+  if (question.kind === 'openTasks') {
+    const others = question.others.filter((project) => restricted || project.sensitivity !== 'restricted');
+    return <OpenTasks question={{ ...question, others }} />;
+  }
 
   return (
     <Sheet title={t('task.unfinished.title')} onClose={() => question.answer(false)}>

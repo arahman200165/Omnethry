@@ -50,6 +50,7 @@ const migrations = [
      next_try_at INTEGER NOT NULL DEFAULT 0,
      queued_at INTEGER NOT NULL
    );`,
+  'ALTER TABLE draft ADD COLUMN restricted INTEGER NOT NULL DEFAULT 0;',
 ];
 
 let opened: Promise<SQLite.SQLiteDatabase> | null = null;

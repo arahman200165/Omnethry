@@ -129,6 +129,7 @@ export const host = {
       'GET /health/ready': () => [200, { status: 'ok' }],
       'POST /api/v1/pairings/redeem': () => [200, { ...token(), deviceId: phoneId, installationId, epoch }],
       'POST /api/v1/device/token': () => [200, token()],
+      'POST /api/v1/auth/protected/close': () => [204],
       // A day with nothing in it, for the screen the app opens on.
       'GET /api/v1/today': () => [200, emptyDay()],
       'GET /api/v1/reminders': () => [200, { items: [], nextAt: null }],
@@ -273,6 +274,12 @@ export const native = {
     return 'synthetic-signature';
   },
   deleteDeviceKey: jest.fn(async () => undefined),
+  // A phone with no finger enrolled, unless a test says otherwise.
+  canUseFingerprint: jest.fn(() => false),
+  hasFingerprintKey: jest.fn(() => false),
+  createFingerprintKey: jest.fn(async () => 'synthetic-fingerprint-key'),
+  deleteFingerprintKey: jest.fn(async () => undefined),
+  signWithFingerprint: jest.fn(async (_message: string): Promise<string | null> => 'synthetic-fingerprint-signature'),
   randomHex: () => 'ab'.repeat(32),
   randomUuid: () => `0192f000-0000-7000-8000-${String(++ids).padStart(12, '0')}`,
   setSecureScreen: jest.fn(),

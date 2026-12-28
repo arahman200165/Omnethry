@@ -282,7 +282,8 @@ describe('the Inbox', () => {
       200,
       {
         ...first,
-        sensitivity: 'normal',
+        sensitivity: 'ordinary',
+        ownSensitivity: 'ordinary',
         createdAt: first.at,
         updatedAt: first.at,
         capture: { text: 'Full synthetic text', source: 'web', capturedAt: first.at, receivedAt: first.at },
@@ -305,7 +306,10 @@ describe('the Inbox', () => {
   });
 
   it('defers to a typed date, showing which day it is first', async () => {
-    host.routes['GET /api/v1/records/r1'] = () => [200, { ...first, sensitivity: 'normal', createdAt: first.at }];
+    host.routes['GET /api/v1/records/r1'] = () => [
+      200,
+      { ...first, sensitivity: 'ordinary', ownSensitivity: 'ordinary', createdAt: first.at },
+    ];
     await start('/record/r1');
     await see('First synthetic');
 
@@ -321,7 +325,10 @@ describe('the Inbox', () => {
   });
 
   it('says when something changed elsewhere, and overwrites nothing', async () => {
-    host.routes['GET /api/v1/records/r1'] = () => [200, { ...first, sensitivity: 'normal', createdAt: first.at }];
+    host.routes['GET /api/v1/records/r1'] = () => [
+      200,
+      { ...first, sensitivity: 'ordinary', ownSensitivity: 'ordinary', createdAt: first.at },
+    ];
     host.routes['POST /api/v1/commands'] = () => [409, { code: 'revision_conflict' }];
     await start('/record/r1');
     await see('First synthetic');

@@ -19,6 +19,8 @@ export interface Session {
   readonly tags: string[];
   /** Made from a draft alone, without having seen what the computer holds. */
   blind: boolean;
+  /** Of a restricted note, as far as this phone knows. */
+  restricted: boolean;
   /** Counts every change, so that a screen knows to redraw. */
   changes: number;
 }
@@ -26,6 +28,8 @@ export interface Session {
 const sessions = new Map<string, Session>();
 // How many screens show each note. A note can be on more than one, reached through its own links.
 const shown = new Map<string, number>();
+// Whether restricted records are shown. Their notes are not opened here otherwise.
+let revealed = false;
 // Told when a session is thrown away, so that a screen showing it asks for another.
 const listeners = new Set<() => void>();
 
@@ -67,7 +71,16 @@ function create(
     titleFor: untitled,
     tags: draft?.tags ?? tags,
   });
-  const session: Session = { noteId, sync, installationId, epoch, tags: draft?.tags ?? tags, blind, changes: 0 };
+  const session: Session = {
+    noteId,
+    sync,
+    installationId,
+    epoch,
+    tags: draft?.tags ?? tags,
+    blind,
+    restricted: !!draft?.restricted,
+    changes: 0,
+  };
 
   sync.subscribe(() => {
     session.changes++;
@@ -80,6 +93,7 @@ function create(
           // Still unchecked against a restore until the computer's text has been seen.
           epoch: session.blind ? draft!.epoch : epoch,
           tags: session.tags,
+          restricted: session.restricted,
         })
       : drafts.remove(noteId);
     // A phone that cannot write still holds the text here.
@@ -119,11 +133,17 @@ async function open(
     session = find(link, noteId);
     if (!session) {
       const foreign = draft && draft.installationId !== link.pairing.installationId;
+      if (draft?.restricted && !revealed) return null;
       if (foreign) return { orphan: draft };
       // Nothing was read and it could be: wait for it.
       if (saved === undefined && !unreachable) return null;
       // The computer answered, and has no note where the draft was written against one.
-      if (saved === null && !unreachable && draft && draft.version > 0) return { orphan: draft };
+      if (saved === null && !unreachable && draft && draft.version > 0) {
+        if (revealed) return { orphan: draft };
+        // The computer may be withholding it: kept, and not shown until restricted records are.
+        await drafts.restrict(noteId, true);
+        return null;
+      }
       if (!saved && !draft) return null;
       return { session: create(link, noteId, { saved: saved ?? null, draft }) };
     }
@@ -178,7 +198,26 @@ export const noteSessions = {
     await drafts.remove(noteId);
     for (const listener of listeners) listener();
   },
+  reveal(): void {
+    revealed = true;
+  },
+  /** What this phone now knows of a note that is being looked at. */
+  async mark(noteId: string, restricted: boolean): Promise<void> {
+    const session = sessions.get(noteId);
+    if (session) session.restricted = restricted;
+    await drafts.restrict(noteId, restricted);
+  },
+  /** Restricted records are being hidden: what was typed is saved or kept, and nothing stays open. */
+  async conceal(): Promise<void> {
+    revealed = false;
+    for (const [noteId, session] of [...sessions]) {
+      if (!session.restricted) continue;
+      await session.sync.flush().catch(() => undefined);
+      if (sessions.get(noteId) === session) drop(noteId);
+    }
+  },
   clear(): void {
+    revealed = false;
     for (const noteId of [...sessions.keys()]) drop(noteId);
     shown.clear();
   },

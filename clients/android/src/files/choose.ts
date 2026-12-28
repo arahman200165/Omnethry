@@ -6,7 +6,7 @@ import { native, type StagedFile } from '../device/native';
 import { store } from '../device/store';
 import { vault } from '../device/vault';
 import { t } from '../i18n';
-import { whileChoosing } from '../lock';
+import { whileChoosing } from '../device/activity';
 import { fileSettings } from './settings';
 
 export interface Chosen {

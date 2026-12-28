@@ -201,8 +201,10 @@ function link(token: Token, children: Inline[]): Inline[] {
     const label = plainText(children);
     const written = token.attrGet('title');
 
-    // A label still as the picker wrote it follows the record's title.
-    return [{ type: 'record', id: record[1]!.toLowerCase(), label, follows: written === label }];
+    // A label still as the picker wrote it follows the record's title. So does one the host
+    // masked because its record is restricted, for whoever may read that title.
+    const follows = written === label || (!written && label === 'Protected item');
+    return [{ type: 'record', id: record[1]!.toLowerCase(), label, follows }];
   }
 
   return WEB.test(href) ? [{ type: 'link', href, children }] : children;

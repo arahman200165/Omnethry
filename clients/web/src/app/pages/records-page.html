@@ -105,6 +105,8 @@
       <span class="meta">
         @if (item.kind !== 'capture') {
         <span class="badge">{{ kind(item.kind) | t }}</span>
+        } @if (mark(item.sensitivity); as mark) {
+        <span class="badge">{{ mark | t }}</span>
         } @if (item.source) {
         <span>{{ source(item.source) | t }}</span>
         } @if (item.fileCount) {

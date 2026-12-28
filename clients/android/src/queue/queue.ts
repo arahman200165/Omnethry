@@ -25,6 +25,7 @@ export interface CapturePayload {
   files?: FileDeclaration[];
   projectId?: string;
   due?: string;
+  restricted?: boolean;
 }
 
 export interface Draft {
@@ -35,6 +36,7 @@ export interface Draft {
   files?: StagedFile[];
   projectId?: string;
   due?: string;
+  restricted?: boolean;
 }
 
 /**
@@ -176,6 +178,7 @@ async function add(draft: Draft, pairing: Pairing): Promise<string> {
     sourceApp: cut(draft.sourceApp, longestApp),
     projectId: draft.projectId,
     due: draft.due,
+    restricted: draft.restricted,
   };
   if (attached.length) {
     payload.files = attached.map(files.declaration);
