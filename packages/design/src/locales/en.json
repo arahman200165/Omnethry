@@ -1205,6 +1205,18 @@
   "phone.reminder.settings": "Open notification settings",
   "phone.reminder.inexact": "Without exact alarms a reminder can arrive late.",
   "phone.reminder.exact": "Allow exact times",
+  "phone.purge.heading": "Delete permanently? Selected: {count, number}",
+  "phone.purge.unavailable": "No longer in the trash, and left alone: {count, number}",
+  "phone.purge.done": "Permanently deleted: {count, number}",
+  "phone.purge.effect.files": "Files: {count, number}",
+  "phone.purge.effect.versions": "Earlier versions: {count, number}",
+  "phone.purge.effect.linkedFrom": "Items linking to it, where the link will read “Deleted item”: {count, number}",
+  "phone.purge.effect.derived": "Items made from it, which stay: {count, number}",
+  "phone.purge.effect.members": "Items in it, which stay outside any project: {count, number}",
+  "phone.purge.effect.checklist": "Checklist steps: {count, number}",
+  "phone.purge.effect.reminders": "Reminders: {count, number}",
+  "phone.purge.effect.savedViews": "Saved views that pin it: {count, number}",
+  "phone.trash.due": "In the trash for over 30 days: {count, number}",
   "phone.trash.notify": "Also notify me about old items in the trash",
   "phone.trash.notice": "Items in the trash are waiting to be reviewed"
 }

@@ -43,7 +43,7 @@ export function PurgeSheet({ ids, onClose, onPurged }: { ids: string[]; onClose:
         if ((failure as { code?: string }).code === 'auth.cancelled') return false;
         throw failure;
       }
-      say({ text: t('purge.done', { count: items.length }) });
+      say({ text: t('phone.purge.done', { count: items.length }) });
     });
     if (!done) return;
     void dropPurged(link!);
@@ -51,7 +51,7 @@ export function PurgeSheet({ ids, onClose, onPurged }: { ids: string[]; onClose:
   };
 
   return (
-    <Sheet title={t('purge.heading', { count: preview ? items.length : ids.length })} onClose={onClose}>
+    <Sheet title={t('phone.purge.heading', { count: preview ? items.length : ids.length })} onClose={onClose}>
       {!preview && !error && <Body muted>{t('common.loading')}</Body>}
       {error ? (
         <>
@@ -65,13 +65,13 @@ export function PurgeSheet({ ids, onClose, onPurged }: { ids: string[]; onClose:
           <Body>{item.title}</Body>
           {item.effects.map((effect) => (
             <Body key={effect.code} muted>
-              {t(`purge.effect.${effect.code}` as MessageKey, { count: Number(effect.count) })}
+              {t(`phone.purge.effect.${effect.code}` as MessageKey, { count: Number(effect.count) })}
             </Body>
           ))}
         </View>
       ))}
       {preview && preview.unavailable.length > 0 && items.length > 0 && (
-        <Body>{t('purge.unavailable', { count: preview.unavailable.length })}</Body>
+        <Body>{t('phone.purge.unavailable', { count: preview.unavailable.length })}</Body>
       )}
       {items.length > 0 && (
         <>

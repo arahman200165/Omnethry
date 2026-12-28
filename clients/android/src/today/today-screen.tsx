@@ -31,7 +31,7 @@ export function TodayScreen() {
       <Screen>
         <Body muted>{t('today.noBackup')}</Body>
         <RemovedNotice />
-        {date === null && <TrashCard />}
+        {date === null && <TrashCard read={view?.generatedAt} />}
         {view && <Days view={view} chosen={date !== null} show={setDate} />}
         {stale && view && (
           <Stale at={view.generatedAt} offline={today.offline} error={today.error} retry={today.reload} />

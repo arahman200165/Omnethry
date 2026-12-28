@@ -7,8 +7,11 @@ import { queue } from '../queue/queue';
 import { Body, Button, Panel, styles } from '../ui';
 import { reviewTrashLater, trashDue } from './notify';
 
-/** Asks, now and then, for what has sat in the trash for over 30 days to be looked over. */
-export function TrashCard() {
+/**
+ * Asks, now and then, for what has sat in the trash for over 30 days to be looked over.
+ * `read` is when Today was last read: days pass without anything changing, so it asks again with it.
+ */
+export function TrashCard({ read }: { read?: string }) {
   const { link, host } = useDevice();
   const router = useRouter();
   const [due, setDue] = useState(0);
@@ -20,11 +23,12 @@ export function TrashCard() {
   }, [link, host]);
 
   useFollow(['record'], load);
+  useEffect(load, [load, read]);
 
   if (!due || host !== 'ready') return null;
   return (
     <Panel>
-      <Body>{t('trash.due', { count: due })}</Body>
+      <Body>{t('phone.trash.due', { count: due })}</Body>
       <View style={styles.actions}>
         <Button
           label={t('trash.review')}

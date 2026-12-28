@@ -143,7 +143,7 @@ describe('the trash on the phone', () => {
     await press('Select');
     await fireEvent.press(screen.getByRole('checkbox', { name: /Synthetic old thought/ }));
     await press('Delete permanently');
-    await see('2 files');
+    await see('Files: 2');
     await press('Delete permanently');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'synthetic passphrase');
     await press('Continue');
@@ -153,13 +153,13 @@ describe('the trash on the phone', () => {
       type: 'record.purge',
       payload: { items: [{ id: 'r1', revision: 3 }] },
     });
-    await see(/Permanently deleted 1 item/);
+    await see('Permanently deleted: 1');
   });
 
   it('is raised on Today once something has sat in it for a month, until put off', async () => {
     host.routes['GET /api/v1/records/trash-review'] = () => [200, { due: 2 }];
     await renderRouter('./src/app', { initialUrl: '/' });
-    await see('2 items have been in the trash for over 30 days.');
+    await see('In the trash for over 30 days: 2');
 
     await press('Not now');
 
