@@ -63,6 +63,13 @@ button {
   filter: brightness(1.1);
 }
 
+/* For what cannot be taken back. */
+.button.destructive {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
 .button:disabled {
   cursor: default;
   opacity: 0.6;

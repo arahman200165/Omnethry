@@ -75,6 +75,9 @@ export interface OmnethryNative {
    * and `due` are the reminders waiting now: a notification for any other is taken down.
    */
   setReminders(ids: string[], times: number[], due: string[], title: string, channel: string): void;
+  /** One plain notification about the app as a whole, and taking it back. */
+  showNotice(title: string, channel: string): void;
+  clearNotice(): void;
   /** Cancels every alarm and takes down every reminder notification. */
   clearReminders(): void;
   /** Whether Android shows notifications from this app, and lets alarms be exact. */

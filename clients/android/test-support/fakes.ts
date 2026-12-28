@@ -254,6 +254,8 @@ export const native = {
   },
   setReminders: jest.fn(),
   clearReminders: jest.fn(),
+  showNotice: jest.fn(),
+  clearNotice: jest.fn(),
   reminderAccess: jest.fn(() => ({ notifications: true, exact: true })),
   openNotificationSettings: jest.fn(),
   openExactAlarmSettings: jest.fn(),

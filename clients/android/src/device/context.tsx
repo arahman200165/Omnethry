@@ -12,6 +12,7 @@ import { ending, lastEnding, type Ended } from './ending';
 import type { Invitation } from './invitation';
 import { HostLink, redeem, type ChangeNotice, type HostLinkState } from './link';
 import { native } from './native';
+import { dropPurged } from './purge';
 import { store, StoreUnreadable } from './store';
 import { vault, type Pairing } from './vault';
 
@@ -72,6 +73,8 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
   const waiting = useRef<((confirmed: boolean) => void)[]>([]);
   const listeners = useRef(new Set<(notice: ChangeNotice) => void>());
   const current = useRef<HostLink | null>(null);
+  // The link that has asked what was deleted while it was away.
+  const caughtUp = useRef<HostLink | null>(null);
   // The same function for good, so that following a topic does not start over with each render.
   const subscribe = useCallback((listener: (notice: ChangeNotice) => void) => {
     listeners.current.add(listener);
@@ -238,6 +241,8 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     }
     setHost(result.state);
     if (result.state !== 'ready') {
+      // Back in reach, it asks again what it missed.
+      caughtUp.current = null;
       // Nothing can be sent, so nothing keeps the app awake for it.
       uploads.stopNotice();
       return;
@@ -245,9 +250,12 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     const now = new Date().toISOString();
     setContact(now);
     await store.write('contact', now);
-    // Not waited for: a long queue must not hold up following what changes.
-    void queue
-      .drain(link)
+    // Not waited for: a long queue must not hold up following what changes. What was deleted for
+    // good is dropped before anything is sent.
+    const catchUp = caughtUp.current === link ? Promise.resolve() : dropPurged(link);
+    caughtUp.current = link;
+    void catchUp
+      .then(() => queue.drain(link))
       .then(() => queue.report(link))
       .catch(() => undefined);
   }, [link]);
@@ -261,6 +269,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         stop ??= link.listen((notice) => {
           // Every change to a pairing is announced, so this is when to find out about our own.
           if (notice.topic === 'devices' || notice.topic === 'network' || notice.topic === 'session') void check();
+          if (notice.topic === 'record' || notice.topic === 'resync') void dropPurged(link);
           for (const listener of listeners.current) listener(notice);
         });
       });

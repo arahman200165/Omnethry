@@ -17,6 +17,8 @@ private const val TITLE = "title"
 private const val CHANNEL_NAME = "channel"
 private const val CHANNEL = "reminders"
 private const val NOTIFICATION = 2
+private const val TRASH_CHANNEL = "trash"
+private const val TRASH_NOTIFICATION = 3
 private const val FIRE = "app.omnethry.reminder"
 
 /**
@@ -80,7 +82,32 @@ object Alarms {
     notifications.activeNotifications.filter { it.id == NOTIFICATION }.forEach {
       notifications.cancel(it.tag, NOTIFICATION)
     }
+    notifications.cancel(TRASH_NOTIFICATION)
     preferences(context).edit().clear().apply()
+  }
+
+  /** One plain line about the app as a whole, with nothing of any record in it. */
+  fun notice(context: Context, title: String, channel: String) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.createNotificationChannel(
+      NotificationChannel(TRASH_CHANNEL, channel, NotificationManager.IMPORTANCE_DEFAULT),
+    )
+    val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+      ?.setAction(Intent.ACTION_VIEW)
+      ?.setData(Uri.parse("omnethry:///library?view=trashed"))
+    val notification = Notification.Builder(context, TRASH_CHANNEL)
+      .setSmallIcon(android.R.drawable.ic_popup_reminder)
+      .setContentTitle(title)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .setAutoCancel(true)
+    if (open != null) {
+      notification.setContentIntent(PendingIntent.getActivity(context, 1, open, PendingIntent.FLAG_IMMUTABLE))
+    }
+    manager.notify(TRASH_NOTIFICATION, notification.build())
+  }
+
+  fun withdrawNotice(context: Context) {
+    context.getSystemService(NotificationManager::class.java).cancel(TRASH_NOTIFICATION)
   }
 
   @Synchronized

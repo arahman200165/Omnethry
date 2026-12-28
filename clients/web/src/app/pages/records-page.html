@@ -47,7 +47,9 @@
 </div>
 } @if (items.length === 0) {
 <p>{{ emptyText() }}</p>
-} @else { @if (selectable) {
+} @else { @if (trash && due() > 0) {
+<p class="notice">{{ 'trash.due' | t: { count: due() } }}</p>
+}
 <div class="bulk">
   <label class="check">
     <input #all type="checkbox" [checked]="allChecked()" (change)="toggleAll(all.checked)" />
@@ -56,7 +58,11 @@
   @if (selected().length > 0) {
   <span role="status">{{ 'list.selected' | t: { count: selected().length } }}</span>
   <div class="actions">
-    @if (inbox) {
+    @if (trash) {
+    <button type="button" class="button destructive" aria-haspopup="dialog" (click)="purge()">
+      {{ 'purge.action' | t }}
+    </button>
+    } @else { @if (inbox) {
     <button type="button" class="button" (click)="showPreview('defer')">{{ 'triage.defer' | t }}</button>
     <button type="button" class="button" (click)="showPreview('archive')">{{ 'triage.archive' | t }}</button>
     }
@@ -67,18 +73,17 @@
     <button type="button" class="button" aria-haspopup="dialog" (click)="chooseProject()">
       {{ 'bulk.project' | t }}
     </button>
+    }
     <button type="button" class="button" (click)="toggleAll(false)">{{ 'list.clear' | t }}</button>
   </div>
   } @if (items.length > limit) {
   <p class="hint">{{ 'list.limit' | t: { limit } }}</p>
   }
 </div>
-}
 
 <ul class="records">
   @for (item of items; track item.id) {
   <li [class.current]="selection.id() === item.id" (contextmenu)="recordMenu.open(item.id, $event)">
-    @if (selectable) {
     <label class="check">
       <input
         #box
@@ -88,7 +93,6 @@
         (change)="toggle(item.id, box.checked); box.checked = checked().has(item.id)"
       />
     </label>
-    }
     <a
       [routerLink]="[]"
       [queryParams]="{ item: item.id }"

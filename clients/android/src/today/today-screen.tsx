@@ -14,6 +14,7 @@ import { UndoBar } from '../records/triage';
 import { useTheme } from '../theme';
 import { Body, Button, Field, Panel, Screen, styles } from '../ui';
 import { DueList } from './due-list';
+import { RemovedNotice, TrashCard } from './purge-notices';
 import { useTodayChanges } from './today-changes';
 import { useToday } from './use-today';
 
@@ -29,6 +30,8 @@ export function TodayScreen() {
       <UndoBar />
       <Screen>
         <Body muted>{t('today.noBackup')}</Body>
+        <RemovedNotice />
+        {date === null && <TrashCard />}
         {view && <Days view={view} chosen={date !== null} show={setDate} />}
         {stale && view && (
           <Stale at={view.generatedAt} offline={today.offline} error={today.error} retry={today.reload} />

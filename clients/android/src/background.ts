@@ -3,19 +3,26 @@ import * as TaskManager from 'expo-task-manager';
 import { ending } from './device/ending';
 import { HostLink } from './device/link';
 import { native } from './device/native';
+import { dropPurged } from './device/purge';
 import { store } from './device/store';
 import { vault } from './device/vault';
+import { drafts } from './notes/drafts';
 import { queue } from './queue/queue';
 import { sendTask } from './schedule';
-import { notifying, syncReminders } from './today/notify';
+import { checkTrash, notifying, notifyingTrash, syncReminders } from './today/notify';
 
-/** Sends what is waiting and sets the phone's alarms, without the app on screen. */
+/**
+ * Sends what is waiting, drops what has been deleted for good and sets the phone's alarms, without
+ * the app on screen.
+ */
 export async function sendInBackground(): Promise<void> {
   const pairing = await vault.pairing();
   if (!pairing) return;
   await store.check();
   const waiting = await queue.count();
-  if (waiting === 0 && !(await notifying())) return;
+  // Text and lists kept here may be of records since deleted.
+  const holding = (await drafts.count()) > 0 || (await store.read('today')) !== null;
+  if (waiting === 0 && !holding && !(await notifying()) && !(await notifyingTrash())) return;
 
   const link = new HostLink(native, pairing, {
     load: vault.pairing,
@@ -35,11 +42,14 @@ export async function sendInBackground(): Promise<void> {
     native.clearReminders();
   }
   if (state !== 'ready') return;
+  // Before anything is sent, so that nothing of a deleted record goes back.
+  await dropPurged(link);
   if (waiting > 0) {
     await queue.drain(link);
     await queue.report(link);
   }
   await syncReminders(link);
+  await checkTrash(link);
 }
 
 // Defined as the bundle loads, which is all that has happened when Android starts the task.

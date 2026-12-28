@@ -78,7 +78,8 @@ export type MenuAction =
   | 'archive'
   | 'unarchive'
   | 'trash'
-  | 'restore';
+  | 'restore'
+  | 'purge';
 
 export interface MenuSubject {
   kind: string;
@@ -98,7 +99,7 @@ export interface MenuSubject {
 
 /** What can be done with a record, in the order every menu lists it. */
 export function menuActions(subject: MenuSubject): MenuAction[] {
-  if (subject.trashed) return ['open', 'restore', 'copyLink'];
+  if (subject.trashed) return ['open', 'restore', 'copyLink', 'purge'];
 
   const actions: MenuAction[] = ['open'];
   const task = subject.kind === 'task';

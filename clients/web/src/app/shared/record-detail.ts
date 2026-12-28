@@ -9,6 +9,7 @@ import { TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
 import { kindKey, sensitivityKey, RecordDetail, Records, sourceKey, webAddress } from '../core/records';
 import { copyRecordLink } from '../core/record-link';
+import { Purging } from '../core/purge';
 import { RecordMenu } from '../core/record-menu';
 import { Selection } from '../core/selection';
 import { Triage } from '../core/triage';
@@ -132,6 +133,9 @@ import { RecordTags } from './record-tags';
         @if (record.trashedAt) {
           <button type="button" class="button primary" [disabled]="busy()" (click)="restore()">
             {{ 'triage.restore' | t }}
+          </button>
+          <button type="button" class="button destructive" aria-haspopup="dialog" (click)="purging.ask([record.id])">
+            {{ 'purge.action' | t }}
           </button>
         } @else {
           @if (inInbox()) {
@@ -268,6 +272,7 @@ export class RecordDetailView {
   private readonly selection = inject(Selection);
   private readonly actions = inject(Actions);
   protected readonly recordMenu = inject(RecordMenu);
+  protected readonly purging = inject(Purging);
   protected readonly router = inject(Router);
   private readonly undo = inject(Undo);
 

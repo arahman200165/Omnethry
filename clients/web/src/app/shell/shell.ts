@@ -12,18 +12,20 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { breakpoints, IconName, MessageKey } from '@omnethry/design';
 import { map } from 'rxjs';
 import { action, Actions } from '../core/actions';
 import { Capture } from '../core/capture';
+import { Changes } from '../core/changes';
 import { DueQueue } from '../core/due-queue';
 import { TranslatePipe } from '../core/i18n';
 import { Lenses } from '../core/lens';
 import { Lens } from '../core/records';
 import { PageTitle } from '../core/page-title';
 import { PasswordPrompt } from '../core/password-prompt';
+import { Purging } from '../core/purge';
 import { RecordMenu } from '../core/record-menu';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
@@ -33,6 +35,7 @@ import { AddDialog } from '../shared/add-dialog';
 import { CaptureDialog } from '../shared/capture-dialog';
 import { carried, Uploads } from '../core/files';
 import { Palette } from '../shared/palette';
+import { PurgeDialog } from '../shared/purge-dialog';
 import { RecordMenuDialog } from '../shared/record-menu';
 import { ShortcutHelp } from '../shared/shortcut-help';
 import { UndoBar } from '../shared/undo-bar';
@@ -50,6 +53,7 @@ import { Inspector } from './inspector';
     Icon,
     Inspector,
     Palette,
+    PurgeDialog,
     RecordMenuDialog,
     RouterLink,
     RouterLinkActive,
@@ -83,6 +87,7 @@ export class Shell {
   protected readonly uploads = inject(Uploads);
   protected readonly lenses = inject(Lenses);
   protected readonly recordMenu = inject(RecordMenu);
+  protected readonly purging = inject(Purging);
   protected readonly due = inject(DueQueue);
   protected readonly adding = signal(false);
 
@@ -111,6 +116,13 @@ export class Shell {
   protected readonly showOpener = computed(() => this.page().inspector === true && !this.wide());
 
   constructor() {
+    // What was deleted for good elsewhere, or while this browser was away, is dropped here too.
+    void this.purging.sweep();
+    inject(Changes)
+      .all.pipe(takeUntilDestroyed())
+      .subscribe(({ topic }) => {
+        if (topic === 'record' || topic === 'resync') void this.purging.sweep();
+      });
     effect(() => {
       // A drawer left open would duplicate the pane, or describe a view that is gone.
       this.page();

@@ -69,12 +69,15 @@ export function Button({
   label,
   onPress,
   primary,
+  destructive,
   disabled,
   accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   primary?: boolean;
+  /** For what cannot be taken back. */
+  destructive?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
@@ -93,12 +96,14 @@ export function Button({
         styles.button,
         {
           backgroundColor: primary ? colors.accent : colors.surfaceRaised,
-          borderColor: primary ? colors.accent : colors.borderStrong,
+          borderColor: primary ? colors.accent : destructive ? colors.danger : colors.borderStrong,
           opacity: disabled ? 0.5 : 1,
         },
       ]}
     >
-      <Text style={[styles.body, { color: primary ? colors.onAccent : colors.text }]}>{label}</Text>
+      <Text style={[styles.body, { color: primary ? colors.onAccent : destructive ? colors.danger : colors.text }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

@@ -69,7 +69,7 @@ test('the menu offers what applies to the record', () => {
     'archive',
     'trash',
   ]);
-  assert.deepEqual(menuActions({ ...subject, trashed: true }), ['open', 'restore', 'copyLink']);
+  assert.deepEqual(menuActions({ ...subject, trashed: true }), ['open', 'restore', 'copyLink', 'purge']);
   assert.ok(menuActions({ ...subject, status: 'done' }).includes('reopen'));
   assert.ok(!menuActions({ ...subject, status: 'done' }).includes('pin'));
   assert.ok(menuActions({ ...subject, pinnedToday: true }).includes('unpin'));

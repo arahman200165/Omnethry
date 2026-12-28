@@ -45,6 +45,13 @@ export const savedNote = (record: RecordDetail): SavedNote | null =>
 export const lookupRecords = (link: HostLink, query: string, exclude?: string, lens?: LensName | null) =>
   call(link.client.POST('/api/v1/records/lookup', { body: { query, exclude, lens: lens ?? undefined } }));
 
+export type PurgePreview = components['schemas']['PurgePreview'];
+
+export const fetchPurgePreview = (link: HostLink, ids: string[]): Promise<PurgePreview> =>
+  call(link.client.POST('/api/v1/records/purge-preview', { body: { ids } }));
+
+export const fetchTrashReview = (link: HostLink) => call(link.client.GET('/api/v1/records/trash-review'));
+
 export const fetchRevisions = (link: HostLink, id: string, cursor?: string) =>
   call(link.client.GET('/api/v1/records/{id}/revisions', { params: { path: { id }, query: { cursor } } }));
 

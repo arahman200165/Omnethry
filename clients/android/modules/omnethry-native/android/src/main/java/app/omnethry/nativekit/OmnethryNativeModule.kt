@@ -127,6 +127,9 @@ class OmnethryNativeModule : Module() {
     }
     Function("clearReminders") { Alarms.clear(context) }
 
+    Function("showNotice") { title: String, channel: String -> Alarms.notice(context, title, channel) }
+    Function("clearNotice") { Alarms.withdrawNotice(context) }
+
     Function("reminderAccess") {
       mapOf(
         "notifications" to context.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),

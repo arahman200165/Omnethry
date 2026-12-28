@@ -47,7 +47,7 @@ export const actionGroups = {
     'project.move_item',
   ],
   files: ['attachment.add', 'attachment.remove', 'attachment.restore', 'attachment.discard'],
-  removed: ['record.archive', 'record.unarchive', 'record.trash', 'record.restore', 'project.put_away'],
+  removed: ['record.archive', 'record.unarchive', 'record.trash', 'record.restore', 'record.purge', 'project.put_away'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ActionGroupName = keyof typeof actionGroups;

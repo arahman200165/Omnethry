@@ -165,6 +165,8 @@ async function open(
 export const noteSessions = {
   open,
   find,
+  /** The notes held open, saved or not. */
+  ids: () => [...sessions.keys()],
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
     return () => void listeners.delete(listener);

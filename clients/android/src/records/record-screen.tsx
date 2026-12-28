@@ -304,7 +304,15 @@ function Details(shown: Shown) {
       <Panel title={t('record.actions')}>
         <Button label={t('menu.all')} disabled={offline} onPress={() => menu.open(record.id)} />
         {trashed ? (
-          <Button label={t('triage.restore')} disabled={disabled} onPress={() => void act(triage.restore)} />
+          <>
+            <Button label={t('triage.restore')} disabled={disabled} onPress={() => void act(triage.restore)} />
+            <Button
+              label={t('purge.action')}
+              destructive
+              disabled={disabled}
+              onPress={() => menu.open(record.id, 'purge')}
+            />
+          </>
         ) : (
           <>
             {inbox && (

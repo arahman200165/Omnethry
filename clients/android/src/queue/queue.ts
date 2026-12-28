@@ -118,6 +118,13 @@ function cut(value: string | null | undefined, limit: number): string | null {
 
 /** Set when a capture was stored without the project chosen for it, until the owner has read that. */
 const unfiledKey = 'capture.unfiled';
+/** Set when something typed here went with a record deleted for good, until the owner has been told. */
+const removedKey = 'purge.removed';
+
+async function noteRemoved(): Promise<void> {
+  await store.write(removedKey, true);
+  changed();
+}
 
 const list = () =>
   store.use(
@@ -273,6 +280,13 @@ async function failed(item: QueuedCapture, error: unknown): Promise<boolean> {
     return true;
   }
 
+  // It arrived, and was since deleted for good: nothing of it is kept here either.
+  if (failure?.code === 'record.purged') {
+    await discard(item.id);
+    await noteRemoved();
+    return false;
+  }
+
   if (failure && failure.status < 500 && failure.status !== 429) {
     await review(
       item.id,
@@ -412,6 +426,14 @@ export const queue = {
   drain,
   report,
   discard,
+  noteRemoved,
+  async removed(): Promise<boolean> {
+    return (await store.read<boolean>(removedKey)) === true;
+  },
+  async dismissRemoved(): Promise<void> {
+    await store.forget(removedKey);
+    changed();
+  },
   wasStored: (id: string) => stored.has(id),
   /** The capture being sent at this moment. */
   sending: () => sending,

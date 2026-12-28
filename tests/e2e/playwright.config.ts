@@ -43,7 +43,8 @@ export default defineConfig({
       dependencies: ['today'],
       use: { storageState: signedIn },
     },
-    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['protected'] },
+    { name: 'purge', testMatch: 'purge.spec.ts', dependencies: ['protected'], use: { storageState: signedIn } },
+    { name: 'accounts', testMatch: 'accounts.spec.ts', dependencies: ['purge'] },
   ],
   webServer: {
     command: 'node prepare-database.ts && dotnet run --project ../../src/Host',

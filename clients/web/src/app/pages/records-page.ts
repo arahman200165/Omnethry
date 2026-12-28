@@ -22,6 +22,7 @@ import {
   TagInfo,
 } from '../core/records';
 import { choosable, Planning, projectName } from '../core/planning';
+import { Purging } from '../core/purge';
 import { PlanningChanges } from '../core/planning-changes';
 import { ProjectSummary } from '@omnethry/contracts/planning';
 import { RecordMenu } from '../core/record-menu';
@@ -94,8 +95,11 @@ export class RecordsPage {
   protected readonly name = inject(ActivatedRoute).snapshot.data['list'] as ListName;
   protected readonly inbox = this.name === 'inbox' || this.name === 'deferred';
   protected readonly tabs = inboxTabs;
-  /** The trash is emptied by restoring, not by tagging. */
-  protected readonly selectable = this.name !== 'trash';
+  private readonly purging = inject(Purging);
+  /** In the trash the one thing done to several is deleting them for good. */
+  protected readonly trash = this.name === 'trash';
+  /** How many have sat in the trash long enough to be looked over. */
+  protected readonly due = signal(0);
   protected readonly drafts = signal<NoteDraft[]>([]);
   /** Asking which tag to add or remove, before showing what would change. */
   protected readonly choosing = signal<'tag' | 'untag' | null>(null);
@@ -143,6 +147,7 @@ export class RecordsPage {
     effect(() => {
       const items = this.list.items();
       if (items) untracked(() => this.followSelection(items.map((item) => item.id)));
+      if (items && this.trash) untracked(() => void this.countDue());
     });
   }
 
@@ -157,6 +162,15 @@ export class RecordsPage {
 
   protected toggleAll(on: boolean): void {
     this.checked.set(new Set(on ? (this.list.items() ?? []).slice(0, bulkLimit).map((item) => item.id) : []));
+  }
+
+  protected purge(): void {
+    this.purging.ask(this.selected().map((item) => item.id));
+  }
+
+  private async countDue(): Promise<void> {
+    // Only a hint, so a failure to read it says nothing.
+    this.due.set(await this.purging.trashDue().catch(() => 0));
   }
 
   protected emptyText(): string {

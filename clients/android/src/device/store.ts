@@ -128,6 +128,12 @@ export const store = {
     }, undefined);
   },
 
+  async forget(key: string): Promise<void> {
+    await store.use(async (db) => {
+      await db.runAsync('DELETE FROM cache WHERE key = ?', key);
+    }, undefined);
+  },
+
   async clearCache(): Promise<void> {
     await store.use((db) => db.execAsync('DELETE FROM cache'), undefined);
   },

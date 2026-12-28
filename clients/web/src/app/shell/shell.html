@@ -76,7 +76,12 @@
     <p class="hint" role="status">{{ 'file.uploading' | t: { count: count } }}</p>
     } @for (key of [showing()]; track key) { @if (key !== 'closing') {
     <router-outlet />
-    } } @if (!drawerOpen()) {
+    } } @if (!drawerOpen()) { @if (purging.draftRemoved()) {
+    <div class="notice" role="status">
+      <p>{{ 'purge.draftRemoved' | t }}</p>
+      <button type="button" class="button" (click)="purging.acknowledge()">{{ 'undo.dismiss' | t }}</button>
+    </div>
+    }
     <app-undo-bar />
     }
   </main>
@@ -88,6 +93,8 @@
   <app-add-dialog (closed)="adding.set(false)" />
   } } @defer (when recordMenu.state(); prefetch on idle) { @if (recordMenu.state()) {
   <app-record-menu />
+  } } @defer (when purging.asking()) { @if (purging.asking()) {
+  <app-purge-dialog />
   } } @defer (when panel() === 'palette') { @if (panel() === 'palette') {
   <app-palette (dismissed)="panel.set(null)" />
   } } @defer (when panel() === 'help') { @if (panel() === 'help') {

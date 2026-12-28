@@ -31,6 +31,11 @@ export class RecentSearches {
     this.write(on ? (this.stored() ?? []) : null);
   }
 
+  /** Forgets what was searched for, without turning the remembering off. */
+  clear(): void {
+    if (this.stored()?.length) this.write([]);
+  }
+
   add(query: string): void {
     const list = this.stored();
     const text = query.trim();

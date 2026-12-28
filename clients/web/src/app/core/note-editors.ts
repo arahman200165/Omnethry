@@ -146,6 +146,31 @@ export class NoteEditors {
     return [...drafts.values()];
   }
 
+  /** The notes this browser holds anything of, for asking whether they are still there. */
+  async heldIds(): Promise<string[]> {
+    const stored = await this.drafts.all().catch(() => []);
+    return [...new Set([...this.open.keys(), ...stored.map((draft) => draft.noteId)])];
+  }
+
+  /** Drops everything held of records that were deleted for good. Says whether unsaved text went. */
+  async purge(ids: ReadonlySet<string>): Promise<boolean> {
+    let lost = false;
+    for (const sync of [...this.open.values()]) {
+      if (!ids.has(sync.noteId)) continue;
+      lost ||= sync.dirty;
+      sync.discard();
+      this.forget(sync);
+    }
+
+    for (const draft of await this.drafts.all().catch(() => [])) {
+      if (!ids.has(draft.noteId)) continue;
+      lost = true;
+      await this.drafts.delete(draft.key).catch(() => undefined);
+    }
+
+    return lost;
+  }
+
   unsaved(): NoteSync[] {
     return [...this.open.values()].filter((sync) => sync.dirty);
   }

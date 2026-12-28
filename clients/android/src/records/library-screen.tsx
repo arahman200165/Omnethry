@@ -1,4 +1,5 @@
 import { emptyCriteria } from '@omnethry/contracts/search';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useDevice } from '../device/context';
@@ -40,7 +41,14 @@ export function LibraryScreen() {
   const { host, retry } = useDevice();
   const { colors } = useTheme();
   const { lens } = useLens();
+  // A link may ask for one of the lists, as the prompt to review the trash does.
+  const asked = useLocalSearchParams<{ view?: string }>().view;
   const [view, setView] = useState<ViewName>('active');
+  const [followed, setFollowed] = useState<string | undefined>();
+  if (asked !== followed) {
+    setFollowed(asked);
+    if (asked === 'trashed') setView('trashed');
+  }
   // Kept here, so that a look at another list does not lose it.
   const [searching, setSearching] = useState(fresh);
   const [tasks, setTasks] = useState(taskChoice);
@@ -86,7 +94,7 @@ export function LibraryScreen() {
           list={view}
           lens={lens}
           empty={name ? t('lens.empty', { lens: name }) : t(views[view].empty)}
-          actions={view === 'active' ? ['archive', 'tag', 'untag', 'project'] : []}
+          actions={view === 'active' ? ['archive', 'tag', 'untag', 'project'] : view === 'trashed' ? ['purge'] : []}
           header={
             <>
               {tabs}

@@ -21,6 +21,7 @@ import { Dates } from '../core/dates';
 import { translate, TranslatePipe } from '../core/i18n';
 import { estimateText } from '../core/planning';
 import { PlanningChanges } from '../core/planning-changes';
+import { Purging } from '../core/purge';
 import { RecordMenu } from '../core/record-menu';
 import { Selection } from '../core/selection';
 import { Today } from '../core/today';
@@ -42,6 +43,9 @@ const refreshMs = 60_000;
 })
 export class TodayPage {
   private readonly today = inject(Today);
+  private readonly purging = inject(Purging);
+  /** How many have sat in the trash long enough to be looked over. */
+  protected readonly trashDue = signal(0);
   private readonly changes = inject(PlanningChanges);
   private readonly recordMenu = inject(RecordMenu);
   protected readonly capture = inject(Capture);
@@ -96,8 +100,18 @@ export class TodayPage {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
+  protected reviewLater(): void {
+    this.purging.reviewLater();
+    this.trashDue.set(0);
+  }
+
   protected async load(): Promise<void> {
     const attempt = ++this.latest;
+    // Only a prompt, so a failure to read it says nothing.
+    void this.purging.trashDue().then(
+      (due) => this.trashDue.set(due),
+      () => undefined,
+    );
     try {
       const view = await this.today.day(this.date() ?? undefined);
       if (attempt !== this.latest) return;

@@ -12,6 +12,7 @@ import { day } from './dates';
 import { DeferChoice } from './defer-choice';
 import { usePlanningChanges } from './planning-changes';
 import { projectName } from './planning-text';
+import { PurgeSheet } from './purge-sheet';
 import { RecordRow } from './record-row';
 import { TagField } from './tag-field';
 import { useTriage, type BulkAction, type Target } from './triage';
@@ -23,6 +24,7 @@ const most = 100;
 
 type Asking =
   | { action: 'archive' }
+  | { action: 'purge' }
   | { action: 'defer'; until?: string }
   /** `typed` while choosing, `tag` once chosen and previewed. */
   | { action: 'tag' | 'untag'; typed: string; tag?: string }
@@ -43,7 +45,7 @@ export function RecordList({
   list: ListName;
   /** What to say when there is nothing to show. */
   empty: string;
-  actions?: (BulkAction | 'project')[];
+  actions?: (BulkAction | 'project' | 'purge')[];
   header?: ReactNode;
   lens?: LensName | null;
 }) {
@@ -87,8 +89,10 @@ export function RecordList({
     records.reload();
   };
 
+  // The computer says what deleting would take with it, over the list.
   const preview = (chosenAction: Asking): string | null => {
     const count = targets.length;
+    if (chosenAction.action === 'purge') return null;
     if (chosenAction.action === 'project') {
       return chosenAction.project === undefined ? null : t('phone.bulk.previewProject', { count });
     }
@@ -135,6 +139,14 @@ export function RecordList({
                   onPress={() => setAsking({ action, typed: '' })}
                 />
               ),
+          )}
+          {actions.includes('purge') && (
+            <Button
+              label={t('purge.action')}
+              destructive
+              disabled={busy || targets.length === 0}
+              onPress={() => setAsking({ action: 'purge' })}
+            />
           )}
           {actions.includes('project') && (
             <Button
@@ -188,7 +200,7 @@ export function RecordList({
           <Button label={t('common.cancel')} onPress={() => setAsking(null)} />
         </>
       )}
-      {asking && question && (
+      {asking && asking.action !== 'purge' && question && (
         <>
           <Body>{question}</Body>
           <View style={styles.actions}>
@@ -210,6 +222,17 @@ export function RecordList({
         </>
       )}
     </Panel>
+  );
+
+  const purging = asking?.action === 'purge' && (
+    <PurgeSheet
+      ids={targets.map((target) => target.id)}
+      onClose={() => setAsking(null)}
+      onPurged={() => {
+        stop();
+        records.reload();
+      }}
+    />
   );
 
   return (
@@ -237,6 +260,7 @@ export function RecordList({
             <Button label={t('phone.select')} onPress={() => setChosen(new Map())} />
           )}
           {selection}
+          {purging}
         </View>
       }
       ListEmptyComponent={

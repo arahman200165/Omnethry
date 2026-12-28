@@ -9,6 +9,7 @@ import { Dates } from '../core/dates';
 import { TranslatePipe } from '../core/i18n';
 import { choosable, Planning, projectName } from '../core/planning';
 import { PlanningChanges, TaskFields } from '../core/planning-changes';
+import { Purging } from '../core/purge';
 import { copyRecordLink } from '../core/record-link';
 import { MenuState, RecordMenu } from '../core/record-menu';
 import { RecordDetail, Records } from '../core/records';
@@ -49,6 +50,7 @@ const labels: Record<MenuAction, MessageKey> = {
   unarchive: 'triage.unarchive',
   trash: 'triage.trash',
   restore: 'triage.restore',
+  purge: 'purge.action',
 };
 
 /** Everything that can be done with one record, the same wherever it is opened from. */
@@ -205,6 +207,7 @@ export class RecordMenuDialog {
   private readonly undo = inject(Undo);
   private readonly dates = inject(Dates);
   private readonly session = inject(Session);
+  private readonly purging = inject(Purging);
 
   protected readonly name = projectName;
   protected readonly levels = [
@@ -336,6 +339,10 @@ export class RecordMenuDialog {
         break;
       case 'restore':
         void this.finish(() => this.triage.restore(target));
+        break;
+      case 'purge':
+        this.menu.close();
+        this.purging.ask([id]);
         break;
     }
   }

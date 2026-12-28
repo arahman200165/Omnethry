@@ -9,7 +9,7 @@ import {
 } from '@omnethry/contracts/today';
 import type { MessageKey } from '@omnethry/design';
 import * as Clipboard from 'expo-clipboard';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useDevice } from '../device/context';
@@ -24,9 +24,10 @@ import { addDays, today } from './dates';
 import { DueEditor } from './due-editor';
 import { usePlanningChanges } from './planning-changes';
 import { projectName } from './planning-text';
+import { PurgeSheet } from './purge-sheet';
 import { UndoBar, useTriage } from './triage';
 
-export type MenuStep = 'menu' | 'due' | 'remind' | 'project' | 'sensitivity' | 'swap';
+export type MenuStep = 'menu' | 'due' | 'remind' | 'project' | 'sensitivity' | 'swap' | 'purge';
 
 const levels = ['ordinary', 'private', 'restricted'] as const;
 type Level = (typeof levels)[number];
@@ -74,6 +75,7 @@ const labels: Record<MenuAction, MessageKey> = {
   unarchive: 'triage.unarchive',
   trash: 'triage.trash',
   restore: 'triage.restore',
+  purge: 'purge.action',
 };
 
 /** The one menu of actions, opened on any record from any list. */
@@ -85,13 +87,25 @@ export function RecordMenuProvider({ children }: { children: ReactNode }) {
     [drawing],
   );
   const close = useCallback(() => setAsked(null), []);
+  const router = useRouter();
+  const path = usePathname();
+  const purged = (id: string) => {
+    close();
+    // There is nothing left to look at on its own screen.
+    if (path === `/record/${id}`) router.back();
+  };
 
   return (
     <MenuContext value={menu}>
       {children}
-      {asked && link && asked.drawing === drawing && (
-        <MenuSheet key={asked.id} asked={asked} step={menu.open} close={close} />
-      )}
+      {asked &&
+        link &&
+        asked.drawing === drawing &&
+        (asked.step === 'purge' ? (
+          <PurgeSheet key={asked.id} ids={[asked.id]} onClose={close} onPurged={() => purged(asked.id)} />
+        ) : (
+          <MenuSheet key={asked.id} asked={asked} step={menu.open} close={close} />
+        ))}
     </MenuContext>
   );
 }
@@ -210,6 +224,7 @@ function MenuSheet({ asked, step, close }: { asked: Asked; step: Menu['open']; c
       case 'remind':
       case 'project':
       case 'sensitivity':
+      case 'purge':
         step(id, action);
         break;
       case 'file':
