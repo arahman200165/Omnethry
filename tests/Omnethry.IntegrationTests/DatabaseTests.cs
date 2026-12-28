@@ -393,6 +393,69 @@ public sealed class DatabaseTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Upgrading_from_the_tenth_milestone_keeps_how_protected_a_record_is()
+    {
+        var database = await postgres.CreateDatabaseAsync(Cancel);
+        await using var host = HostFactory.Create(
+            database.Runtime, database.Migrator, configure: builder => builder.UseSetting("Jobs:Enabled", "false"));
+        foreach (var (type, last) in new[]
+        {
+            (typeof(OperationsDbContext), "ReceiptWarnings"),
+            (typeof(RecordsDbContext), "CaptureChoices"),
+            (typeof(IdentityStoreContext), "Shortcuts"),
+            (typeof(SearchDbContext), "ProjectIndex"),
+            (typeof(PlanningDbContext), "TodayAndReminders"),
+        })
+        {
+            var module = host.Services.GetServices<ModuleDatabase>().Single(m => m.ContextType == type);
+            await using var context = module.Connect(database.Migrator);
+            await context.GetService<IMigrator>().MigrateAsync(last, Cancel);
+        }
+
+        var owner = Guid.CreateVersion7();
+        var note = Guid.CreateVersion7();
+        await database.ExecuteAsMigratorAsync(
+            $"""
+            INSERT INTO records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at)
+            VALUES ('{note}', '{owner}', 'note', 'Synthetic upgrade note', 'private', 3, now(), now());
+            INSERT INTO records.note
+                (entity_id, owner_id, body, version, edited_at, device_id, session_started_at, kept_version)
+            VALUES ('{note}', '{owner}', 'Synthetic text now', 2, now() - interval '200 days', '{owner}',
+                now() - interval '200 days', 1);
+            INSERT INTO records.note_revision
+                (id, entity_id, owner_id, version, title, body, authored_at, device_id, pinned)
+            VALUES ('{Guid.CreateVersion7()}', '{note}', '{owner}', 1, 'Synthetic upgrade note',
+                'Synthetic text before', now() - interval '300 days', '{owner}', false)
+            """, Cancel);
+
+        await host.Services.GetRequiredService<DatabaseMigrator>().MigrateAsync(Cancel);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var records = scope.ServiceProvider.GetRequiredService<RecordsDbContext>();
+        await using var connection = new NpgsqlConnection(database.Migrator);
+        await connection.OpenAsync(Cancel);
+        await using var own = new NpgsqlCommand(
+            $"SELECT own_sensitivity || ' ' || sensitivity FROM records.entity WHERE id = '{note}'", connection);
+        Assert.Equal("private private", await own.ExecuteScalarAsync(Cancel));
+
+        // Versions from before are tidied by the same rule, from the day they were replaced.
+        foreach (var retention in scope.ServiceProvider.GetServices<IRetentionTask>())
+        {
+            await retention.PruneAsync(Cancel);
+        }
+
+        Assert.Empty(await records.NoteRevisions.ToListAsync(Cancel));
+        Assert.Equal("Synthetic text now", (await records.Notes.SingleAsync(Cancel)).Body);
+
+        // The host can add to what is left of deleted records, and never take from it.
+        await using var runtime = new NpgsqlConnection(database.Runtime);
+        await runtime.OpenAsync(Cancel);
+        await using var forget = new NpgsqlCommand("DELETE FROM records.tombstone", runtime);
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => forget.ExecuteNonQueryAsync(Cancel));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+    }
+
+    [Fact]
     public async Task Ready_only_when_the_schema_matches_this_release()
     {
         var database = await postgres.CreateDatabaseAsync(Cancel);
