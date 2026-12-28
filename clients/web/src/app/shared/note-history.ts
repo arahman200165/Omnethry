@@ -28,6 +28,9 @@ import { FormMessage } from './form-message';
         @if (items.length === 0) {
           <p class="hint">{{ 'history.empty' | t }}</p>
         }
+        @if (oldest(); as oldest) {
+          <p class="hint">{{ 'history.kept' | t: { when: when(oldest) } }}</p>
+        }
         <ul>
           @for (item of items; track item.id) {
             <li>
@@ -137,6 +140,8 @@ export class NoteHistory {
   protected readonly open = signal(false);
   protected readonly items = signal<NoteRevisionSummary[] | undefined>(undefined);
   protected readonly cursor = signal<string | null>(null);
+  /** When the oldest version still kept was written. */
+  protected readonly oldest = signal<string | null>(null);
   protected readonly shown = signal<NoteRevisionDetail | null>(null);
   protected readonly failure = signal<Message | null>(null);
   protected readonly message = signal(false);
@@ -207,6 +212,7 @@ export class NoteHistory {
     try {
       const page = await this.records.revisions(this.recordId());
       this.items.set(page.items);
+      this.oldest.set(page.oldest ?? null);
       this.cursor.set(page.nextCursor ?? null);
       this.failure.set(null);
     } catch (error) {

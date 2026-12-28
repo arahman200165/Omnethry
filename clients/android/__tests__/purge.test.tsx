@@ -3,6 +3,7 @@ import { router, type Href } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { ToastAndroid } from 'react-native';
 import { HostLink } from '../src/device/link';
+import { native as link } from '../src/device/native';
 import { dropPurged } from '../src/device/purge';
 import { store } from '../src/device/store';
 import { vault, type Pairing } from '../src/device/vault';
@@ -22,7 +23,7 @@ const pairing: Pairing = {
   epoch,
 };
 const linked = () =>
-  new HostLink(native, pairing, {
+  new HostLink(link, pairing, {
     load: vault.pairing,
     save: vault.savePairing,
     unpaired: jest.fn(),
@@ -122,7 +123,9 @@ describe('the trash on the phone', () => {
     host.routes['POST /api/v1/records/purge-preview'] = () => [
       200,
       {
-        items: [{ id: 'r1', kind: 'capture', title: trashed.title, revision: 3, effects: [{ code: 'files', count: 2 }] }],
+        items: [
+          { id: 'r1', kind: 'capture', title: trashed.title, revision: 3, effects: [{ code: 'files', count: 2 }] },
+        ],
         unavailable: [],
       },
     ];

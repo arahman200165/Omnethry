@@ -79,6 +79,7 @@ public static class RecordsModule
         services.AddScoped<FileQueries>();
         services.AddScoped<Uploads>();
         services.AddScoped<IRetentionTask, FileSweep>();
+        services.AddScoped<IRetentionTask, RevisionCleanup>();
         services.AddScoped<ICommandHandler, AddAttachments>();
         services.AddScoped<ICommandHandler, RemoveAttachment>();
         services.AddScoped<ICommandHandler, RestoreAttachment>();

@@ -3262,6 +3262,13 @@
               "null",
               "string"
             ]
+          },
+          "oldest": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

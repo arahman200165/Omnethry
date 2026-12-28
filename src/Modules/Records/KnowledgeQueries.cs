@@ -48,7 +48,9 @@ public sealed record LensList(IReadOnlyList<LensInfo> Items);
 public sealed record NoteRevisionSummary(
     Guid Id, long Version, DateTimeOffset At, string Title, bool Pinned, string? Name = null);
 
-public sealed record NoteRevisionPage(IReadOnlyList<NoteRevisionSummary> Items, string? NextCursor = null);
+/// <param name="Oldest">When the oldest version that can still be brought back was written.</param>
+public sealed record NoteRevisionPage(
+    IReadOnlyList<NoteRevisionSummary> Items, string? NextCursor = null, DateTimeOffset? Oldest = null);
 
 public sealed record NoteRevisionDetail(
     Guid Id, long Version, DateTimeOffset At, string Title, string Body, bool Pinned, string? Name = null);
@@ -281,9 +283,15 @@ public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts,
             .Select(r => new NoteRevisionSummary(
                 r.Id, r.Version, r.AuthoredAt.ToDateTimeOffset(), r.Title, r.Pinned, r.Name))
             .ToList();
+        var oldest = await database.NoteRevisions.AsNoTracking()
+            .Where(r => r.EntityId == id && r.OwnerId == ownerId)
+            .OrderBy(r => r.Version)
+            .Select(r => (NodaTime.Instant?)r.AuthoredAt)
+            .FirstOrDefaultAsync(cancellationToken);
         return new NoteRevisionPage(
             items,
-            found.Count > RevisionPageSize ? items[^1].Version.ToString(CultureInfo.InvariantCulture) : null);
+            found.Count > RevisionPageSize ? items[^1].Version.ToString(CultureInfo.InvariantCulture) : null,
+            oldest?.ToDateTimeOffset());
     }
 
     public async Task<NoteRevisionDetail> RevisionAsync(

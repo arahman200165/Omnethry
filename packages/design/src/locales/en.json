@@ -512,6 +512,7 @@
   "compare.removed": "Removed",
   "compare.title": "Title: {title}",
   "compare.same": "The text is the same.",
+  "history.kept": "Earlier versions are removed 90 days after they are replaced, unless you saved them by name. The oldest you can bring back is from {when}.",
   "history.title": "History",
   "history.show": "Show history",
   "history.current": "Current version",

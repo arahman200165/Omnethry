@@ -20,7 +20,7 @@ export function History({ session, offline, restored }: { session: Session; offl
   const format = useFormat();
   const { busy, error, run, clear } = useChange();
   const [open, setOpen] = useState(false);
-  const [list, setList] = useState<{ items: Summary[]; next: string | null } | null>(null);
+  const [list, setList] = useState<{ items: Summary[]; next: string | null; oldest: string | null } | null>(null);
   const [chosen, setChosen] = useState<Detail | null>(null);
   const [failed, setFailed] = useState('');
   const { sync, noteId } = session;
@@ -31,6 +31,7 @@ export function History({ session, offline, restored }: { session: Session; offl
         setList((before) => ({
           items: cursor && before ? [...before.items, ...page.items] : page.items,
           next: page.nextCursor ?? null,
+          oldest: page.oldest ?? null,
         }));
         setFailed('');
       })
@@ -87,6 +88,7 @@ export function History({ session, offline, restored }: { session: Session; offl
             <>
               {!list && !failed && <Body muted>{t('common.loading')}</Body>}
               {list?.items.length === 0 && <Body muted>{t('history.empty')}</Body>}
+              {list?.oldest ? <Body muted>{t('history.kept', { when: format(list.oldest) })}</Body> : null}
               {list?.items.map((item) => (
                 <Panel key={item.id}>
                   <View style={styles.field}>

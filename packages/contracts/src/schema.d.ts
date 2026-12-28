@@ -1490,6 +1490,8 @@ export interface components {
         NoteRevisionPage: {
             items: components["schemas"]["NoteRevisionSummary"][];
             nextCursor?: null | string;
+            /** Format: date-time */
+            oldest?: null | string;
         };
         NoteRevisionSummary: {
             /** Format: uuid */

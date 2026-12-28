@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
+using Omnethry.Kernel;
 
 namespace Omnethry.IntegrationTests;
 
@@ -172,6 +174,49 @@ public sealed class NoteTests(PostgresFixture postgres)
             id));
         Assert.Equal(2, (await HistoryAsync(browser, id)).Count);
         Assert.Equal("draft two", (await HistoryAsync(browser, id))[0].GetProperty("name").GetString());
+    }
+
+    private static async Task PruneAsync(TestHost host)
+    {
+        await using var scope = host.Factory.Services.CreateAsyncScope();
+        foreach (var task in scope.ServiceProvider.GetServices<IRetentionTask>())
+        {
+            await task.PruneAsync(Cancel);
+        }
+    }
+
+    [Fact]
+    public async Task Versions_go_ninety_days_after_they_were_replaced_unless_pinned()
+    {
+        await using var host = await StartAsync();
+        var browser = await host.ClaimAsync();
+        var id = await NoteAsync(browser, "Synthetic note", "first");
+        await BodyAsync(await SaveAsync(browser, id, "second", 1, Second));
+        await BodyAsync(await browser.CommandAsync(
+            "note.save_version",
+            new { title = "Synthetic note", body = "pinned", baseVersion = 2, editorId = First, name = "kept" },
+            id));
+        await BodyAsync(await SaveAsync(browser, id, "fourth", 3, Second));
+        await BodyAsync(await SaveAsync(browser, id, "fifth", 4, First));
+
+        host.Clock.Advance(Duration.FromDays(89));
+        await PruneAsync(host);
+        browser = await host.SignInAsync();
+        Assert.Equal(["fourth", "pinned", "second", "first"], await HistoryBodiesAsync(browser, id));
+
+        // The next change replaces the text that had stood all along, which stays another ninety days.
+        host.Clock.Advance(Duration.FromDays(2));
+        browser = await host.SignInAsync();
+        // Made now, or the host would refuse it as too old to send.
+        await BodyAsync(await browser.CommandAsync(
+            "note.save", new { title = "Synthetic note", body = "sixth", baseVersion = 5, editorId = Second }, id,
+            occurredAt: host.Clock.GetCurrentInstant().ToDateTimeOffset()));
+        await PruneAsync(host);
+
+        Assert.Equal(["fifth", "pinned"], await HistoryBodiesAsync(browser, id));
+        var page = await browser.GetAsync($"/api/v1/records/{id}/revisions");
+        var oldest = page.GetProperty("items").EnumerateArray().Last().GetProperty("at").GetDateTimeOffset();
+        Assert.Equal(oldest, page.GetProperty("oldest").GetDateTimeOffset());
     }
 
     [Fact]
