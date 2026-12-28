@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**M11 Trash, purge and protected areas:** built and checked on 2026-12-28, waiting for CI. The owner approved the plan that day.
+**M11 Trash, purge and protected areas:** done on 2026-12-28. CI passes. Next is M12, which needs a plan the owner approves.
 
 Owner decisions: Restricted records appear in normal lists only while unlocked, relocking after 5 idle minutes and on app lock, backgrounding, tab close or sign-out; the phone unlocks by fingerprint or password, and either also approves purge and lowering sensitivity, while the web uses the password; a Restricted project covers its members, and files, versions and derived records inherit; links to a Restricted record read "Protected item" while locked, original labels return when it is lowered, and after purge they read "Deleted item"; Private shows a badge and stays out of the phone's saved Today; search keeps its "Include restricted" filter, without snippets; capture gets a Restricted toggle, also offline; purge is allowed any time from Trash; drafts of purged records are discarded with a notice; after 30 days a Today card, a Trash count and an opt-in generic notification.
 
