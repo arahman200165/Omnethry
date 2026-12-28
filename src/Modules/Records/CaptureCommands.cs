@@ -13,7 +13,8 @@ internal sealed record CapturePayload(
     IReadOnlyList<FileDeclaration>? Files = null,
     string? Title = null,
     Guid? ProjectId = null,
-    DateOnly? Due = null);
+    DateOnly? Due = null,
+    bool Restricted = false);
 
 /// <summary>
 /// Stores a capture once. The client chooses the record's ID, so a repeat of the same capture is
@@ -24,6 +25,7 @@ internal sealed class CreateCapture(
     IRecordRegistry records,
     Attachments attachments,
     IEnumerable<ICaptureExtension> extensions,
+    LinkMasking masking,
     IClock clock) : ICommandHandler
 {
     public const string Name = "capture.create";
@@ -46,6 +48,12 @@ internal sealed class CreateCapture(
         var sourceApp = Blank(payload.SourceApp);
         var files = payload.Files ?? [];
 
+        // A link pasted into a capture may name a protected record.
+        payload = payload with
+        {
+            Text = await masking.ApplyAsync(context.ActorId, id, id, LinkText.Capture, payload.Text, cancellationToken),
+        };
+
         if (await ExistingAsync(id, context, payload, capturedAt, sourceTitle, sourceApp, cancellationToken)
             is { } revision)
         {
@@ -53,8 +61,10 @@ internal sealed class CreateCapture(
         }
 
         var created = await records.CreateAsync(
-            new NewRecord(id, RecordsModule.CaptureKind, Title(sourceTitle, Named(payload))), context,
-            cancellationToken);
+            new NewRecord(
+                id, RecordsModule.CaptureKind, Title(sourceTitle, Named(payload)),
+                Sensitivity: payload.Restricted ? Sensitivity.Restricted : null),
+            context, cancellationToken);
         var now = clock.GetCurrentInstant();
         database.Captures.Add(new StoredCapture
         {
@@ -97,7 +107,7 @@ internal sealed class CreateCapture(
                 from record in database.Records.AsNoTracking()
                 join capture in database.Captures.AsNoTracking() on record.Id equals capture.EntityId
                 where record.Id == id && record.OwnerId == context.ActorId
-                select new { record.Revision, Capture = capture })
+                select new { record.Revision, record.OwnSensitivity, Capture = capture })
             .SingleOrDefaultAsync(cancellationToken);
         var sent = found is null
             ? []
@@ -105,6 +115,7 @@ internal sealed class CreateCapture(
                 .ToListAsync(cancellationToken);
         return found is not null
             && Attachments.Same(sent, payload.Files ?? [])
+            && (found.OwnSensitivity == Sensitivity.Restricted || !payload.Restricted)
             && found.Capture.Text == payload.Text
             && found.Capture.Source == payload.Source
             && found.Capture.CapturedAt == capturedAt

@@ -177,6 +177,49 @@ public sealed class OwnerService
         await devices.ConfirmPasswordAsync(device.DeviceId, cancellationToken);
     }
 
+    /// <summary>Opens protected records in this browser, after the password.</summary>
+    public async Task<Instant> OpenProtectedAsync(
+        SessionState session, string password, bool network, CancellationToken cancellationToken)
+    {
+        await RequirePasswordAsync(session.OwnerId, password, network, cancellationToken);
+        return await unitOfWork.ExecuteAsync(async cancel =>
+        {
+            await log.RecordAsync(
+                SecurityEventTypes.ProtectedOpened, SecurityLog.Owner, session.SessionId, null, cancel);
+            return await sessions.OpenProtectedAsync(session.SessionId, cancel);
+        }, cancellationToken);
+    }
+
+    public async Task<Instant> OpenProtectedAsync(
+        DeviceState device, string password, bool network, CancellationToken cancellationToken)
+    {
+        await RequirePasswordAsync(device.OwnerId, password, network, cancellationToken);
+        return await unitOfWork.ExecuteAsync(async cancel =>
+        {
+            await log.RecordAsync(
+                SecurityEventTypes.ProtectedOpened, SecurityLog.Owner, null,
+                await devices.LabelAsync(device.DeviceId, cancel), cancel);
+            return await devices.OpenProtectedAsync(device.DeviceId, cancel);
+        }, cancellationToken);
+    }
+
+    /// <summary>Lets this browser make one change that needs the password at the moment.</summary>
+    public async Task<Instant> ApproveAsync(
+        SessionState session, string password, bool network, CancellationToken cancellationToken)
+    {
+        await RequirePasswordAsync(session.OwnerId, password, network, cancellationToken);
+        return await unitOfWork.ExecuteAsync(
+            cancel => sessions.ApproveAsync(session.SessionId, cancel), cancellationToken);
+    }
+
+    public async Task<Instant> ApproveAsync(
+        DeviceState device, string password, bool network, CancellationToken cancellationToken)
+    {
+        await RequirePasswordAsync(device.OwnerId, password, network, cancellationToken);
+        return await unitOfWork.ExecuteAsync(
+            cancel => devices.ApproveAsync(device.DeviceId, cancel), cancellationToken);
+    }
+
     /// <summary>Takes a recovery code, or a reset code issued at the host.</summary>
     public async Task<IssuedSession> RecoverAsync(
         string code, string newPassword, string client, CancellationToken cancellationToken)
@@ -248,6 +291,11 @@ public sealed class OwnerService
         {
             Require(await users.ChangePasswordAsync(account, currentPassword, newPassword), "newPassword");
             await sessions.RevokeAllAsync(session.SessionId, cancel);
+
+            // What the old password opened closes with it.
+            await sessions.CloseProtectedAsync(session.SessionId, cancel);
+            await database.Devices.ExecuteUpdateAsync(
+                set => set.SetProperty(d => d.ProtectedUntil, (Instant?)null), cancel);
             await log.RecordAsync(
                 SecurityEventTypes.PasswordChanged, SecurityLog.Owner, session.SessionId, null, cancel);
             if (unpairDevices && await devices.RevokeAllAsync(Devices.Browser, cancel))

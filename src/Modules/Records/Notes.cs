@@ -40,6 +40,7 @@ internal sealed class Notes(
     RecordsDbContext database,
     RecordRegistry records,
     IChangeNotices notices,
+    LinkMasking masking,
     IClock clock)
 {
     /// <summary>How long one run of changes by one editor makes a single history entry.</summary>
@@ -78,8 +79,11 @@ internal sealed class Notes(
         return (record, note);
     }
 
-    public StoredNote Add(Guid id, string body, Guid? editorId, CommandContext context)
+    /// <summary>Gives a record its text. Links in it are kept as they may be said.</summary>
+    public async Task<StoredNote> AddAsync(
+        Guid id, string body, Guid? editorId, CommandContext context, CancellationToken cancellationToken)
     {
+        body = await masking.ApplyAsync(context.ActorId, id, id, LinkText.Body, body, cancellationToken);
         var now = clock.GetCurrentInstant();
         var note = new StoredNote
         {
@@ -106,6 +110,8 @@ internal sealed class Notes(
     {
         title = RecordRegistry.Title(title);
         Validate(body);
+        body = await masking.ApplyAsync(
+            record.OwnerId, record.Id, record.Id, LinkText.Body, body, cancellationToken);
         var retitled = title != record.Title;
         var rewritten = !string.Equals(body, note.Body, StringComparison.Ordinal);
         if (!retitled && !rewritten)

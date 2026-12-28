@@ -36,6 +36,7 @@ internal abstract class RecordStateCommand(RecordRegistry records) : ICommandHan
         }
 
         await CheckAsync(record, cancellationToken);
+        await ApproveAsync(command, context, record, cancellationToken);
         Apply(command, record);
         await ApplyElsewhereAsync(record, cancellationToken);
         return new CommandResult(await records.AcceptAsync(record, EventKind, Changed, cancellationToken));
@@ -43,6 +44,11 @@ internal abstract class RecordStateCommand(RecordRegistry records) : ICommandHan
 
     /// <summary>Refuses what another module says may not happen.</summary>
     protected virtual Task CheckAsync(StoredRecord record, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>Asks the owner to approve a change that needs it, before it is made.</summary>
+    protected virtual Task ApproveAsync(
+        CommandEnvelope command, CommandContext context, StoredRecord record, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 
     /// <summary>Tells other modules what they have to do in the same transaction.</summary>
     protected virtual Task ApplyElsewhereAsync(StoredRecord record, CancellationToken cancellationToken) =>
@@ -170,7 +176,12 @@ internal sealed class RestoreRecord(RecordRegistry records, IEnumerable<ILifecyc
 
 internal sealed record SensitivityPayload(Sensitivity Sensitivity);
 
-internal sealed class SetRecordSensitivity(RecordRegistry records) : RecordStateCommand(records)
+/// <summary>
+/// Chooses how protected a record is. What it takes after can hold it higher than that, and what
+/// takes after it follows.
+/// </summary>
+internal sealed class SetRecordSensitivity(
+    RecordRegistry records, IRecordProtection protection, IApproval approval) : RecordStateCommand(records)
 {
     public const string Name = "record.set_sensitivity";
 
@@ -183,12 +194,21 @@ internal sealed class SetRecordSensitivity(RecordRegistry records) : RecordState
     protected override Func<StoredRecord, bool> Prepare(CommandEnvelope command)
     {
         var wanted = command.PayloadAs<SensitivityPayload>().Sensitivity;
-        return r => r.Sensitivity == wanted;
+        return r => r.OwnSensitivity == wanted;
     }
 
     protected override void Apply(CommandEnvelope command, StoredRecord record)
     {
         RecordRegistry.RequireNotTrashed(record);
-        record.Sensitivity = command.PayloadAs<SensitivityPayload>().Sensitivity;
+        record.OwnSensitivity = command.PayloadAs<SensitivityPayload>().Sensitivity;
     }
+
+    protected override Task ApproveAsync(
+        CommandEnvelope command, CommandContext context, StoredRecord record, CancellationToken cancellationToken) =>
+        record.OwnSensitivity == Sensitivity.Restricted
+            ? approval.SpendAsync(context, cancellationToken)
+            : Task.CompletedTask;
+
+    protected override Task ApplyElsewhereAsync(StoredRecord record, CancellationToken cancellationToken) =>
+        protection.RefreshAsync(record.Id, record.OwnerId, cancellationToken);
 }

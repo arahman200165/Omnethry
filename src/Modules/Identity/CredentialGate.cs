@@ -31,3 +31,17 @@ internal sealed class CredentialCheck(CredentialGate gate, Sessions sessions, De
         return state ?? throw new RequestRefusedException("auth.required", FailureKind.Unauthenticated);
     }
 }
+
+internal sealed class Approval(Sessions sessions, DeviceRegistry devices) : IApproval
+{
+    public async Task SpendAsync(CommandContext context, CancellationToken cancellationToken)
+    {
+        var approved = context.SessionId is { } sessionId
+            ? await sessions.SpendApprovalAsync(sessionId, cancellationToken)
+            : await devices.SpendApprovalAsync(context.DeviceId, cancellationToken);
+        if (!approved)
+        {
+            throw new RequestRefusedException("auth.approval_required", FailureKind.Forbidden);
+        }
+    }
+}

@@ -85,7 +85,7 @@ internal sealed class ConvertRecord(
             if (records.HasText(to))
             {
                 var note = await notes.FindAsync(subject, cancellationToken)
-                    ?? notes.Add(subject, capture.Text, null, context);
+                    ?? await notes.AddAsync(subject, capture.Text, null, context, cancellationToken);
                 record.Title = note.KeptTitle ?? record.Title;
                 await notes.SyncLinksAsync(subject, note.Body, context, cancellationToken);
             }

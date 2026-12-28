@@ -148,6 +148,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/protected/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["openProtected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/protected/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["keepProtected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/protected/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["closeProtected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password": {
         parameters: {
             query?: never;
@@ -1134,6 +1198,8 @@ export interface components {
             /** Format: date-time */
             firedAt: string;
             status?: null | components["schemas"]["TaskState"];
+            /** @default false */
+            private: boolean;
         };
         DueReminders: {
             items: components["schemas"]["DueReminder"][];
@@ -1411,6 +1477,7 @@ export interface components {
              * @default 0
              */
             checklistTotal: number;
+            sensitivity?: components["schemas"]["Sensitivity"];
         };
         ProjectMembers: {
             items: components["schemas"]["ProjectMember"][];
@@ -1438,6 +1505,11 @@ export interface components {
             waitingCount: number;
             /** Format: date */
             targetDate?: null | string;
+            sensitivity?: components["schemas"]["Sensitivity"];
+        };
+        ProtectedReply: {
+            /** Format: date-time */
+            until: string;
         };
         QuarantinedFile: {
             file: components["schemas"]["AttachmentInfo"];
@@ -1470,6 +1542,7 @@ export interface components {
             capture?: null | components["schemas"]["CaptureInfo"];
             note?: null | components["schemas"]["NoteInfo"];
             files?: null | components["schemas"]["AttachmentInfo"][];
+            ownSensitivity?: components["schemas"]["Sensitivity"];
         };
         RecordLinks: {
             outgoing: components["schemas"]["LinkInfo"][];
@@ -1513,6 +1586,7 @@ export interface components {
             fileCount: number;
             /** Format: uuid */
             thumbnail?: null | string;
+            sensitivity?: components["schemas"]["Sensitivity"];
         };
         RecoverRequest: {
             code: string;
@@ -1705,6 +1779,8 @@ export interface components {
             epoch?: null | string;
             /** Format: int32 */
             recoveryCodesRemaining?: null | number;
+            /** Format: date-time */
+            protectedUntil?: null | string;
         };
         /** @enum {unknown} */
         SessionStatus: "unclaimed" | "signedOut" | "locked" | "active";
@@ -1770,6 +1846,8 @@ export interface components {
             /** Format: uuid */
             recordId: string;
             title: string;
+            /** @default false */
+            private: boolean;
         };
         /** @enum {unknown} */
         TimelineKind: "deadline" | "reminder";
@@ -1816,6 +1894,8 @@ export interface components {
             /** Format: uuid */
             projectId?: null | string;
             projectTitle?: null | string;
+            /** @default false */
+            private: boolean;
         };
         TodayView: {
             /** Format: date */
@@ -2087,6 +2167,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    openProtected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectedReply"];
+                };
+            };
+        };
+    };
+    keepProtected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectedReply"];
+                };
+            };
+        };
+    };
+    closeProtected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectedReply"];
+                };
             };
         };
     };

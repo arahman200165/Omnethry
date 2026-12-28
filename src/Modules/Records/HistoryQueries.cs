@@ -24,7 +24,10 @@ public enum HistoryRecordState
 {
     Available,
 
-    /// <summary>Its title is not shown in a list that covers everything.</summary>
+    /// <summary>
+    /// No longer given: a protected record is left out of history until it is opened, and then shows
+    /// like any other. Kept so that older clients still read the list.
+    /// </summary>
     Restricted,
     Trashed,
     Missing,
@@ -77,7 +80,8 @@ public sealed record HistoryQuery(
 
 /// <summary>What happened to the owner's records, newest first. It shows no earlier or later values.</summary>
 public sealed class HistoryQueries(
-    RecordsDbContext database, IHistory history, IDeviceNames devices, IOwnerCalendar calendar)
+    RecordsDbContext database, IHistory history, IDeviceNames devices, IOwnerCalendar calendar,
+    ProtectedAccess access)
 {
     /// <summary>Saves of one note from one device this close together are shown as one.</summary>
     private static readonly Duration SameSitting = Duration.FromMinutes(30);
@@ -85,8 +89,14 @@ public sealed class HistoryQueries(
     public async Task<HistoryPage> ReadAsync(HistoryQuery query, Guid ownerId, CancellationToken cancellationToken)
     {
         var size = Math.Clamp(query.Limit ?? RecordQueries.DefaultPageSize, 1, RecordQueries.LargestPageSize);
+        // Left out altogether, so that nothing tells a closed client that they are there.
+        HashSet<Guid> closed = access.Revealed
+            ? []
+            : [.. await database.Records.Where(r => r.OwnerId == ownerId && r.Sensitivity == Sensitivity.Restricted)
+                .Select(r => r.Id).ToListAsync(cancellationToken)];
         if (query.RecordId is { } record
-            && !await database.Records.AnyAsync(r => r.Id == record && r.OwnerId == ownerId, cancellationToken))
+            && (closed.Contains(record)
+                || !await database.Records.AnyAsync(r => r.Id == record && r.OwnerId == ownerId, cancellationToken)))
         {
             throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
         }
@@ -106,6 +116,12 @@ public sealed class HistoryQueries(
             var rows = await history.ReadAsync(filter, position, take, cancellationToken);
             foreach (var row in rows)
             {
+                if (closed.Contains(row.SubjectId))
+                {
+                    position = new HistoryPosition(row.OccurredAt, row.RecordedAt, row.EventId);
+                    continue;
+                }
+
                 if (groups.Count > 0 && Together(groups[^1][^1], row))
                 {
                     groups[^1].Add(row);
@@ -130,7 +146,7 @@ public sealed class HistoryQueries(
         }
 
         return new HistoryPage(
-            await DescribeAsync(groups, ownerId, cancellationToken), more ? Encode(position!) : null);
+            await DescribeAsync(groups, closed, ownerId, cancellationToken), more ? Encode(position!) : null);
     }
 
     /// <summary>The devices that history can be filtered by.</summary>
@@ -152,7 +168,7 @@ public sealed class HistoryQueries(
                 && newer.DeviceId == older.DeviceId && newer.OccurredAt - older.OccurredAt <= SameSitting));
 
     private async Task<IReadOnlyList<HistoryEntry>> DescribeAsync(
-        List<List<HistoryRow>> groups, Guid ownerId, CancellationToken cancellationToken)
+        List<List<HistoryRow>> groups, HashSet<Guid> closed, Guid ownerId, CancellationToken cancellationToken)
     {
         var names = await devices.NamesAsync(ownerId, cancellationToken);
         var ids = groups.Select(g => g[0].SubjectId)
@@ -177,7 +193,6 @@ public sealed class HistoryQueries(
 
         HistoryRecordState State(Guid id) => !records.TryGetValue(id, out var found) ? HistoryRecordState.Missing
             : found.TrashedAt is not null ? HistoryRecordState.Trashed
-            : found.Sensitivity == Sensitivity.Restricted ? HistoryRecordState.Restricted
             : HistoryRecordState.Available;
 
         string? Title(Guid id) => State(id) == HistoryRecordState.Available ? records[id].Title : null;
@@ -190,6 +205,7 @@ public sealed class HistoryQueries(
                 var saves = group.Select(r => r.CauseId).Distinct().Count();
                 var references = group
                     .SelectMany(r => r.References.Select(id => (Id: id, Type: TypeOf(r))))
+                    .Where(r => !closed.Contains(r.Id))
                     .Distinct()
                     .Select(r => new HistoryReference(
                         r.Id, r.Type,

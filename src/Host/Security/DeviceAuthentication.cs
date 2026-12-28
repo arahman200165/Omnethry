@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
+using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 
 namespace Omnethry.Host.Security;
@@ -35,6 +36,7 @@ internal sealed class DeviceAuthentication(
         }
 
         Context.Features.Set(device);
+        Context.RequestServices.GetRequiredService<ProtectedAccess>().Revealed = device.ProtectedUntil is not null;
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, device.OwnerId.ToString())], SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));

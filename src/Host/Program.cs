@@ -49,6 +49,7 @@ builder.Services.AddSingleton<IClock>(SystemClock.Instance);
 builder.Services.AddSingleton<DatabaseMigrator>();
 builder.Services.AddSingleton<DatabaseReadiness>();
 builder.Services.AddFileStorage();
+builder.Services.AddScoped<ProtectedAccess>();
 builder.Services.AddOperationsModule();
 builder.Services.AddSearchModule();
 builder.Services.AddRecordsModule();

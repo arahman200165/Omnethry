@@ -1,7 +1,7 @@
 namespace Omnethry.Kernel;
 
 /// <summary>What the caller's credential allows at the moment a change is made.</summary>
-public sealed record CredentialState(bool Locked, bool RecentPassword);
+public sealed record CredentialState(bool Locked, bool RecentPassword, bool Revealed = false);
 
 /// <summary>
 /// Asked inside a command's transaction, because a session or device can be ended between the

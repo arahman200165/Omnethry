@@ -86,10 +86,18 @@ public sealed class HistoryTests(PostgresFixture postgres)
         Assert.DoesNotContain("Restricted subject", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("Trashed subject", raw, StringComparison.Ordinal);
         var entries = await HistoryAsync(browser);
-        Assert.Equal(
-            "restricted",
-            entries.First(e => e.GetProperty("recordId").GetGuid() == restricted).GetProperty("state").GetString());
+
+        // Nothing says that a restricted record was ever there, until it is opened.
+        Assert.DoesNotContain(entries, e => e.GetProperty("recordId").GetGuid() == restricted);
         Assert.Equal("trashed", entries[0].GetProperty("state").GetString());
+
+        Assert.True((await browser.PostAsync(
+            "/api/v1/auth/protected/open", new { password = TestHost.Password }, await browser.EpochAsync()))
+            .IsSuccessStatusCode);
+        Assert.Equal(
+            "available",
+            (await HistoryAsync(browser)).First(e => e.GetProperty("recordId").GetGuid() == restricted)
+                .GetProperty("state").GetString());
     }
 
     [Fact]

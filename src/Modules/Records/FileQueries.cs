@@ -57,11 +57,13 @@ public sealed class FileQueries
     private readonly IDiskSpace disk;
     private readonly IStorageGuard guard;
     private readonly FileGate gate;
+    private readonly ProtectedAccess access;
 
     public FileQueries(
         RecordsDbContext database, FileStores stores, FileStorageOptions options, IDiskSpace disk,
-        IStorageGuard guard, FileGate gate)
+        IStorageGuard guard, FileGate gate, ProtectedAccess access)
     {
+        this.access = access;
         this.database = database;
         this.stores = stores;
         this.options = options;
@@ -129,15 +131,14 @@ public sealed class FileQueries
                 from file in database.Attachments.AsNoTracking()
                 join record in database.Records.AsNoTracking() on file.EntityId equals record.Id
                 where file.OwnerId == ownerId && file.State == AttachmentState.Quarantined
+                    && (access.Revealed || record.Sensitivity != Sensitivity.Restricted)
                 orderby file.AddedAt descending, file.Id
-                select new { file, record.Title, record.Sensitivity })
+                select new { file, record.Title })
             .ToListAsync(cancellationToken);
         var described = await DescribeAsync([.. found.Select(f => f.file)], cancellationToken);
         return new QuarantineList(
         [
-            // A restricted record's title is not shown in a list that covers everything.
-            .. found.Select((f, i) => new QuarantinedFile(
-                described[i], f.file.EntityId, f.Sensitivity == Sensitivity.Restricted ? string.Empty : f.Title)),
+            .. found.Select((f, i) => new QuarantinedFile(described[i], f.file.EntityId, f.Title)),
         ]);
     }
 
@@ -217,9 +218,13 @@ public sealed class FileQueries
         return new MemoryStream(preview, writable: false);
     }
 
+    /// <summary>The bytes of a protected record's file need it to be open, as the record does.</summary>
     private async Task<StoredAttachment> FindAsync(Guid id, Guid ownerId, CancellationToken cancellationToken) =>
         await database.Attachments.AsNoTracking()
-            .SingleOrDefaultAsync(a => a.Id == id && a.OwnerId == ownerId, cancellationToken)
+            .SingleOrDefaultAsync(
+                a => a.Id == id && a.OwnerId == ownerId && (access.Revealed || database.Records.Any(
+                    r => r.Id == a.EntityId && r.Sensitivity != Sensitivity.Restricted)),
+                cancellationToken)
         ?? throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
 
     private static RequestRefusedException Unavailable() => new("file.unavailable", FailureKind.Conflict);

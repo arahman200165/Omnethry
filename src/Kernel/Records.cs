@@ -77,6 +77,12 @@ public interface IRecordRegistry
     Task<RecordHeader> HoldAsync(Guid id, CommandContext context, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Holds a record that something new is filed under. It is allowed while protected records are
+    /// closed, because filing under one reveals nothing and only protects what is filed.
+    /// </summary>
+    Task<RecordHeader> HoldForFilingAsync(Guid id, CommandContext context, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Records a change that a command made to a record it did not name, so that no revision was
     /// expected. The record must be held.
     /// </summary>

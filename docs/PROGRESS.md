@@ -2,7 +2,29 @@
 
 ## Current milestone
 
-**M10 Today and reminders:** done on 2026-12-27. CI passes. Next is M11, which needs a plan the owner approves.
+**M11 Trash, purge and protected areas:** in progress. The owner approved the plan on 2026-12-28.
+
+Owner decisions: Restricted records appear in normal lists only while unlocked, relocking after 5 idle minutes and on app lock, backgrounding, tab close or sign-out; the phone unlocks by fingerprint or password, and either also approves purge and lowering sensitivity, while the web uses the password; a Restricted project covers its members, and files, versions and derived records inherit; links to a Restricted record read "Protected item" while locked, original labels return when it is lowered, and after purge they read "Deleted item"; Private shows a badge and stays out of the phone's saved Today; search keeps its "Include restricted" filter, without snippets; capture gets a Restricted toggle, also offline; purge is allowed any time from Trash; drafts of purged records are discarded with a notice; after 30 days a Today card, a Trash count and an opt-in generic notification.
+
+Also approved: purge always verifies at the moment and signing in alone does not reveal Restricted; pairing and device management stay password-only; Today, reminders and alarms never include Restricted and the phone never caches it; the preview never blocks, up to 100 items; a purged project's members and linked actions survive; purge removes tags only that record used and clears saved-view search text that matched only purged records; unpinned versions older than 90 days are removed daily; Activity keeps one content-free "permanently deleted" line.
+
+Architecture: one purge command in one transaction, each module supplying preview and removal, with files and search word tables cleaned by a job; a tombstone blocks ID reuse, and the record's events and receipts are deleted; each record stores its effective sensitivity behind one visibility rule, locked and missing looking the same; a hardware key behind the fingerprint (phone PIN does not count); devices fetch what was purged or restricted since they last asked.
+
+Tasks:
+
+1. [x] Effective sensitivity, unlock state and filtering on every read path (`ProtectedTests`).
+2. [ ] Web: set sensitivity, unlock, capture toggle, label masking.
+3. [ ] Android: the same, with fingerprint and password.
+4. [ ] Host: purge, preview, tombstone, file, index and label cleanup.
+5. [ ] Both clients: Trash selection and purge, the device wipe list, the 30-day prompt.
+6. [ ] Version cleanup.
+7. [ ] Verify, record decisions, update progress, push, get CI green.
+
+Done when: a canary test fills every field, purges, then searches all tables and stored files; a second calls every read endpoint while locked; browser and emulator checks, including a phone offline during purge and a fingerprint unlock; upgrade from the M10 schema; search budget on 100,000 records.
+
+## M10
+
+**M10 Today and reminders:** done on 2026-12-27. CI passes.
 
 Owner decisions: working hours per weekday and a buffer now (from M28); commitments end with their day and unfinished ones are offered again, on any date; anything late is overdue, including passed planned dates, listed apart from passed due dates; one Due field with optional time and zone; reminders on any record, at a time or before due, with simple snooze (from M29); the phone arms local alarms, exact if permitted; an action menu on every item and a global **Add or plan** button; Today cached on the phone as the PRD's optional stale copy.
 

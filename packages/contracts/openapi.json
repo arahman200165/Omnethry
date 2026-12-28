@@ -200,6 +200,99 @@
         }
       }
     },
+    "/api/v1/auth/protected/open": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "openProtected",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectedReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/protected/keep": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "keepProtected",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectedReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/protected/close": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "closeProtected",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/approve": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "approve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectedReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/password": {
       "post": {
         "tags": [
@@ -2260,6 +2353,10 @@
                 "$ref": "#/components/schemas/TaskState"
               }
             ]
+          },
+          "private": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -3307,6 +3404,9 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
           }
         }
       },
@@ -3399,6 +3499,21 @@
               "string"
             ],
             "format": "date"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
+          }
+        }
+      },
+      "ProtectedReply": {
+        "required": [
+          "until"
+        ],
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -3536,6 +3651,9 @@
             "items": {
               "$ref": "#/components/schemas/AttachmentInfo"
             }
+          },
+          "ownSensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
           }
         }
       },
@@ -3737,6 +3855,9 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
           }
         }
       },
@@ -4435,6 +4556,13 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "protectedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -4658,6 +4786,10 @@
           },
           "title": {
             "type": "string"
+          },
+          "private": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -4817,6 +4949,10 @@
               "null",
               "string"
             ]
+          },
+          "private": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

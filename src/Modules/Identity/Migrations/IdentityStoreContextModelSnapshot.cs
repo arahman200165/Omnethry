@@ -76,6 +76,10 @@ namespace Omnethry.Modules.Identity.Migrations
                         .HasColumnType("bytea")
                         .HasColumnName("access_token_hash");
 
+                    b.Property<Instant?>("ApprovedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_until");
+
                     b.Property<Instant?>("AuthenticatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("authenticated_at");
@@ -109,6 +113,10 @@ namespace Omnethry.Modules.Identity.Migrations
                     b.Property<byte[]>("PreviousRefreshTokenHash")
                         .HasColumnType("bytea")
                         .HasColumnName("previous_refresh_token_hash");
+
+                    b.Property<Instant?>("ProtectedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("protected_until");
 
                     b.Property<byte[]>("PublicKey")
                         .IsRequired()
@@ -413,6 +421,10 @@ namespace Omnethry.Modules.Identity.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Instant?>("ApprovedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_until");
+
                     b.Property<Instant>("AuthenticatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("authenticated_at");
@@ -441,6 +453,10 @@ namespace Omnethry.Modules.Identity.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
+
+                    b.Property<Instant?>("ProtectedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("protected_until");
 
                     b.Property<byte[]>("TokenHash")
                         .IsRequired()

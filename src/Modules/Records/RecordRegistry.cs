@@ -42,6 +42,7 @@ internal sealed class RecordRegistry(
     IEnumerable<ModuleManifest> modules,
     ISearchIndex search,
     TextKinds texts,
+    ProtectedAccess access,
     IClock clock) : IRecordRegistry
 {
     internal bool HasText(string kind) => texts.Contains(kind);
@@ -63,6 +64,7 @@ internal sealed class RecordRegistry(
                 Kind = kind.Name,
                 Title = title,
                 Sensitivity = record.Sensitivity ?? kind.DefaultSensitivity,
+                OwnSensitivity = record.Sensitivity ?? kind.DefaultSensitivity,
                 Revision = 1,
                 CreatedAt = now,
                 UpdatedAt = now,
@@ -118,6 +120,10 @@ internal sealed class RecordRegistry(
     public async Task<RecordHeader> HoldAsync(Guid id, CommandContext context, CancellationToken cancellationToken) =>
         Header(await LockAsync(id, context, cancellationToken));
 
+    public async Task<RecordHeader> HoldForFilingAsync(
+        Guid id, CommandContext context, CancellationToken cancellationToken) =>
+        Header(await LockAnyAsync(id, context.ActorId, cancellationToken));
+
     public Task<long> TouchAsync(Guid id, RecordChange change, CancellationToken cancellationToken) =>
         AcceptAsync(Held(id), RecordEvents.Updated, change.ChangedFields, cancellationToken, change.References);
 
@@ -148,11 +154,21 @@ internal sealed class RecordRegistry(
         database.Records.Local.SingleOrDefault(r => r.Id == id)
         ?? throw new InvalidOperationException("The record is not held.");
 
-    /// <summary>Holds the record until the transaction ends.</summary>
+    /// <summary>
+    /// Holds a record that the caller may see until the transaction ends. A protected record that
+    /// they have not opened is as good as missing.
+    /// </summary>
     internal async Task<StoredRecord> LockAsync(
-        Guid id, CommandContext context, CancellationToken cancellationToken) =>
+        Guid id, CommandContext context, CancellationToken cancellationToken)
+    {
+        var record = await LockAnyAsync(id, context.ActorId, cancellationToken);
+        return access.Shows(record.Sensitivity) ? record : throw NotFound();
+    }
+
+    /// <summary>Holds a record whether or not it is protected, for what the host does by itself.</summary>
+    internal async Task<StoredRecord> LockAnyAsync(Guid id, Guid ownerId, CancellationToken cancellationToken) =>
         (await database.Records
-            .FromSql($"SELECT * FROM records.entity WHERE id = {id} AND owner_id = {context.ActorId} FOR UPDATE")
+            .FromSql($"SELECT * FROM records.entity WHERE id = {id} AND owner_id = {ownerId} FOR UPDATE")
             .ToListAsync(cancellationToken)).SingleOrDefault()
         ?? throw NotFound();
 

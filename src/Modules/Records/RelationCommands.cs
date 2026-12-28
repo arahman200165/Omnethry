@@ -10,7 +10,8 @@ internal sealed record RelationPayload(string Predicate, Guid ToId);
 /// Adds or removes a relation made by hand. Relations only accumulate, so no revision is asked
 /// for: two clients adding different ones do not collide.
 /// </summary>
-internal abstract class RelationCommand(RecordsDbContext database, RecordRegistry records, IChangeNotices notices)
+internal abstract class RelationCommand(
+    RecordsDbContext database, RecordRegistry records, IChangeNotices notices, IRecordProtection protection)
     : ICommandHandler
 {
     public abstract string Type { get; }
@@ -39,6 +40,11 @@ internal abstract class RelationCommand(RecordsDbContext database, RecordRegistr
         }
 
         await database.SaveChangesAsync(cancellationToken);
+        if (payload.Predicate == Predicates.Derived)
+        {
+            await protection.RefreshAsync(from, context.ActorId, cancellationToken);
+        }
+
         await notices.AnnounceAsync(new ChangeNotice(ChangeTopics.Record, payload.ToId), cancellationToken);
         return new CommandResult(
             await records.AcceptAsync(
@@ -52,8 +58,9 @@ internal abstract class RelationCommand(RecordsDbContext database, RecordRegistr
 }
 
 internal sealed class AddRelation(
-    RecordsDbContext database, RecordRegistry records, IChangeNotices notices, IClock clock)
-    : RelationCommand(database, records, notices)
+    RecordsDbContext database, RecordRegistry records, IChangeNotices notices, IRecordProtection protection,
+    ProtectedAccess access, IClock clock)
+    : RelationCommand(database, records, notices, protection)
 {
     public const string Name = "relation.add";
 
@@ -77,7 +84,8 @@ internal sealed class AddRelation(
         }
 
         if (!await Database.Records.AnyAsync(
-                r => r.Id == payload.ToId && r.OwnerId == context.ActorId && r.TrashedAt == null,
+                r => r.Id == payload.ToId && r.OwnerId == context.ActorId && r.TrashedAt == null
+                    && (access.Revealed || r.Sensitivity != Sensitivity.Restricted),
                 cancellationToken))
         {
             throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
@@ -146,8 +154,9 @@ internal sealed class AddRelation(
     }
 }
 
-internal sealed class RemoveRelation(RecordsDbContext database, RecordRegistry records, IChangeNotices notices)
-    : RelationCommand(database, records, notices)
+internal sealed class RemoveRelation(
+    RecordsDbContext database, RecordRegistry records, IChangeNotices notices, IRecordProtection protection)
+    : RelationCommand(database, records, notices, protection)
 {
     public const string Name = "relation.remove";
 

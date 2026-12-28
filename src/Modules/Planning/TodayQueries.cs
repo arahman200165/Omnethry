@@ -27,7 +27,8 @@ public sealed record TodayTask(
     DateOnly? Planned = null,
     string? WaitingReason = null,
     Guid? ProjectId = null,
-    string? ProjectTitle = null);
+    string? ProjectTitle = null,
+    bool Private = false);
 
 /// <param name="Total">How many there are; the items may be fewer.</param>
 public sealed record TodaySection(IReadOnlyList<TodayTask> Items, int Total);
@@ -39,7 +40,8 @@ public enum TimelineKind
 }
 
 /// <summary>Something that happens at a time on the day shown.</summary>
-public sealed record TimelineItem(DateTimeOffset At, TimelineKind Kind, Guid RecordId, string Title);
+public sealed record TimelineItem(
+    DateTimeOffset At, TimelineKind Kind, Guid RecordId, string Title, bool Private = false);
 
 /// <summary>A reminder waiting in the queue.</summary>
 /// <param name="Status">Of a task, so that it can be completed from the queue.</param>
@@ -50,7 +52,8 @@ public sealed record DueReminder(
     string Title,
     long Revision,
     DateTimeOffset FiredAt,
-    TaskState? Status = null);
+    TaskState? Status = null,
+    bool Private = false);
 
 /// <param name="NextAt">When the queue next changes by itself, if anything is still to come.</param>
 public sealed record DueReminders(IReadOnlyList<DueReminder> Items, DateTimeOffset? NextAt = null);
@@ -244,7 +247,8 @@ public sealed class TodayQueries
             if (!StateNames.Finished(item.Task.State) && item.Task.DueAt is { } at && at >= dayStart && at < dayEnd)
             {
                 timeline.Add(new TimelineItem(
-                    at.ToDateTimeOffset(), TimelineKind.Deadline, item.Task.EntityId, item.Record.Title));
+                    at.ToDateTimeOffset(), TimelineKind.Deadline, item.Task.EntityId, item.Record.Title,
+                    item.Record.Sensitivity == Sensitivity.Private));
             }
         }
 
@@ -252,7 +256,8 @@ public sealed class TodayQueries
             .Where(r => r.State is ReminderState.Pending or ReminderState.Due
                 && r.FiresAt >= dayStart && r.FiresAt < dayEnd)
             .Select(r => new TimelineItem(
-                r.FiresAt!.Value.ToDateTimeOffset(), TimelineKind.Reminder, r.Record.Id, r.Record.Title)));
+                r.FiresAt!.Value.ToDateTimeOffset(), TimelineKind.Reminder, r.Record.Id, r.Record.Title,
+                r.Record.Sensitivity == Sensitivity.Private)));
 
         var next = new[] { Times.StartOfDay(today.PlusDays(1), zone) }
             .Concat(reminders.Where(r => r.State == ReminderState.Pending).Select(r => r.FiresAt!.Value))
@@ -330,7 +335,8 @@ public sealed class TodayQueries
             .Select(r => new DueReminder(
                 r.Reminder.Id, r.Record.Id, r.Record.Kind, r.Record.Title, r.Record.Revision,
                 r.FiresAt!.Value.ToDateTimeOffset(),
-                r.Record.Kind == PlanningModule.TaskKind ? r.Task?.State : null)),
+                r.Record.Kind == PlanningModule.TaskKind ? r.Task?.State : null,
+                r.Record.Sensitivity == Sensitivity.Private)),
     ];
 
     /// <summary>The day a task is due on where the owner is.</summary>
@@ -409,7 +415,8 @@ public sealed class TodayQueries
             return new TodayTask(
                 task.EntityId, i.Record.Kind, i.Record.Title, i.Record.Revision, task.State, checklist?.Done ?? 0,
                 checklist?.Total ?? 0, task.Priority, task.EstimateMinutes, task.Due?.ToDateOnly(), TimeOf(task),
-                task.Planned?.ToDateOnly(), task.WaitingReason, title is null ? null : i.ProjectId, title);
+                task.Planned?.ToDateOnly(), task.WaitingReason, title is null ? null : i.ProjectId, title,
+                i.Record.Sensitivity == Sensitivity.Private);
         });
     }
 

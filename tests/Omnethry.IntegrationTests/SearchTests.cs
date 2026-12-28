@@ -166,6 +166,13 @@ public sealed class SearchTests(PostgresFixture postgres)
             Ids(await SearchAsync(browser, new { query = "ledger", filter = Only("state", "archived") })));
         Assert.Equal(
             [trashed], Ids(await SearchAsync(browser, new { query = "ledger", filter = Only("state", "trashed") })));
+
+        // Asking is not enough until the protected records are opened.
+        Assert.DoesNotContain(
+            restricted, Ids(await SearchAsync(browser, new { query = "ledger", includeRestricted = true })));
+        Assert.True((await browser.PostAsync(
+            "/api/v1/auth/protected/open", new { password = TestHost.Password }, await browser.EpochAsync()))
+            .IsSuccessStatusCode);
         Assert.Contains(
             restricted, Ids(await SearchAsync(browser, new { query = "ledger", includeRestricted = true })));
     }

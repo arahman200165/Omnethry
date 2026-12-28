@@ -31,7 +31,8 @@ internal sealed class BulkRecords(
     Tags tags,
     IEnumerable<ILifecycleGuard> guards,
     IEnumerable<ILifecycleObserver> observers,
-    IClock clock) : ICommandHandler
+    IClock clock,
+    ProtectedAccess access) : ICommandHandler
 {
     public const string Name = "record.bulk";
 
@@ -60,6 +61,7 @@ internal sealed class BulkRecords(
         var found = (await database.Records
                 .FromSql($"SELECT * FROM records.entity WHERE id = ANY({ids}) AND owner_id = {context.ActorId} ORDER BY id FOR UPDATE")
                 .ToListAsync(cancellationToken))
+            .Where(r => access.Shows(r.Sensitivity))
             .ToDictionary(r => r.Id);
         var entries = await database.InboxEntries.Where(e => ids.Contains(e.EntityId))
             .ToDictionaryAsync(e => e.EntityId, cancellationToken);

@@ -17,7 +17,14 @@ public sealed class StoredRecord
 
     public required string Title { get; set; }
 
+    /// <summary>
+    /// How protected the record is, counting what it takes after: what it is inside of and what it
+    /// was derived from. Everything that reads goes by this.
+    /// </summary>
     public required Sensitivity Sensitivity { get; set; }
+
+    /// <summary>What the owner chose for this record itself.</summary>
+    public required Sensitivity OwnSensitivity { get; set; }
 
     public required long Revision { get; set; }
 

@@ -370,6 +370,9 @@ public sealed class TodayTests(PostgresFixture postgres)
         Assert.Equal(note, due.GetProperty("recordId").GetGuid());
         var today = await world.TodayAsync();
         Assert.DoesNotContain("Synthetic secret", today.ToString(), StringComparison.Ordinal);
+        Assert.True((await world.Browser.PostAsync(
+            "/api/v1/auth/protected/open", new { password = TestHost.Password }, await world.Browser.EpochAsync()))
+            .IsSuccessStatusCode);
         await (await world.TryAsync(
                 "reminder.add", secret,
                 new { reminderId = Guid.CreateVersion7(), at = new { date = "2028-01-12", time = "08:00" } }))

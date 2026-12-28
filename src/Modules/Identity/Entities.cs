@@ -98,6 +98,12 @@ internal sealed class Session
 
     public Instant? LockedAt { get; set; }
 
+    /// <summary>Until when protected records are open here, or none when they are closed.</summary>
+    public Instant? ProtectedUntil { get; set; }
+
+    /// <summary>Until when one change that needs approval may be made, or none.</summary>
+    public Instant? ApprovedUntil { get; set; }
+
     public required Instant ExpiresAt { get; init; }
 }
 
@@ -119,6 +125,12 @@ internal sealed class Device
 
     /// <summary>When the owner last entered the password on this device.</summary>
     public Instant? AuthenticatedAt { get; set; }
+
+    /// <summary>Until when protected records are open here, or none when they are closed.</summary>
+    public Instant? ProtectedUntil { get; set; }
+
+    /// <summary>Until when one change that needs approval may be made, or none.</summary>
+    public Instant? ApprovedUntil { get; set; }
 
     public required byte[] RefreshTokenHash { get; set; }
 

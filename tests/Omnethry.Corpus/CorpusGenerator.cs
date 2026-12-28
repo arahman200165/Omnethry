@@ -114,8 +114,8 @@ public static class CorpusGenerator
         }
 
         await using (var copy = await connection.BeginBinaryImportAsync(
-            "COPY records.entity (id, owner_id, kind, title, sensitivity, revision, created_at, updated_at, "
-            + "archived_at, trashed_at) FROM STDIN (FORMAT BINARY)", cancellationToken))
+            "COPY records.entity (id, owner_id, kind, title, sensitivity, own_sensitivity, revision, created_at, "
+            + "updated_at, archived_at, trashed_at) FROM STDIN (FORMAT BINARY)", cancellationToken))
         {
             foreach (var record in made)
             {
@@ -126,6 +126,7 @@ public static class CorpusGenerator
                 await copy.WriteAsync(ownerId, NpgsqlDbType.Uuid, cancellationToken);
                 await copy.WriteAsync(record.Kind, NpgsqlDbType.Varchar, cancellationToken);
                 await copy.WriteAsync(texts[record.Index].Title, NpgsqlDbType.Varchar, cancellationToken);
+                await copy.WriteAsync(sensitivity, NpgsqlDbType.Varchar, cancellationToken);
                 await copy.WriteAsync(sensitivity, NpgsqlDbType.Varchar, cancellationToken);
                 await copy.WriteAsync(1L, NpgsqlDbType.Bigint, cancellationToken);
                 await copy.WriteAsync(record.At, NpgsqlDbType.TimestampTz, cancellationToken);

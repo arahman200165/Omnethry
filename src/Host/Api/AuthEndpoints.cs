@@ -25,7 +25,8 @@ public sealed record SessionReport(
     string? UserName = null,
     Guid? SessionId = null,
     Guid? Epoch = null,
-    int? RecoveryCodesRemaining = null);
+    int? RecoveryCodesRemaining = null,
+    DateTimeOffset? ProtectedUntil = null);
 
 public sealed record AntiforgeryToken(string Token);
 
@@ -47,6 +48,9 @@ public sealed record ChangePasswordRequest(string CurrentPassword, string NewPas
 public sealed record RecoveryCodesRequest(string? Password = null);
 
 public sealed record RecoveryCodesReply(IReadOnlyList<string> Codes);
+
+/// <param name="Until">When protected records close again unless the owner is still using them.</param>
+public sealed record ProtectedReply(DateTimeOffset Until);
 
 /// <summary>
 /// The ceremonies that carry secrets, and session bookkeeping. Everything else that changes data
@@ -70,6 +74,14 @@ internal static class AuthEndpoints
         auth.MapPost("/activity", Activity).WithName("reportActivity")
             .RequireAuthorization(Policies.WebSession).RequireEpoch();
         auth.MapPost("/confirm", ConfirmPassword).WithName("confirmPassword").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/protected/open", OpenProtected)
+            .WithName("openProtected").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/protected/keep", KeepProtected)
+            .WithName("keepProtected").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/protected/close", CloseProtected)
+            .WithName("closeProtected").RequireAuthorization().RequireEpoch();
+        auth.MapPost("/approve", Approve)
+            .WithName("approve").RequireAuthorization().RequireEpoch();
         auth.MapPost("/password", ChangePassword).WithName("changePassword")
             .RequireAuthorization(Policies.WebSession).RequireEpoch().RequireLocal();
         auth.MapPost("/recovery-codes", GenerateRecoveryCodes).WithName("generateRecoveryCodes")
@@ -93,7 +105,8 @@ internal static class AuthEndpoints
             ? new SessionReport(SessionStatus.Locked, false, http.IsLocal(), UserName: profile.UserName,
                 SessionId: session.SessionId, Epoch: current)
             : new SessionReport(SessionStatus.Active, false, http.IsLocal(), profile.SetupStep, profile.UserName,
-                session.SessionId, current, profile.RecoveryCodesRemaining);
+                session.SessionId, current, profile.RecoveryCodesRemaining,
+                session.ProtectedUntil?.ToDateTimeOffset());
     }
 
     private static AntiforgeryToken GetAntiforgeryToken(HttpContext http, IAntiforgery antiforgery) =>
@@ -142,6 +155,50 @@ internal static class AuthEndpoints
         else
         {
             await owner.ConfirmSessionAsync(Session(http), request.Password, !http.IsLocal(), cancel);
+        }
+
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>Opening protected records, which signing in does not do.</summary>
+    private static async Task<ProtectedReply> OpenProtected(
+        ConfirmPasswordRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        var until = http.Features.Get<DeviceState>() is { } device
+            ? await owner.OpenProtectedAsync(device, request.Password, !http.IsLocal(), cancel)
+            : await owner.OpenProtectedAsync(Session(http), request.Password, !http.IsLocal(), cancel);
+        return new ProtectedReply(until.ToDateTimeOffset());
+    }
+
+    /// <summary>The password again, for one change that needs it at the moment.</summary>
+    private static async Task<ProtectedReply> Approve(
+        ConfirmPasswordRequest request, HttpContext http, OwnerService owner, CancellationToken cancel)
+    {
+        var until = http.Features.Get<DeviceState>() is { } device
+            ? await owner.ApproveAsync(device, request.Password, !http.IsLocal(), cancel)
+            : await owner.ApproveAsync(Session(http), request.Password, !http.IsLocal(), cancel);
+        return new ProtectedReply(until.ToDateTimeOffset());
+    }
+
+    private static async Task<ProtectedReply> KeepProtected(
+        HttpContext http, Sessions sessions, DeviceRegistry devices, CancellationToken cancel)
+    {
+        var until = http.Features.Get<DeviceState>() is { } device
+            ? await devices.KeepProtectedAsync(device.DeviceId, cancel)
+            : await sessions.KeepProtectedAsync(Session(http).SessionId, cancel);
+        return new ProtectedReply(until.ToDateTimeOffset());
+    }
+
+    private static async Task<NoContent> CloseProtected(
+        HttpContext http, Sessions sessions, DeviceRegistry devices, CancellationToken cancel)
+    {
+        if (http.Features.Get<DeviceState>() is { } device)
+        {
+            await devices.CloseProtectedAsync(device.DeviceId, cancel);
+        }
+        else
+        {
+            await sessions.CloseProtectedAsync(Session(http).SessionId, cancel);
         }
 
         return TypedResults.NoContent();

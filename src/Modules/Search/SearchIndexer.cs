@@ -27,6 +27,19 @@ internal sealed class SearchIndexer(
         unitOfWork.BeforeCommit(FlushAsync);
     }
 
+    public async Task ForgetAsync(Guid recordId, CancellationToken cancellationToken)
+    {
+        await HoldAsync(exclusive: false, cancellationToken);
+        foreach (var table in new[] { Table("a"), Table("b") })
+        {
+            await using var command = await CommandAsync($"DELETE FROM {table} WHERE record_id = $1", cancellationToken);
+            command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = recordId });
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        Changed(recordId);
+    }
+
     private async Task FlushAsync(CancellationToken cancellationToken)
     {
         if (changed.Count == 0)

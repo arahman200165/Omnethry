@@ -25,7 +25,7 @@ public static class SearchModule
         services.AddScoped(provider => new SearchQueries(
             provider.GetRequiredService<NpgsqlConnection>(), provider.GetRequiredService<SearchDbContext>(),
             provider.GetRequiredService<ISearchSource>(), provider.GetRequiredService<IOwnerCalendar>(),
-            provider.GetRequiredService<IClock>()));
+            provider.GetRequiredService<ProtectedAccess>(), provider.GetRequiredService<IClock>()));
         services.AddScoped(provider => new ViewQueries(
             provider.GetRequiredService<SearchDbContext>(), provider.GetRequiredService<SearchQueries>()));
         services.AddScoped<IndexRebuild>();

@@ -119,6 +119,12 @@ public interface ISearchIndex
     /// <summary>The record is read and indexed just before the transaction commits.</summary>
     void Changed(Guid recordId);
 
+    /// <summary>
+    /// Drops everything kept about the record, words from earlier versions included, and indexes it
+    /// afresh. For when text that it used to say has to stop being found.
+    /// </summary>
+    Task ForgetAsync(Guid recordId, CancellationToken cancellationToken);
+
     Task PutTagsAsync(IReadOnlyList<SearchTag> tags, CancellationToken cancellationToken);
 
     /// <summary>Records that carried the first tag now carry the second.</summary>

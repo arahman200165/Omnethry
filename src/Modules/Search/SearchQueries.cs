@@ -30,12 +30,14 @@ public sealed class SearchQueries
     private readonly SearchDbContext database;
     private readonly ISearchSource source;
     private readonly IOwnerCalendar calendar;
+    private readonly ProtectedAccess access;
     private readonly IClock clock;
 
     internal SearchQueries(
         NpgsqlConnection connection, SearchDbContext database, ISearchSource source, IOwnerCalendar calendar,
-        IClock clock)
+        ProtectedAccess access, IClock clock)
     {
+        this.access = access;
         this.connection = connection;
         this.database = database;
         this.source = source;
@@ -69,6 +71,8 @@ public sealed class SearchQueries
             throw RequestRefusedException.Field("pinned", "items.count");
         }
 
+        // Protected records have to be asked for and opened.
+        request = request with { IncludeRestricted = request.IncludeRestricted && access.Revealed };
         var typed = request.Query?.Trim() ?? string.Empty;
         var id = AsId(typed);
         var terms = id is null ? QueryText.Parse(typed, request.Literal) : [];
@@ -792,7 +796,10 @@ public sealed class SearchQueries
                     updated.ToDateTimeOffset(),
                     [.. reader.GetFieldValue<Guid[]>(11).Select(t => tags.GetValueOrDefault(t)?.Path)
                         .OfType<string>().Order(StringComparer.OrdinalIgnoreCase)],
-                    Excerpts.Piece(reader.GetString(12), terms, reader.GetBoolean(13)),
+                    // A protected record is listed by its title, with nothing of its text.
+                    reader.GetString(3) == "restricted"
+                        ? null
+                        : Excerpts.Piece(reader.GetString(12), terms, reader.GetBoolean(13)),
                     reader.IsDBNull(10) ? null : reader.GetString(10),
                     HeadingName(group),
                     reader.GetInt64(17),

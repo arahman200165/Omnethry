@@ -58,7 +58,8 @@ public sealed record ProjectSummary(
     bool Archived,
     int OpenCount,
     int WaitingCount,
-    DateOnly? TargetDate = null);
+    DateOnly? TargetDate = null,
+    Sensitivity Sensitivity = Sensitivity.Ordinary);
 
 public sealed record ProjectList(IReadOnlyList<ProjectSummary> Items);
 
@@ -75,7 +76,8 @@ public sealed record ProjectMember(
     DateOnly? Planned = null,
     string? WaitingReason = null,
     int ChecklistDone = 0,
-    int ChecklistTotal = 0);
+    int ChecklistTotal = 0,
+    Sensitivity Sensitivity = Sensitivity.Ordinary);
 
 /// <summary>Everything in a project that is not trashed, in its order.</summary>
 public sealed record ProjectMembers(IReadOnlyList<ProjectMember> Items);
@@ -87,9 +89,13 @@ public sealed class PlanningQueries
     private readonly IRecordReader reader;
     private readonly IOwnerCalendar calendar;
     private readonly IClock clock;
+    private readonly ProtectedAccess access;
 
-    public PlanningQueries(PlanningDbContext database, IRecordReader reader, IOwnerCalendar calendar, IClock clock)
+    public PlanningQueries(
+        PlanningDbContext database, IRecordReader reader, IOwnerCalendar calendar, IClock clock,
+        ProtectedAccess access)
     {
+        this.access = access;
         this.database = database;
         this.reader = reader;
         this.calendar = calendar;
@@ -104,7 +110,8 @@ public sealed class PlanningQueries
             .SingleOrDefaultAsync(cancellationToken);
         ProjectRef? project = null;
         if (projectId is { } its
-            && (await reader.ReadAsync([its], ownerId, cancellationToken)).SingleOrDefault() is { } held)
+            && (await reader.ReadAsync([its], ownerId, cancellationToken)).SingleOrDefault() is { } held
+            && access.Shows(held.Sensitivity))
         {
             var state = await database.Projects.Where(p => p.EntityId == its).Select(p => p.State)
                 .SingleAsync(cancellationToken);
@@ -184,7 +191,7 @@ public sealed class PlanningQueries
         var counts = await CountsAsync([.. projects.Keys], ownerId, cancellationToken);
         return new ProjectList(
         [
-            .. records.Where(r => !r.Trashed && r.Kind == PlanningModule.ProjectKind)
+            .. records.Where(r => !r.Trashed && r.Kind == PlanningModule.ProjectKind && access.Shows(r.Sensitivity))
                 .OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Id)
                 .Select(r =>
                 {
@@ -192,7 +199,7 @@ public sealed class PlanningQueries
                     var held = counts.GetValueOrDefault(r.Id);
                     return new ProjectSummary(
                         r.Id, r.Title, project.State, r.Revision, r.Archived, held?.Open ?? 0, held?.Waiting ?? 0,
-                        project.TargetDate?.ToDateOnly());
+                        project.TargetDate?.ToDateOnly(), r.Sensitivity);
                 }),
         ]);
     }
@@ -220,7 +227,7 @@ public sealed class PlanningQueries
         List<ProjectMember> members = [];
         foreach (var id in ids)
         {
-            if (!records.TryGetValue(id, out var found) || found.Trashed)
+            if (!records.TryGetValue(id, out var found) || found.Trashed || !access.Shows(found.Sensitivity))
             {
                 continue;
             }
@@ -231,15 +238,17 @@ public sealed class PlanningQueries
                 id, found.Kind, found.Title, found.Revision, found.Archived, task?.State, task?.Priority,
                 task?.EstimateMinutes, due?.ToDateOnly(), task?.Planned?.ToDateOnly(), task?.WaitingReason,
                 task is null ? 0 : items.GetValueOrDefault(id)?.Done ?? 0,
-                task is null ? 0 : items.GetValueOrDefault(id)?.Total ?? 0));
+                task is null ? 0 : items.GetValueOrDefault(id)?.Total ?? 0, found.Sensitivity));
         }
 
         return new ProjectMembers(members);
     }
 
     private async Task<RecordHeader> RequireAsync(Guid id, Guid ownerId, CancellationToken cancellationToken) =>
-        (await reader.ReadAsync([id], ownerId, cancellationToken)).SingleOrDefault()
-        ?? throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
+        (await reader.ReadAsync([id], ownerId, cancellationToken)).SingleOrDefault() is { } found
+        && access.Shows(found.Sensitivity)
+            ? found
+            : throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
 
     /// <summary>The tasks of each project by state, without those archived or trashed.</summary>
     private async Task<Dictionary<Guid, ProjectCounts>> CountsAsync(
@@ -252,7 +261,7 @@ public sealed class PlanningQueries
                 select new { item.ProjectId, item.RecordId, task.State })
             .ToListAsync(cancellationToken);
         var live = (await reader.ReadAsync([.. rows.Select(r => r.RecordId)], ownerId, cancellationToken))
-            .Where(r => r.Kind == PlanningModule.TaskKind && !r.Archived && !r.Trashed)
+            .Where(r => r.Kind == PlanningModule.TaskKind && !r.Archived && !r.Trashed && access.Shows(r.Sensitivity))
             .Select(r => r.Id).ToHashSet();
         return rows.Where(r => live.Contains(r.RecordId)).GroupBy(r => r.ProjectId).ToDictionary(
             g => g.Key,

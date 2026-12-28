@@ -40,8 +40,8 @@ internal sealed class CreateNote(
         Notes.Validate(payload.Body);
         var revision = await records.CreateAsync(
             new NewRecord(id, RecordsModule.NoteKind, payload.Title), context, cancellationToken);
-        notes.Add(id, payload.Body, payload.EditorId, context);
-        await notes.SyncLinksAsync(id, payload.Body, context, cancellationToken);
+        var note = await notes.AddAsync(id, payload.Body, payload.EditorId, context, cancellationToken);
+        await notes.SyncLinksAsync(id, note.Body, context, cancellationToken);
         if (payload.Tags is { Count: > 0 } paths)
         {
             await tags.AddAsync(id, paths, context, cancellationToken);

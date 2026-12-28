@@ -31,6 +31,7 @@ public sealed class CommandDispatcher(
     IUnitOfWork unitOfWork,
     IFaultPoints faults,
     IStorageGuard storage,
+    ProtectedAccess access,
     IClock clock)
 {
     private readonly Dictionary<(string, int), ICommandHandler> handlers =
@@ -79,6 +80,7 @@ public sealed class CommandDispatcher(
 
             // The session or device may have ended since the request was authenticated.
             var credential = await credentials.HoldAsync(context, handler.EndsCredentials, cancel);
+            access.Revealed = credential.Revealed;
             if (credential.Locked && !handler.AllowedWhileLocked(command, context))
             {
                 throw new RequestRefusedException("session.locked", FailureKind.Locked);

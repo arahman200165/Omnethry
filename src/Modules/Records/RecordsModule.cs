@@ -39,6 +39,8 @@ public static class RecordsModule
         services.AddScoped<IRecordReader, RecordReader>();
         services.AddScoped<IInboxSummary, InboxSummary>();
         services.AddScoped<IRecordContent, RecordContent>();
+        services.AddScoped<LinkMasking>();
+        services.AddScoped<IRecordProtection, Protection>();
         services.AddSingleton<TextKinds>();
         services.AddScoped<ICommandHandler, ArchiveRecord>();
         services.AddScoped<ICommandHandler, UnarchiveRecord>();

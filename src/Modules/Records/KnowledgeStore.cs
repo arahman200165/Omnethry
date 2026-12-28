@@ -36,7 +36,7 @@ public sealed class StoredNote
     public string? KeptTitle { get; set; }
 }
 
-/// <summary>A version of a note that history keeps. Its text is never rewritten.</summary>
+/// <summary>A version of a note that history keeps.</summary>
 public sealed class StoredNoteRevision
 {
     public const int NameLength = 100;
@@ -49,9 +49,10 @@ public sealed class StoredNoteRevision
 
     public required long Version { get; init; }
 
-    public required string Title { get; init; }
+    /// <summary>Rewritten only where a link's label may no longer be said.</summary>
+    public required string Title { get; set; }
 
-    public required string Body { get; init; }
+    public required string Body { get; set; }
 
     public required Instant AuthoredAt { get; init; }
 
@@ -125,6 +126,35 @@ public sealed class StoredLens
     public required List<Guid> TagIds { get; set; }
 }
 
+/// <summary>
+/// What the links from one piece of text to a protected record said before they were masked.
+/// </summary>
+public sealed class StoredLinkLabel
+{
+    public required Guid OwnerId { get; init; }
+
+    /// <summary>The record whose text it is.</summary>
+    public required Guid HolderId { get; init; }
+
+    /// <summary>The record again, or the version of it whose text this is.</summary>
+    public required Guid SourceId { get; init; }
+
+    public required LinkText Part { get; init; }
+
+    public required Guid TargetId { get; init; }
+
+    /// <summary>One for each link, in the order they appear.</summary>
+    public required List<string> Labels { get; set; }
+}
+
+/// <summary>Which piece of text a label was in.</summary>
+public enum LinkText
+{
+    Body,
+    Title,
+    Capture,
+}
+
 /// <summary>A named way of looking at one set of records.</summary>
 public enum Lens
 {
@@ -182,6 +212,17 @@ internal static class KnowledgeModel
             entity.HasOne<StoredRecord>().WithMany().HasForeignKey(m => m.EntityId);
             entity.HasOne<StoredTag>().WithMany().HasForeignKey(m => m.TagId);
             entity.HasIndex(m => m.TagId);
+        });
+        modelBuilder.Entity<StoredLinkLabel>(entity =>
+        {
+            entity.ToTable("link_label", table => table.HasCheckConstraint(
+                "ck_link_label_part", "part IN ('body', 'title', 'capture')"));
+            entity.HasKey(l => new { l.SourceId, l.Part, l.TargetId });
+            entity.Property(l => l.Part).HasMaxLength(10).HasConversion(
+                value => value.ToString().ToLowerInvariant(),
+                stored => Enum.Parse<LinkText>(stored, true));
+            entity.HasOne<StoredRecord>().WithMany().HasForeignKey(l => l.HolderId);
+            entity.HasIndex(l => l.TargetId);
         });
         modelBuilder.Entity<StoredLens>(entity =>
         {

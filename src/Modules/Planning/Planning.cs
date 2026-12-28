@@ -36,6 +36,8 @@ internal sealed class Planner(
     IRecordRegistry records,
     IRecordReader reader,
     IChangeNotices notices,
+    IRecordProtection protection,
+    ProtectedAccess access,
     IClock clock)
 {
     /// <summary>Between items, so that a new one can go last without moving the others.</summary>
@@ -129,15 +131,22 @@ internal sealed class Planner(
     }
 
     /// <summary>Whether something new may join the project: it is there, and not closed or put away.</summary>
-    public async Task<bool> AcceptsAsync(Guid projectId, CommandContext context, CancellationToken cancellationToken)
+    /// <param name="filing">
+    /// A new capture, which may be filed under a protected project that is not open.
+    /// </param>
+    public async Task<bool> AcceptsAsync(
+        Guid projectId, CommandContext context, CancellationToken cancellationToken, bool filing = false)
     {
         var found = await reader.ReadAsync([projectId], context.ActorId, cancellationToken);
-        if (found.Count == 0 || found[0].Kind != PlanningModule.ProjectKind)
+        if (found.Count == 0 || found[0].Kind != PlanningModule.ProjectKind
+            || !(filing || access.Shows(found[0].Sensitivity)))
         {
             return false;
         }
 
-        var record = await records.HoldAsync(projectId, context, cancellationToken);
+        var record = filing
+            ? await records.HoldForFilingAsync(projectId, context, cancellationToken)
+            : await records.HoldAsync(projectId, context, cancellationToken);
         var project = await database.Projects.SingleOrDefaultAsync(p => p.EntityId == projectId, cancellationToken);
         return project is not null && !record.Archived && !record.Trashed && !StateNames.Closed(project.State);
     }
@@ -193,6 +202,9 @@ internal sealed class Planner(
         }
 
         await database.SaveChangesAsync(cancellationToken);
+
+        // What a protected project holds is protected while it is in it.
+        await protection.RefreshAsync(recordId, context.ActorId, cancellationToken);
         return changed;
     }
 
@@ -211,7 +223,8 @@ internal sealed class Planner(
 
     /// <summary>
     /// The unfinished tasks of a project that are neither archived nor trashed, in order of ID, so
-    /// that they can be held one after another.
+    /// that they can be held one after another. Protected ones that are not open are left out, and
+    /// so left alone.
     /// </summary>
     public async Task<IReadOnlyList<Guid>> OpenTasksAsync(
         Guid projectId, Guid ownerId, CancellationToken cancellationToken)
@@ -230,7 +243,8 @@ internal sealed class Planner(
         var live = await reader.ReadAsync(ids, ownerId, cancellationToken);
         return
         [
-            .. live.Where(r => r.Kind == PlanningModule.TaskKind && !r.Archived && !r.Trashed)
+            .. live.Where(r => r.Kind == PlanningModule.TaskKind && !r.Archived && !r.Trashed
+                    && access.Shows(r.Sensitivity))
                 .Select(r => r.Id).Order(),
         ];
     }

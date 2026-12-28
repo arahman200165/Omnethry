@@ -417,7 +417,9 @@ public sealed class DatabaseTests(PostgresFixture postgres)
     [InlineData("CREATE TABLE operations.intruder (id int)")]
     [InlineData("CREATE TABLE identity_secrets.intruder (id int)")]
     [InlineData("UPDATE identity.security_event SET type = 'edited'")]
-    [InlineData("UPDATE records.note_revision SET body = 'edited'")]
+    // The text of a version can be rewritten, to take a title out of a link. Nothing else about it can.
+    [InlineData("UPDATE records.note_revision SET version = 2")]
+    [InlineData("UPDATE records.note_revision SET authored_at = now()")]
     public async Task Runtime_role_cannot_change_the_schema_or_rewrite_what_is_append_only(string statement)
     {
         var database = await postgres.CreateDatabaseAsync(Cancel);

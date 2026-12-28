@@ -23,7 +23,7 @@ public sealed class StoredCapture
 
     public required Guid EntityId { get; init; }
 
-    public required string Text { get; init; }
+    public required string Text { get; set; }
 
     public required CaptureSource Source { get; init; }
 

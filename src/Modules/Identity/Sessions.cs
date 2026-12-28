@@ -9,7 +9,9 @@ namespace Omnethry.Modules.Identity;
 /// <summary>The token is given to the client once. Only its hash is kept.</summary>
 public sealed record IssuedSession(Guid SessionId, string Token, DateTimeOffset ExpiresAt);
 
-public sealed record SessionState(Guid SessionId, Guid OwnerId, bool Locked, Instant AuthenticatedAt);
+/// <param name="ProtectedUntil">Until when protected records are open, or none when they are closed.</param>
+public sealed record SessionState(
+    Guid SessionId, Guid OwnerId, bool Locked, Instant AuthenticatedAt, Instant? ProtectedUntil = null);
 
 public sealed record SessionSummary(
     Guid Id, string Client, DateTimeOffset CreatedAt, DateTimeOffset LastActiveAt, bool Current, bool Locked);
@@ -23,6 +25,12 @@ public sealed class Sessions
 
     /// <summary>How long entering the password counts for a change that asks for it.</summary>
     public static readonly Duration RecentPassword = Duration.FromMinutes(15);
+
+    /// <summary>How long protected records stay open without the owner doing anything.</summary>
+    public static readonly Duration ProtectedIdle = Duration.FromMinutes(5);
+
+    /// <summary>How long an approval waits for the change it was given for.</summary>
+    public static readonly Duration ApprovalWindow = Duration.FromMinutes(2);
 
     private readonly IdentityStoreContext database;
     private readonly IClock clock;
@@ -51,8 +59,11 @@ public sealed class Sessions
             return null;
         }
 
+        var now = clock.GetCurrentInstant();
+        var locked = IsLocked(session, now);
         return new SessionState(
-            session.Id, session.OwnerId, IsLocked(session, clock.GetCurrentInstant()), session.AuthenticatedAt);
+            session.Id, session.OwnerId, locked, session.AuthenticatedAt,
+            !locked && session.ProtectedUntil > now ? session.ProtectedUntil : null);
     }
 
     internal async Task<CredentialState?> StateAsync(Guid sessionId, CancellationToken cancellationToken)
@@ -62,7 +73,9 @@ public sealed class Sessions
             .SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
         return session is null || IsExpired(session, now)
             ? null
-            : new CredentialState(IsLocked(session, now), now - session.AuthenticatedAt <= RecentPassword);
+            : new CredentialState(
+                IsLocked(session, now), now - session.AuthenticatedAt <= RecentPassword,
+                !IsLocked(session, now) && session.ProtectedUntil > now);
     }
 
     internal Task ConfirmPasswordAsync(Guid sessionId, CancellationToken cancellationToken)
@@ -70,6 +83,52 @@ public sealed class Sessions
         var now = clock.GetCurrentInstant();
         return database.Sessions.Where(s => s.Id == sessionId)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.AuthenticatedAt, now), cancellationToken);
+    }
+
+    internal async Task<Instant> OpenProtectedAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        Instant? until = clock.GetCurrentInstant() + ProtectedIdle;
+        await database.Sessions.Where(s => s.Id == sessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.ProtectedUntil, until), cancellationToken);
+        await AnnounceAsync(cancellationToken);
+        return until.Value;
+    }
+
+    /// <summary>The owner is still using what they opened. What has closed stays closed.</summary>
+    public async Task<Instant> KeepProtectedAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetCurrentInstant();
+        Instant? until = now + ProtectedIdle;
+        var kept = await database.Sessions
+            .Where(s => s.Id == sessionId && s.LockedAt == null && s.ProtectedUntil > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.ProtectedUntil, until), cancellationToken);
+        return kept > 0 ? until.Value : throw new RequestRefusedException("protected.closed", FailureKind.Forbidden);
+    }
+
+    public async Task CloseProtectedAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var closed = await database.Sessions.Where(s => s.Id == sessionId && s.ProtectedUntil != null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.ProtectedUntil, (Instant?)null), cancellationToken);
+        if (closed > 0)
+        {
+            await AnnounceAsync(cancellationToken);
+        }
+    }
+
+    internal async Task<Instant> ApproveAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        Instant? until = clock.GetCurrentInstant() + ApprovalWindow;
+        await database.Sessions.Where(s => s.Id == sessionId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.ApprovedUntil, until), cancellationToken);
+        return until.Value;
+    }
+
+    internal async Task<bool> SpendApprovalAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetCurrentInstant();
+        return await database.Sessions.Where(s => s.Id == sessionId && s.ApprovedUntil > now)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(s => s.ApprovedUntil, (Instant?)null), cancellationToken) > 0;
     }
 
     /// <summary>The owner used this session. A locked session cannot be kept alive this way.</summary>
@@ -126,7 +185,9 @@ public sealed class Sessions
     {
         Instant? now = clock.GetCurrentInstant();
         await database.Sessions.Where(s => s.Id == sessionId && s.LockedAt == null)
-            .ExecuteUpdateAsync(set => set.SetProperty(s => s.LockedAt, now), cancellationToken);
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(s => s.LockedAt, now).SetProperty(s => s.ProtectedUntil, (Instant?)null),
+                cancellationToken);
         await AnnounceAsync(cancellationToken);
     }
 
@@ -137,6 +198,7 @@ public sealed class Sessions
         await database.Sessions.Where(s => s.Id == sessionId).ExecuteUpdateAsync(
             set => set
                 .SetProperty(s => s.LockedAt, (Instant?)null)
+                .SetProperty(s => s.ProtectedUntil, (Instant?)null)
                 .SetProperty(s => s.LastActiveAt, now)
                 .SetProperty(s => s.AuthenticatedAt, now),
             cancellationToken);

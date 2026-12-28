@@ -277,6 +277,49 @@ namespace Omnethry.Modules.Records.Migrations
                     b.ToTable("lens", "records");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredLinkLabel", b =>
+                {
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("Part")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("part");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<Guid>("HolderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("holder_id");
+
+                    b.PrimitiveCollection<List<string>>("Labels")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("labels");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.HasKey("SourceId", "Part", "TargetId")
+                        .HasName("pk_link_label");
+
+                    b.HasIndex("HolderId")
+                        .HasDatabaseName("ix_link_label_holder_id");
+
+                    b.HasIndex("TargetId")
+                        .HasDatabaseName("ix_link_label_target_id");
+
+                    b.ToTable("link_label", "records", t =>
+                        {
+                            t.HasCheckConstraint("ck_link_label_part", "part IN ('body', 'title', 'capture')");
+                        });
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Records.StoredNote", b =>
                 {
                     b.Property<Guid>("EntityId")
@@ -403,6 +446,12 @@ namespace Omnethry.Modules.Records.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("kind");
 
+                    b.Property<string>("OwnSensitivity")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("own_sensitivity");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
@@ -444,8 +493,14 @@ namespace Omnethry.Modules.Records.Migrations
                     b.HasIndex("OwnerId", "CreatedAt", "Id")
                         .HasDatabaseName("ix_entity_owner_id_created_at_id");
 
+                    b.HasIndex(new[] { "OwnerId" }, "ix_entity_restricted")
+                        .HasDatabaseName("ix_entity_restricted")
+                        .HasFilter("sensitivity = 'restricted'");
+
                     b.ToTable("entity", "records", t =>
                         {
+                            t.HasCheckConstraint("ck_entity_own_sensitivity", "own_sensitivity IN ('ordinary', 'private', 'restricted')");
+
                             t.HasCheckConstraint("ck_entity_sensitivity", "sensitivity IN ('ordinary', 'private', 'restricted')");
                         });
                 });
@@ -617,6 +672,16 @@ namespace Omnethry.Modules.Records.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_capture_entity_entity_id");
+                });
+
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredLinkLabel", b =>
+                {
+                    b.HasOne("Omnethry.Modules.Records.StoredRecord", null)
+                        .WithMany()
+                        .HasForeignKey("HolderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_link_label_entity_holder_id");
                 });
 
             modelBuilder.Entity("Omnethry.Modules.Records.StoredNote", b =>

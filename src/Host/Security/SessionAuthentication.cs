@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
+using Omnethry.Kernel;
 using Omnethry.Modules.Identity;
 
 namespace Omnethry.Host.Security;
@@ -52,6 +53,7 @@ internal sealed class SessionAuthentication(
         }
 
         Context.Features.Set(session);
+        Context.RequestServices.GetRequiredService<ProtectedAccess>().Revealed = session.ProtectedUntil is not null;
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, session.OwnerId.ToString())], SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));

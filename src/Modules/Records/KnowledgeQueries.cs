@@ -62,19 +62,19 @@ public sealed record LookupItem(Guid Id, string Title, string Kind);
 public sealed record LookupResult(IReadOnlyList<LookupItem> Items);
 
 /// <summary>Reads notes, tags and links for their owner.</summary>
-public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts)
+public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts, ProtectedAccess access)
 {
     private const int LookupSize = 20;
     private const int RevisionPageSize = 50;
 
     public async Task<TagList> TagsAsync(Guid ownerId, CancellationToken cancellationToken)
     {
-        var tags = await database.Tags.AsNoTracking().Where(t => t.OwnerId == ownerId)
-            .ToListAsync(cancellationToken);
+        var tags = await VisibleTagsAsync(ownerId, cancellationToken);
         var memberships = await (
                 from membership in database.TagMemberships
                 join record in database.Records on membership.EntityId equals record.Id
                 where membership.OwnerId == ownerId && record.TrashedAt == null
+                    && (access.Revealed || record.Sensitivity != Sensitivity.Restricted)
                 select new { membership.TagId, membership.EntityId })
             .ToListAsync(cancellationToken);
         var carried = memberships.ToLookup(m => m.TagId, m => m.EntityId);
@@ -89,8 +89,7 @@ public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts)
 
     public async Task<LensList> LensesAsync(Guid ownerId, CancellationToken cancellationToken)
     {
-        var tags = await database.Tags.AsNoTracking().Where(t => t.OwnerId == ownerId)
-            .ToDictionaryAsync(t => t.Id, cancellationToken);
+        var tags = (await VisibleTagsAsync(ownerId, cancellationToken)).ToDictionary(t => t.Id);
         var stored = await database.Lenses.AsNoTracking().Where(l => l.OwnerId == ownerId)
             .ToDictionaryAsync(l => l.Lens, cancellationToken);
         return new LensList([.. Enum.GetValues<Lens>().Select(lens => new LensInfo(
@@ -98,6 +97,40 @@ public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts)
             stored.TryGetValue(lens, out var row)
                 ? [.. row.TagIds.Where(tags.ContainsKey).Select(id => tags[id].Path)]
                 : [Default(lens)]))]);
+    }
+
+    /// <summary>
+    /// The tags, without those that only protected records carry while they are closed. A tag's
+    /// name can say as much as a title.
+    /// </summary>
+    private async Task<List<StoredTag>> VisibleTagsAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        var tags = await database.Tags.AsNoTracking().Where(t => t.OwnerId == ownerId)
+            .ToListAsync(cancellationToken);
+        if (access.Revealed)
+        {
+            return tags;
+        }
+
+        var carried = await (
+                from membership in database.TagMemberships
+                join record in database.Records on membership.EntityId equals record.Id
+                where membership.OwnerId == ownerId
+                group record by membership.TagId into held
+                select new
+                {
+                    held.Key,
+                    Open = held.Any(r => r.Sensitivity != Sensitivity.Restricted),
+                })
+            .ToDictionaryAsync(t => t.Key, t => t.Open, cancellationToken);
+
+        // A tag above one that shows stays, and one that nothing carries stays.
+        return [.. tags.Where(tag =>
+        {
+            var within = tags.Where(other => TagPaths.Within(other.Key, tag.Key))
+                .Where(other => carried.ContainsKey(other.Id)).ToList();
+            return within.Count == 0 || within.Any(other => carried[other.Id]);
+        })];
     }
 
     /// <summary>The tags a record needs one of to show under a lens.</summary>
@@ -165,7 +198,7 @@ public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts)
             var state = record switch
             {
                 null => LinkState.Missing,
-                { Sensitivity: Sensitivity.Restricted } => LinkState.Hidden,
+                _ when !access.Shows(record.Sensitivity) => LinkState.Hidden,
                 { TrashedAt: not null } => LinkState.Trashed,
                 _ => LinkState.Active,
             };
@@ -176,11 +209,15 @@ public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts)
         }
 
         return new RecordLinks(
-            [.. relations.Where(r => r.FromId == id).Select(r => Link(r, r.ToId))],
-            // A trashed source links nothing, and a restricted one is not to be known of from here.
+            // A link in the text shows there, masked. One made by hand to a closed record is not told.
+            [.. relations.Where(r => r.FromId == id)
+                .Where(r => r.Origin == RelationOrigin.Text || records.GetValueOrDefault(r.ToId) is not { } to
+                    || access.Shows(to.Sensitivity))
+                .Select(r => Link(r, r.ToId))],
+            // A trashed source links nothing, and a closed one is not to be known of from here.
             [.. relations.Where(r => r.ToId == id)
-                .Where(r => records.GetValueOrDefault(r.FromId) is
-                    { TrashedAt: null, Sensitivity: not Sensitivity.Restricted })
+                .Where(r => records.GetValueOrDefault(r.FromId) is { TrashedAt: null } from
+                    && access.Shows(from.Sensitivity))
                 .Select(r => Link(r, r.FromId))]);
     }
 
@@ -197,7 +234,7 @@ public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts)
             .Replace("%", @"\%", StringComparison.Ordinal)
             .Replace("_", @"\_", StringComparison.Ordinal);
         var rows = database.Records.AsNoTracking().Where(r => r.OwnerId == ownerId && r.TrashedAt == null
-            && r.Sensitivity != Sensitivity.Restricted);
+            && (access.Revealed || r.Sensitivity != Sensitivity.Restricted));
         if (request.Exclude is { } excluded)
         {
             rows = rows.Where(r => r.Id != excluded);
@@ -266,7 +303,9 @@ public sealed class KnowledgeQueries(RecordsDbContext database, TextKinds texts)
     {
         var kinds = texts.All;
         if (!await database.Records.AnyAsync(
-                r => r.Id == id && r.OwnerId == ownerId && kinds.Contains(r.Kind), cancellationToken))
+                r => r.Id == id && r.OwnerId == ownerId && kinds.Contains(r.Kind)
+                    && (access.Revealed || r.Sensitivity != Sensitivity.Restricted),
+                cancellationToken))
         {
             throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
         }

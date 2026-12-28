@@ -44,7 +44,7 @@ internal sealed class CapturePlanning(PlanningDbContext database, Planner planne
         if (choices.ContainerId is { } projectId)
         {
             await planner.SerializeAsync(cancellationToken);
-            if (await planner.AcceptsAsync(projectId, context, cancellationToken))
+            if (await planner.AcceptsAsync(projectId, context, cancellationToken, filing: true))
             {
                 await planner.AnnounceAsync(
                     await planner.PlaceAsync(id, projectId, context, cancellationToken), cancellationToken);
@@ -57,6 +57,20 @@ internal sealed class CapturePlanning(PlanningDbContext database, Planner planne
 
         return warnings;
     }
+}
+
+/// <summary>A project passes its protection on to what is in it.</summary>
+internal sealed class ProjectContainment(PlanningDbContext database) : IRecordContainment
+{
+    public async Task<IReadOnlyDictionary<Guid, Guid>> ContainersAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await database.ProjectItems.AsNoTracking().Where(i => ids.Contains(i.RecordId))
+            .ToDictionaryAsync(i => i.RecordId, i => i.ProjectId, cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> MembersAsync(
+        IReadOnlyCollection<Guid> containerIds, CancellationToken cancellationToken) =>
+        await database.ProjectItems.AsNoTracking().Where(i => containerIds.Contains(i.ProjectId))
+            .Select(i => i.RecordId).ToListAsync(cancellationToken);
 }
 
 /// <summary>What search filters, sorts and shows that only planning knows.</summary>

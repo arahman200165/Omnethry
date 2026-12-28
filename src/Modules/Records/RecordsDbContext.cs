@@ -27,6 +27,8 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
 
     public DbSet<StoredLens> Lenses => Set<StoredLens>();
 
+    public DbSet<StoredLinkLabel> LinkLabels => Set<StoredLinkLabel>();
+
     public DbSet<StoredAttachment> Attachments => Set<StoredAttachment>();
 
     public DbSet<StoredBlob> Blobs => Set<StoredBlob>();
@@ -40,8 +42,13 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.Entity<StoredRecord>(entity =>
         {
-            entity.ToTable("entity", table => table.HasCheckConstraint(
-                "ck_entity_sensitivity", "sensitivity IN ('ordinary', 'private', 'restricted')"));
+            entity.ToTable("entity", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_entity_sensitivity", "sensitivity IN ('ordinary', 'private', 'restricted')");
+                table.HasCheckConstraint(
+                    "ck_entity_own_sensitivity", "own_sensitivity IN ('ordinary', 'private', 'restricted')");
+            });
             entity.HasKey(r => r.Id);
             entity.Property(r => r.Id).ValueGeneratedNever();
             entity.Property(r => r.Kind).HasMaxLength(100);
@@ -49,7 +56,13 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
             entity.Property(r => r.Sensitivity).HasMaxLength(20).HasConversion(
                 value => value.ToString().ToLowerInvariant(),
                 stored => Enum.Parse<Sensitivity>(stored, true));
+            entity.Property(r => r.OwnSensitivity).HasMaxLength(20).HasConversion(
+                value => value.ToString().ToLowerInvariant(),
+                stored => Enum.Parse<Sensitivity>(stored, true));
             entity.HasIndex(r => new { r.OwnerId, r.Kind });
+            // Read by everything that has to leave protected records out.
+            entity.HasIndex(r => r.OwnerId, "ix_entity_restricted").HasFilter("sensitivity = 'restricted'")
+                .HasDatabaseName("ix_entity_restricted");
             entity.HasIndex(r => new { r.OwnerId, r.CreatedAt, r.Id });
         });
         modelBuilder.Entity<StoredCapture>(entity =>

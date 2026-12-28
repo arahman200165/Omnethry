@@ -4,7 +4,8 @@ using Omnethry.Kernel;
 
 namespace Omnethry.Modules.Identity;
 
-public sealed record DeviceState(Guid DeviceId, Guid OwnerId);
+/// <param name="ProtectedUntil">Until when protected records are open, or none when they are closed.</param>
+public sealed record DeviceState(Guid DeviceId, Guid OwnerId, Instant? ProtectedUntil = null);
 
 /// <param name="PendingCaptures">Captures the device had not sent when it last said, if it has.</param>
 public sealed record DeviceSummary(
@@ -63,7 +64,7 @@ public sealed class DeviceRegistry
                 cancellationToken);
         }
 
-        return new DeviceState(device.Id, device.OwnerId);
+        return new DeviceState(device.Id, device.OwnerId, device.ProtectedUntil > now ? device.ProtectedUntil : null);
     }
 
     public async Task<bool> IsPairedAsync(Guid deviceId, CancellationToken cancellationToken)
@@ -120,8 +121,46 @@ public sealed class DeviceRegistry
             .SingleOrDefaultAsync(d => d.Id == deviceId, cancellationToken);
         return device is null || IsIdle(device, now)
             ? null
-            : new CredentialState(false, now - device.AuthenticatedAt <= Sessions.RecentPassword);
+            : new CredentialState(
+                false, now - device.AuthenticatedAt <= Sessions.RecentPassword, device.ProtectedUntil > now);
     }
+
+    internal async Task<Instant> OpenProtectedAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        Instant? until = clock.GetCurrentInstant() + Sessions.ProtectedIdle;
+        await database.Devices.Where(d => d.Id == deviceId)
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.ProtectedUntil, until), cancellationToken);
+        return until.Value;
+    }
+
+    internal async Task<Instant> ApproveAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        Instant? until = clock.GetCurrentInstant() + Sessions.ApprovalWindow;
+        await database.Devices.Where(d => d.Id == deviceId)
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.ApprovedUntil, until), cancellationToken);
+        return until.Value;
+    }
+
+    internal async Task<bool> SpendApprovalAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetCurrentInstant();
+        return await database.Devices.Where(d => d.Id == deviceId && d.ApprovedUntil > now)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(d => d.ApprovedUntil, (Instant?)null), cancellationToken) > 0;
+    }
+
+    public async Task<Instant> KeepProtectedAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetCurrentInstant();
+        Instant? until = now + Sessions.ProtectedIdle;
+        var kept = await database.Devices.Where(d => d.Id == deviceId && d.ProtectedUntil > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.ProtectedUntil, until), cancellationToken);
+        return kept > 0 ? until.Value : throw new RequestRefusedException("protected.closed", FailureKind.Forbidden);
+    }
+
+    public Task CloseProtectedAsync(Guid deviceId, CancellationToken cancellationToken) =>
+        database.Devices.Where(d => d.Id == deviceId)
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.ProtectedUntil, (Instant?)null), cancellationToken);
 
     internal Task<string?> LabelAsync(Guid deviceId, CancellationToken cancellationToken) =>
         database.Devices.Where(d => d.Id == deviceId).Select(d => (string?)d.Label)

@@ -43,7 +43,8 @@ internal sealed record BulkTaskPayload(
 /// </summary>
 internal sealed class BulkTasks(
     PlanningDbContext database, Planner planner, IRecordRegistry records, IRecordReader reader,
-    ReminderBook reminders) : ICommandHandler
+    ReminderBook reminders,
+    ProtectedAccess access) : ICommandHandler
 {
     public const string Name = "task.bulk";
 
@@ -74,7 +75,8 @@ internal sealed class BulkTasks(
         }
 
         // Held in one order, so that two bulk commands cannot wait on each other.
-        var existing = (await reader.ReadAsync(ids, context.ActorId, cancellationToken)).Select(r => r.Id).Order();
+        var existing = (await reader.ReadAsync(ids, context.ActorId, cancellationToken))
+            .Where(r => access.Shows(r.Sensitivity)).Select(r => r.Id).Order();
         var found = new Dictionary<Guid, RecordHeader>();
         foreach (var id in existing)
         {

@@ -55,7 +55,8 @@ public sealed record RecordSummary(
     DateTimeOffset? TrashedAt = null,
     IReadOnlyList<string>? Tags = null,
     int FileCount = 0,
-    Guid? Thumbnail = null);
+    Guid? Thumbnail = null,
+    Sensitivity Sensitivity = Sensitivity.Ordinary);
 
 /// <param name="NextCursor">Asks for the items after these, or null when there are none.</param>
 public sealed record RecordPage(IReadOnlyList<RecordSummary> Items, string? NextCursor = null);
@@ -75,7 +76,8 @@ public sealed record RecordDetail(
     InboxInfo? Inbox = null,
     CaptureInfo? Capture = null,
     NoteInfo? Note = null,
-    IReadOnlyList<AttachmentInfo>? Files = null);
+    IReadOnlyList<AttachmentInfo>? Files = null,
+    Sensitivity OwnSensitivity = Sensitivity.Ordinary);
 
 /// <summary>Reads records for their owner. A record that is not theirs does not exist.</summary>
 internal sealed class InboxSummary(RecordsDbContext database, IClock clock) : IInboxSummary
@@ -88,6 +90,8 @@ internal sealed class InboxSummary(RecordsDbContext database, IClock clock) : II
                 join record in database.Records on entry.EntityId equals record.Id
                 where entry.OwnerId == ownerId && entry.FiledAt == null && entry.SurfacedAt <= now
                     && record.ArchivedAt == null && record.TrashedAt == null
+                    // It is shown on Today, which never includes protected records, opened or not.
+                    && record.Sensitivity != Sensitivity.Restricted
                 select entry)
             .CountAsync(cancellationToken);
     }
@@ -106,10 +110,13 @@ public sealed class RecordQueries
     private readonly FileQueries files;
 
     private readonly TextKinds texts;
+    private readonly ProtectedAccess access;
 
     public RecordQueries(
-        RecordsDbContext database, IClock clock, KnowledgeQueries knowledge, FileQueries files, TextKinds texts)
+        RecordsDbContext database, IClock clock, KnowledgeQueries knowledge, FileQueries files, TextKinds texts,
+        ProtectedAccess access)
     {
+        this.access = access;
         this.texts = texts;
         this.files = files;
         this.database = database;
@@ -126,8 +133,13 @@ public sealed class RecordQueries
                 from entry in database.InboxEntries.Where(e => e.EntityId == record.Id).DefaultIfEmpty()
                 select new { record, capture, entry })
             .AsNoTracking()
-            .SingleOrDefaultAsync(cancellationToken)
-            ?? throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
+            .SingleOrDefaultAsync(cancellationToken);
+        if (found is null || !access.Shows(found.record.Sensitivity))
+        {
+            // A protected record that is not open answers as one that does not exist.
+            throw new RequestRefusedException("resource.not_found", FailureKind.NotFound);
+        }
+
         var (r, c, e) = (found.record, found.capture, found.entry);
 
         // Text stays while the record is a capture again, but is not shown then.
@@ -148,7 +160,8 @@ public sealed class RecordQueries
                     c.Text, c.Source, c.CapturedAt.ToDateTimeOffset(), c.ReceivedAt.ToDateTimeOffset(),
                     c.SourceTitle, c.SourceApp),
             note is null ? null : new NoteInfo(note.Body, note.Version, note.EditedAt.ToDateTimeOffset()),
-            attached);
+            attached,
+            r.OwnSensitivity);
     }
 
     /// <summary>
@@ -166,6 +179,7 @@ public sealed class RecordQueries
             join record in database.Records on entry.EntityId equals record.Id
             where entry.OwnerId == ownerId && entry.FiledAt == null
                 && record.ArchivedAt == null && record.TrashedAt == null
+                && (access.Revealed || record.Sensitivity != Sensitivity.Restricted)
             select new { record, entry };
 
         if (view == InboxView.Open)
@@ -214,7 +228,8 @@ public sealed class RecordQueries
     {
         var size = Size(limit);
         var after = Cursor(cursor);
-        var rows = database.Records.Where(r => r.OwnerId == ownerId);
+        var rows = database.Records.Where(r => r.OwnerId == ownerId
+            && (access.Revealed || r.Sensitivity != Sensitivity.Restricted));
         rows = view switch
         {
             RecordView.Active => rows.Where(r => r.ArchivedAt == null && r.TrashedAt == null),
@@ -309,10 +324,11 @@ public sealed class RecordQueries
                 x.Record.ArchivedAt?.ToDateTimeOffset(), x.Record.TrashedAt?.ToDateTimeOffset(),
                 [.. tags[x.Record.Id]],
                 attached[x.Record.Id].Count(),
-                // A restricted record shows nothing of its files in a list.
+                // A protected record shows nothing of its files in a list.
                 x.Record.Sensitivity == Sensitivity.Restricted
                     ? null
-                    : attached[x.Record.Id].FirstOrDefault(a => a.Previewed)?.Id))
+                    : attached[x.Record.Id].FirstOrDefault(a => a.Previewed)?.Id,
+                x.Record.Sensitivity))
             .ToList();
         var next = rows.Count > size ? Encode(rows[size - 1].At, rows[size - 1].Record.Id) : null;
         return new RecordPage(items, next);

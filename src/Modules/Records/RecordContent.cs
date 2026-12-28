@@ -35,14 +35,15 @@ internal sealed class RecordContent(
     Notes notes,
     Tags tags,
     IChangeNotices notices,
+    IRecordProtection protection,
     IClock clock) : IRecordContent
 {
     public async Task AddTextAsync(
         Guid id, string body, Guid editorId, CommandContext context, CancellationToken cancellationToken)
     {
         Notes.Validate(body);
-        notes.Add(id, body, editorId, context);
-        await notes.SyncLinksAsync(id, body, context, cancellationToken);
+        var note = await notes.AddAsync(id, body, editorId, context, cancellationToken);
+        await notes.SyncLinksAsync(id, note.Body, context, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
     }
 
@@ -79,6 +80,7 @@ internal sealed class RecordContent(
         }
 
         await database.SaveChangesAsync(cancellationToken);
+        await protection.RefreshAsync(id, context.ActorId, cancellationToken);
 
         // Its backlinks changed, though it did not.
         await notices.AnnounceAsync(new ChangeNotice(ChangeTopics.Record, fromId), cancellationToken);

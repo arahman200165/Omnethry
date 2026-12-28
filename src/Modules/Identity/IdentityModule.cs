@@ -61,6 +61,7 @@ public static class IdentityModule
             provider.GetRequiredService<IUnitOfWork>(),
             provider.GetRequiredService<IClock>()));
         services.AddScoped<ICredentialCheck, CredentialCheck>();
+        services.AddScoped<IApproval, Approval>();
         services.AddScoped<SecurityLog>();
         services.AddScoped<DraftKeys>();
         services.AddScoped<ISecurityAudit>(provider => provider.GetRequiredService<SecurityLog>());
