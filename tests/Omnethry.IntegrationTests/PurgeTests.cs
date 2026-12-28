@@ -90,7 +90,7 @@ public sealed class PurgeTests(PostgresFixture postgres)
     }
 
     /// <summary>A file sent whole, in one part.</summary>
-    private static async Task UploadAsync(Browser browser, SyntheticFile file)
+    internal static async Task UploadAsync(Browser browser, SyntheticFile file)
     {
         var epoch = await browser.EpochAsync();
         var reserved = await BodyAsync(await browser.PostAsync(

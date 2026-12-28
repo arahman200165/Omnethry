@@ -78,11 +78,18 @@ public sealed class ProtectedTests(PostgresFixture postgres)
     {
         List<string> paths =
         [
-            "/api/v1/records?view=active", "/api/v1/records?view=archived", "/api/v1/records?view=trash",
-            "/api/v1/inbox", "/api/v1/history", "/api/v1/tags", "/api/v1/lenses", "/api/v1/projects",
-            "/api/v1/today", "/api/v1/reminders", "/api/v1/reminders/upcoming", "/api/v1/views",
-            "/api/v1/files", "/api/v1/files/quarantine", "/api/v1/security-events",
+            "/api/v1/records", "/api/v1/records/archived", "/api/v1/records/trashed", "/api/v1/inbox",
+            "/api/v1/inbox/deferred", "/api/v1/history", "/api/v1/history/devices", "/api/v1/tags",
+            "/api/v1/lenses", "/api/v1/projects", "/api/v1/today", "/api/v1/reminders",
+            "/api/v1/reminders/upcoming", "/api/v1/views", "/api/v1/search/index", "/api/v1/files",
+            "/api/v1/files/quarantine", "/api/v1/security-events", "/api/v1/records/trash-review",
         ];
+        // Each of those answers, so that none of them says nothing only for being asked wrongly.
+        foreach (var path in paths)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await browser.Client.GetAsync(path, Cancel)).StatusCode);
+        }
+
         foreach (var id in ids)
         {
             paths.AddRange(
@@ -100,6 +107,10 @@ public sealed class ProtectedTests(PostgresFixture postgres)
 
         all.Add(await SearchAsync(browser));
         all.Add(await (await browser.PostAsync("/api/v1/records/lookup", new { query = Secret }))
+            .Content.ReadAsStringAsync(Cancel));
+        all.Add(await (await AskAsync(browser, "/api/v1/records/purge-preview", new { ids }))
+            .Content.ReadAsStringAsync(Cancel));
+        all.Add(await (await AskAsync(browser, "/api/v1/records/purge-check", new { ids }))
             .Content.ReadAsStringAsync(Cancel));
         return string.Join('\n', all);
     }
@@ -126,14 +137,45 @@ public sealed class ProtectedTests(PostgresFixture postgres)
         var open = await NoteAsync(browser, "Open note", $"See [{Secret} note](omn:{note}).");
         var trashed = await NoteAsync(browser, $"{Secret} binned");
 
+        // An earlier version and a file, each with an address of its own.
+        await BodyAsync(await browser.CommandAsync(
+            "note.save", new { title = $"{Secret} note", body = $"{Secret} body, again", baseVersion = 1, editorId = Guid.NewGuid() },
+            note));
+        var version = (await browser.GetAsync($"/api/v1/records/{note}/revisions"))
+            .GetProperty("items")[0].GetProperty("id").GetGuid();
+        var file = SyntheticFile.Png($"{Secret}.png");
+        var captured = await CreateAsync(browser, "capture.create", new
+        {
+            text = $"{Secret} picture",
+            source = "web",
+            capturedAt = Browser.OccurredAt,
+            files = new[] { file.Declaration },
+        });
+        await PurgeTests.UploadAsync(browser, file);
+        string[] addresses =
+        [
+            $"/api/v1/records/{note}/revisions/{version}", $"/api/v1/attachments/{file.Id}/content",
+            $"/api/v1/attachments/{file.Id}/preview",
+        ];
+
         // The task and the description are covered by their project.
-        await RestrictAsync(browser, note, project, trashed);
+        await RestrictAsync(browser, note, project, trashed, captured);
+        foreach (var address in addresses)
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await browser.Client.GetAsync(address, Cancel)).StatusCode);
+        }
+
         await OpenAsync(browser);
+        foreach (var address in addresses)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await browser.Client.GetAsync(address, Cancel)).StatusCode);
+        }
+
         await BodyAsync(await browser.CommandAsync(
             "record.trash", subjectId: trashed, expectedRevision: await RevisionAsync(browser, trashed)));
         await CloseAsync(browser);
 
-        var closed = await EverythingAsync(browser, project, task, note, open, trashed);
+        var closed = await EverythingAsync(browser, project, task, note, open, trashed, captured);
         Assert.DoesNotContain(Secret, closed, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Protected item", closed, StringComparison.Ordinal);
 
