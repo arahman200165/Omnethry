@@ -184,6 +184,31 @@ public sealed class ProtectedTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task No_form_of_a_link_keeps_saying_what_is_restricted()
+    {
+        await using var host = await StartAsync();
+        var browser = await host.ClaimAsync();
+        var secret = await NoteAsync(browser, $"{Secret} subject");
+        var picked = $"[{Secret} subject](omn:{secret} \"{Secret} subject\")";
+        var body = $"{picked} first\n\nThen [a](omn:{secret} \"{Secret} subject\"), [{Secret}][r] and `{secret}`."
+            + $"\n\n[r]: omn:{secret} \"{Secret} subject\"";
+
+        // Named after its first line, as the clients name a note that was given no title.
+        var holder = await NoteAsync(browser, $"{Secret} subject first", body);
+        await RestrictAsync(browser, secret);
+
+        var closed = await EverythingAsync(browser, holder);
+        Assert.DoesNotContain($"{Secret} subject", closed, StringComparison.OrdinalIgnoreCase);
+
+        await OpenAsync(browser);
+        await BodyAsync(await AskAsync(browser, "/api/v1/auth/approve", new { password = TestHost.Password }));
+        await SetAsync(browser, secret, "ordinary");
+        var restored = (await RecordAsync(browser, holder)).GetProperty("note").GetProperty("body").GetString()!;
+        Assert.StartsWith(picked, restored, StringComparison.Ordinal);
+        Assert.Contains($"[r]: omn:{secret} \"{Secret} subject\"", restored, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task What_was_opened_closes_after_five_idle_minutes()
     {
         await using var host = await StartAsync();

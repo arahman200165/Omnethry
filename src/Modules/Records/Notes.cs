@@ -110,8 +110,10 @@ internal sealed class Notes(
     {
         title = RecordRegistry.Title(title);
         Validate(body);
+        var sent = body;
         body = await masking.ApplyAsync(
             record.OwnerId, record.Id, record.Id, LinkText.Body, body, cancellationToken);
+        title = LinkMasking.Retitled(title, sent, body);
         var retitled = title != record.Title;
         var rewritten = !string.Equals(body, note.Body, StringComparison.Ordinal);
         if (!retitled && !rewritten)

@@ -1,3 +1,4 @@
+using System.Text;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -6,14 +7,21 @@ using Omnethry.Kernel;
 
 namespace Omnethry.Modules.Records;
 
-/// <summary>One labelled link to a record, as it is written.</summary>
+/// <summary>One place where a link to a record is written, or defines where a named link goes.</summary>
 /// <param name="Start">Where it begins in the text.</param>
 /// <param name="Length">How many characters it takes up.</param>
-/// <param name="Label">The label as written, markup included.</param>
-internal sealed record LinkSpan(int Start, int Length, Guid Target, string Label);
+/// <param name="Written">All of it as written, which can name the record twice over.</param>
+/// <param name="Name">For a definition, the name that links refer to it by; otherwise null.</param>
+internal sealed record LinkSpan(int Start, int Length, Guid Target, string Written, string? Name = null)
+{
+    /// <summary>The same link saying only this, with no title in quotes.</summary>
+    public string Saying(string label) => Name is null
+        ? $"[{label}]({NoteLinks.Scheme}{Target:D})"
+        : $"[{Name}]: {NoteLinks.Scheme}{Target:D}";
+}
 
 /// <summary>
-/// A link written as <c>[label](omn:ID)</c> usually repeats the other record's title. The label is
+/// A link written as <c>[label](omn:ID "title")</c> usually repeats the other record's title. It is
 /// replaced while that record is protected, and for good once it is purged, so that the title is
 /// not left behind in someone else's text.
 /// </summary>
@@ -33,59 +41,127 @@ internal static class LinkLabels
             return [];
         }
 
+        var document = Markdown.Parse(markdown, Pipeline);
         var found = new List<LinkSpan>();
-        foreach (var link in Markdown.Parse(markdown, Pipeline).Descendants().OfType<LinkInline>())
+        foreach (var link in document.Descendants().OfType<LinkInline>())
         {
-            if (link.IsImage || link.Url?.StartsWith(NoteLinks.Scheme, StringComparison.Ordinal) != true
-                || !Guid.TryParseExact(link.Url.AsSpan(NoteLinks.Scheme.Length), "D", out var id)
-                || link.Span.IsEmpty || link.Span.End >= markdown.Length)
+            // An autolink says nothing but the address, so there is nothing in it to replace.
+            if (!link.IsImage && Target(link.Url) is { } id && Written(markdown, link.Span) is { } written
+                && written.StartsWith('['))
             {
-                continue;
+                found.Add(new LinkSpan(link.Span.Start, link.Span.Length, id, written));
             }
+        }
 
-            var written = markdown.Substring(link.Span.Start, link.Span.Length);
-            if (!written.StartsWith('['))
+        foreach (var definition in document.Descendants().OfType<LinkReferenceDefinition>())
+        {
+            if (Target(definition.Url) is { } id && Written(markdown, definition.Span) is { } written
+                && definition.Label is { } name)
             {
-                continue;
+                found.Add(new LinkSpan(definition.Span.Start, definition.Span.Length, id, written, name));
             }
-
-            var close = written.LastIndexOf("](", StringComparison.Ordinal);
-            var label = close > 0 ? written[1..close] : written[1..Math.Max(1, written.IndexOf(']'))];
-            found.Add(new LinkSpan(link.Span.Start, link.Span.Length, id, label));
         }
 
         return [.. found.OrderBy(l => l.Start)];
     }
 
-    /// <summary>Gives each link the label asked for. A null leaves it as it is written.</summary>
-    public static string Rewrite(string markdown, IReadOnlyList<LinkSpan> links, Func<LinkSpan, string?> label)
+    /// <summary>Writes each link as asked. A null leaves it as it is.</summary>
+    public static string Rewrite(string markdown, IReadOnlyList<LinkSpan> links, Func<LinkSpan, string?> written)
     {
         // From the end, so that the places of the earlier ones do not move.
-        var wanted = links.Select(link => (link, Label: label(link))).Reverse().ToList();
+        var wanted = links.Select(link => (link, To: written(link))).Reverse().ToList();
         foreach (var (link, to) in wanted)
         {
-            if (to is not null && to != link.Label)
+            if (to is not null && to != link.Written)
             {
                 markdown = string.Concat(
-                    markdown.AsSpan(0, link.Start),
-                    $"[{to}]({NoteLinks.Scheme}{link.Target:D})",
-                    markdown.AsSpan(link.Start + link.Length));
+                    markdown.AsSpan(0, link.Start), to, markdown.AsSpan(link.Start + link.Length));
             }
         }
 
         return markdown;
     }
 
-    /// <summary>A title as a label that reads as the title.</summary>
-    public static string Escape(string title) => title
-        .Replace(@"\", @"\\", StringComparison.Ordinal)
-        .Replace("[", @"\[", StringComparison.Ordinal)
-        .Replace("]", @"\]", StringComparison.Ordinal);
+    /// <summary>A link as the clients write one, which follows the record's title.</summary>
+    public static string Following(LinkSpan link, string title)
+    {
+        if (link.Name is not null)
+        {
+            return link.Saying(string.Empty);
+        }
+
+        var label = Escaping(title, @"\`*_[]<>&~");
+        return $"[{label}]({NoteLinks.Scheme}{link.Target:D} \"{Escaping(title, "\\\"&")}\")";
+    }
+
+    /// <summary>
+    /// The title a record without one takes from its text: the first thing in it that says anything.
+    /// </summary>
+    public static string TitleOf(string markdown)
+    {
+        foreach (var block in Markdown.Parse(markdown, Pipeline).Descendants().OfType<LeafBlock>())
+        {
+            if (block.Inline is null)
+            {
+                continue;
+            }
+
+            var said = string.Concat(block.Inline.Descendants().Select(inline => inline switch
+            {
+                LiteralInline literal => literal.Content.ToString(),
+                CodeInline code => code.Content,
+                LineBreakInline => " ",
+                _ => string.Empty,
+            })).Trim();
+            if (said.Length > 0)
+            {
+                return said.Length <= StoredRecord.TitleLength ? said : said[..StoredRecord.TitleLength].TrimEnd();
+            }
+        }
+
+        return string.Empty;
+    }
+
+    private static Guid? Target(string? url) =>
+        url?.StartsWith(NoteLinks.Scheme, StringComparison.Ordinal) == true
+        && Guid.TryParseExact(url.AsSpan(NoteLinks.Scheme.Length), "D", out var id)
+            ? id
+            : null;
+
+    private static string? Written(string markdown, SourceSpan span) =>
+        span.IsEmpty || span.End >= markdown.Length ? null : markdown.Substring(span.Start, span.Length);
+
+    private static string Escaping(string text, string characters)
+    {
+        var escaped = new StringBuilder(text.Length);
+        foreach (var character in text)
+        {
+            if (characters.Contains(character, StringComparison.Ordinal))
+            {
+                escaped.Append('\\');
+            }
+
+            escaped.Append(character);
+        }
+
+        return escaped.ToString();
+    }
 }
 
 /// <summary>Keeps the labels in the owner's text saying only what may be said.</summary>
 internal sealed class LinkMasking(RecordsDbContext database)
 {
+    /// <summary>
+    /// A title taken from the start of the text says what its links said. When masking changes that,
+    /// the title is taken again.
+    /// </summary>
+    public static string Retitled(string title, string before, string after) =>
+        before != after && LinkLabels.TitleOf(before) is { Length: > 0 } was
+            && title.Length > 0 && was.StartsWith(title, StringComparison.Ordinal)
+            && LinkLabels.TitleOf(after) is { Length: > 0 } now
+            ? now
+            : title;
+
     /// <summary>
     /// The text as it may be stored. Labels of protected records are set aside and masked, and ones
     /// set aside earlier come back once their record is no longer protected.
@@ -116,7 +192,7 @@ internal sealed class LinkMasking(RecordsDbContext database)
             records[held.Id] = new { held.Id, held.Title, held.Sensitivity };
         }
 
-        var labels = new Dictionary<LinkSpan, string>(ReferenceEqualityComparer.Instance);
+        var rewritten = new Dictionary<LinkSpan, string>(ReferenceEqualityComparer.Instance);
         foreach (var target in targets)
         {
             var same = links.Where(l => l.Target == target).ToList();
@@ -125,11 +201,13 @@ internal sealed class LinkMasking(RecordsDbContext database)
 
             if (records.TryGetValue(target, out var found) && found.Sensitivity == Sensitivity.Restricted)
             {
-                var originals = same.Select((link, i) => link.Label == LinkLabels.Protected ? Aside(i) : link.Label)
+                // What is already masked keeps what was set aside for it.
+                var originals = same
+                    .Select((link, i) => link.Written == link.Saying(LinkLabels.Protected) ? Aside(i) : link.Written)
                     .ToList();
                 foreach (var link in same)
                 {
-                    labels[link] = LinkLabels.Protected;
+                    rewritten[link] = link.Saying(LinkLabels.Protected);
                 }
 
                 if (row is null)
@@ -153,10 +231,11 @@ internal sealed class LinkMasking(RecordsDbContext database)
             {
                 foreach (var (link, i) in same.Select((link, i) => (link, i)))
                 {
-                    if (link.Label == LinkLabels.Protected)
+                    if (link.Written == link.Saying(LinkLabels.Protected))
                     {
-                        labels[link] = Aside(i) is { Length: > 0 } original ? original
-                            : found is null ? LinkLabels.Deleted : LinkLabels.Escape(found.Title);
+                        rewritten[link] = Aside(i) is { Length: > 0 } original ? original
+                            : found is null ? link.Saying(LinkLabels.Deleted)
+                            : LinkLabels.Following(link, found.Title);
                     }
                 }
 
@@ -169,6 +248,6 @@ internal sealed class LinkMasking(RecordsDbContext database)
             database.LinkLabels.Remove(row);
         }
 
-        return LinkLabels.Rewrite(text, links, link => labels.GetValueOrDefault(link));
+        return LinkLabels.Rewrite(text, links, link => rewritten.GetValueOrDefault(link));
     }
 }

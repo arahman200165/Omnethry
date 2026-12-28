@@ -158,11 +158,13 @@ internal sealed class Protection(
         }
 
         var note = await database.Notes.SingleOrDefaultAsync(n => n.EntityId == holderId, cancellationToken);
+        var taken = record.Title;
         if (note is not null)
         {
             var body = await Masked(holderId, LinkText.Body, note.Body);
             if (body != note.Body)
             {
+                taken = LinkMasking.Retitled(record.Title, note.Body, body);
                 // So that an editor holding the old text cannot save over this.
                 note.Body = body;
                 note.Version++;
@@ -173,7 +175,7 @@ internal sealed class Protection(
         // A capture is named after its text, which may just have changed.
         var title = record.Kind == RecordsModule.CaptureKind && capture is not null
             ? CreateCapture.Title(capture.SourceTitle, capture.Text)
-            : await Masked(holderId, LinkText.Title, record.Title);
+            : await Masked(holderId, LinkText.Title, taken);
         if (title != record.Title && title.Length <= StoredRecord.TitleLength)
         {
             record.Title = title;
@@ -184,7 +186,8 @@ internal sealed class Protection(
             .ToListAsync(cancellationToken))
         {
             var body = await Masked(revision.Id, LinkText.Body, revision.Body);
-            var named = await Masked(revision.Id, LinkText.Title, revision.Title);
+            var named = await Masked(
+                revision.Id, LinkText.Title, LinkMasking.Retitled(revision.Title, revision.Body, body));
             if (body != revision.Body || (named != revision.Title && named.Length <= StoredRecord.TitleLength))
             {
                 revision.Body = body;
