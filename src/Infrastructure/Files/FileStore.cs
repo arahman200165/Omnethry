@@ -263,6 +263,26 @@ public sealed class FileStore(string root, IFaultPoints faults)
 
     public void DeletePreview(string digest) => Remove(PreviewPath(digest));
 
+    /// <summary>
+    /// Removes previews that were being written when the host stopped. Each is a picture of a file,
+    /// so none may outlive it.
+    /// </summary>
+    public void RemoveUnfinishedPreviews(DateTime writtenBefore)
+    {
+        if (!Directory.Exists(Previews))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(Previews, "*.tmp", SearchOption.AllDirectories).ToList())
+        {
+            if (File.GetLastWriteTimeUtc(file) < writtenBefore)
+            {
+                Remove(file);
+            }
+        }
+    }
+
     public IEnumerable<(Guid Attachment, DateTime WrittenUtc)> QuarantinedFiles()
     {
         if (!Directory.Exists(Quarantined))

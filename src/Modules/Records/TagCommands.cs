@@ -110,6 +110,50 @@ internal sealed class Tags(RecordsDbContext database, ISearchIndex search, IChan
         return [.. removed.Select(m => m.TagId)];
     }
 
+    /// <summary>
+    /// Removes those of these tags that no record carries any more, unless one under it is left.
+    /// </summary>
+    public async Task DropUnusedAsync(
+        IReadOnlyCollection<Guid> candidates, Guid ownerId, CancellationToken cancellationToken)
+    {
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        await HoldAsync(ownerId, cancellationToken);
+        var all = await database.Tags.Where(t => t.OwnerId == ownerId).ToListAsync(cancellationToken);
+        var carried = (await database.TagMemberships.Where(m => m.OwnerId == ownerId).Select(m => m.TagId)
+            .Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        var removed = new List<StoredTag>();
+
+        // The deepest first, so that a name is not kept only by one that goes too.
+        foreach (var tag in all.Where(t => candidates.Contains(t.Id)).OrderByDescending(t => t.Key.Length))
+        {
+            if (!carried.Contains(tag.Id)
+                && !all.Except(removed).Any(other => other != tag && TagPaths.Within(other.Key, tag.Key)))
+            {
+                removed.Add(tag);
+            }
+        }
+
+        if (removed.Count == 0)
+        {
+            return;
+        }
+
+        var ids = removed.Select(t => t.Id).ToList();
+        foreach (var lens in await database.Lenses.Where(l => l.OwnerId == ownerId).ToListAsync(cancellationToken))
+        {
+            lens.TagIds = [.. lens.TagIds.Except(ids)];
+        }
+
+        database.Tags.RemoveRange(removed);
+        await database.SaveChangesAsync(cancellationToken);
+        await search.RemoveTagsAsync(ids, cancellationToken);
+        await AnnounceAsync(cancellationToken);
+    }
+
     public Task AnnounceAsync(CancellationToken cancellationToken) =>
         notices.AnnounceAsync(new ChangeNotice(ChangeTopics.Tags), cancellationToken);
 }

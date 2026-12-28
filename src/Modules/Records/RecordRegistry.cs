@@ -14,9 +14,10 @@ internal static class RecordEvents
     public const string Trashed = "record.trashed";
     public const string Restored = "record.restored";
     public const string SensitivityChanged = "record.sensitivity_changed";
+    public const string Purged = "record.purged";
 
     public static IReadOnlyList<string> All { get; } =
-        [Created, Updated, Archived, Unarchived, Trashed, Restored, SensitivityChanged];
+        [Created, Updated, Archived, Unarchived, Trashed, Restored, SensitivityChanged, Purged];
 }
 
 /// <summary>What the history calls a change that no one command name describes.</summary>
@@ -56,6 +57,12 @@ internal sealed class RecordRegistry(
 
         return unitOfWork.ExecuteAsync(async cancel =>
         {
+            // An ID that was deleted for good is never given to anything again.
+            if (await database.Tombstones.AnyAsync(t => t.Id == record.Id, cancel))
+            {
+                throw new RequestRefusedException("record.purged", FailureKind.Conflict);
+            }
+
             var now = clock.GetCurrentInstant();
             database.Records.Add(new StoredRecord
             {

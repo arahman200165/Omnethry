@@ -43,6 +43,7 @@ public static class OperationsModule
         services.AddScoped<IEventSubscriber, RecordChangeRelay>();
         services.AddScoped<IRetentionTask, ReceiptRetention>();
         services.AddScoped<IRetentionTask, JobRetention>();
+        services.AddScoped<IRecordPurge, OperationsPurge>();
         return services;
     }
 }

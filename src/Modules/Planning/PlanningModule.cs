@@ -39,6 +39,7 @@ public static class PlanningModule
         services.AddScoped<IRecordKindExtension, TaskRecords>();
         services.AddScoped<ILifecycleGuard, ProjectGuard>();
         services.AddScoped<IRecordContainment, ProjectContainment>();
+        services.AddScoped<IRecordPurge, PlanningPurge>();
         services.AddScoped<ICaptureExtension, CapturePlanning>();
         services.AddScoped<ISearchContributor, PlanningFacets>();
         services.AddScoped<Planner>();

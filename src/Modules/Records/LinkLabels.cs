@@ -192,6 +192,12 @@ internal sealed class LinkMasking(RecordsDbContext database)
             records[held.Id] = new { held.Id, held.Title, held.Sensitivity };
         }
 
+        var missing = targets.Where(t => !records.ContainsKey(t)).ToList();
+        var purged = missing.Count == 0
+            ? []
+            : await database.Tombstones.Where(t => t.OwnerId == ownerId && missing.Contains(t.Id)).Select(t => t.Id)
+                .ToListAsync(cancellationToken);
+
         var rewritten = new Dictionary<LinkSpan, string>(ReferenceEqualityComparer.Instance);
         foreach (var target in targets)
         {
@@ -199,7 +205,20 @@ internal sealed class LinkMasking(RecordsDbContext database)
             var row = rows.SingleOrDefault(r => r.TargetId == target);
             string Aside(int index) => row is not null && index < row.Labels.Count ? row.Labels[index] : string.Empty;
 
-            if (records.TryGetValue(target, out var found) && found.Sensitivity == Sensitivity.Restricted)
+            if (purged.Contains(target))
+            {
+                foreach (var link in same)
+                {
+                    // A definition goes altogether, since the name it goes by can be the record's too.
+                    rewritten[link] = link.Name is null ? link.Saying(LinkLabels.Deleted) : string.Empty;
+                }
+
+                if (row is not null)
+                {
+                    database.LinkLabels.Remove(row);
+                }
+            }
+            else if (records.TryGetValue(target, out var found) && found.Sensitivity == Sensitivity.Restricted)
             {
                 // What is already masked keeps what was set aside for it.
                 var originals = same

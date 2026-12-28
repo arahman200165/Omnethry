@@ -41,6 +41,8 @@ internal sealed class FileSweep(
             }
         }
 
+        store.RemoveUnfinishedPreviews(old);
+
         foreach (var hold in holds)
         {
             if (await hold.HeldAsync(cancellationToken))

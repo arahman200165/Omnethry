@@ -115,6 +115,43 @@ public sealed class SearchQueries
         }
     }
 
+    /// <summary>
+    /// Whether the words find some of these records and no other, in anything they say or once
+    /// said. It reads inside the caller's transaction.
+    /// </summary>
+    internal async Task<bool> FindsOnlyAsync(
+        string query, bool literal, Guid ownerId, IReadOnlySet<Guid> ids, CancellationToken cancellationToken)
+    {
+        List<Term> terms;
+        try
+        {
+            terms = QueryText.Parse(query.Trim(), literal);
+        }
+        catch (RequestRefusedException)
+        {
+            return false;
+        }
+
+        if (terms.Count == 0)
+        {
+            return false;
+        }
+
+        var active = await database.State.AsNoTracking().Select(s => s.Active).SingleAsync(cancellationToken);
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        var run = await RunAsync(
+            new SearchRequest(IncludeRestricted: true), ownerId, active, DateTimeZone.Utc,
+            new Dictionary<string, Guid[]>(), cancellationToken);
+
+        // One more than there are, so that any other match shows.
+        var found = await run.MatchingAsync(terms, ids.Count + 1, cancellationToken);
+        return found.Count > 0 && found.All(ids.Contains);
+    }
+
     /// <summary>Checks a filter as it would be run, without running it.</summary>
     internal async Task CheckAsync(FilterNode filter, Guid ownerId, CancellationToken cancellationToken)
     {
@@ -279,14 +316,7 @@ public sealed class SearchQueries
             Guid? id, string typed, IReadOnlyList<Term> wanted, List<Guid> pinned, Cursor? cursor, int size,
             CancellationToken cancellationToken)
         {
-            terms = wanted;
-            foreach (var word in terms.Where(t => !t.Exact).Select(t => t.Words[0]).Distinct(StringComparer.Ordinal))
-            {
-                if (word.Length >= SearchIndexer.ShortestInside)
-                {
-                    containing[word] = await ContainingAsync(word, cancellationToken);
-                }
-            }
+            await LookForAsync(wanted, cancellationToken);
             var excluded = pinned.Count == 0 ? "true" : $"d.record_id <> ALL({values.Ids(pinned)})";
             var where = $"{scope} AND {excluded}";
             var ordered = request.Group != SearchGroup.None || request.Sort != SearchSort.Relevance;
@@ -324,6 +354,39 @@ public sealed class SearchQueries
             }
 
             return new SearchPage([.. rows.Select(r => r.Item)], new SearchIndexStatus(false, false, null, 0), next, shown);
+        }
+
+        private async Task LookForAsync(IReadOnlyList<Term> wanted, CancellationToken cancellationToken)
+        {
+            terms = wanted;
+            foreach (var word in terms.Where(t => !t.Exact).Select(t => t.Words[0]).Distinct(StringComparer.Ordinal))
+            {
+                if (word.Length >= SearchIndexer.ShortestInside)
+                {
+                    containing[word] = await ContainingAsync(word, cancellationToken);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The owner's records the words are found in, in any state. Not guesses at a misspelling.
+        /// </summary>
+        public async Task<List<Guid>> MatchingAsync(
+            IReadOnlyList<Term> wanted, int limit, CancellationToken cancellationToken)
+        {
+            await LookForAsync(wanted, cancellationToken);
+            var level = Array.IndexOf(Levels, SearchMatch.EarlierVersion);
+            var sql = $"SELECT d.record_id FROM {table} d WHERE d.owner_id = {owner} AND {Matching(level)} "
+                + $"LIMIT {Number(limit)}";
+            var found = new List<Guid>();
+            await using var command = values.Command(connection, sql);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                found.Add(reader.GetGuid(0));
+            }
+
+            return found;
         }
 
         /// <summary>As much of the title as the index that puts titles in order holds.</summary>

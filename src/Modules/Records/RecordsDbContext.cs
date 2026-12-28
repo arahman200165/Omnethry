@@ -29,6 +29,8 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
 
     public DbSet<StoredLinkLabel> LinkLabels => Set<StoredLinkLabel>();
 
+    public DbSet<StoredTombstone> Tombstones => Set<StoredTombstone>();
+
     public DbSet<StoredAttachment> Attachments => Set<StoredAttachment>();
 
     public DbSet<StoredBlob> Blobs => Set<StoredBlob>();
@@ -64,6 +66,14 @@ public sealed class RecordsDbContext(DbContextOptions<RecordsDbContext> options)
             entity.HasIndex(r => r.OwnerId, "ix_entity_restricted").HasFilter("sensitivity = 'restricted'")
                 .HasDatabaseName("ix_entity_restricted");
             entity.HasIndex(r => new { r.OwnerId, r.CreatedAt, r.Id });
+        });
+        modelBuilder.Entity<StoredTombstone>(entity =>
+        {
+            entity.ToTable("tombstone");
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Id).ValueGeneratedNever();
+            entity.Property(t => t.Kind).HasMaxLength(100);
+            entity.HasIndex(t => t.OwnerId).HasFilter("restricted");
         });
         modelBuilder.Entity<StoredCapture>(entity =>
         {

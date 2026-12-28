@@ -24,8 +24,9 @@ public static class RecordsModule
             RenameRecord.Name, BulkRecords.Name, CreateNote.Name, SaveNote.Name, SaveNoteVersion.Name,
             RestoreNote.Name, AddRelation.Name, RemoveRelation.Name, TagRecord.Name, RenameTag.Name,
             DeleteTag.Name, SetLens.Name, AddAttachments.Name, RemoveAttachment.Name, RestoreAttachment.Name,
-            DiscardAttachment.Name, SetFileSettings.Name,
+            DiscardAttachment.Name, SetFileSettings.Name, PurgeRecords.Name,
         ],
+        Jobs = [PurgeFilesJob.JobKind],
         Events = RecordEvents.All,
     };
 
@@ -40,13 +41,17 @@ public static class RecordsModule
         services.AddScoped<IInboxSummary, InboxSummary>();
         services.AddScoped<IRecordContent, RecordContent>();
         services.AddScoped<LinkMasking>();
-        services.AddScoped<IRecordProtection, Protection>();
+        services.AddScoped<Protection>();
+        services.AddScoped<IRecordProtection>(provider => provider.GetRequiredService<Protection>());
         services.AddSingleton<TextKinds>();
         services.AddScoped<ICommandHandler, ArchiveRecord>();
         services.AddScoped<ICommandHandler, UnarchiveRecord>();
         services.AddScoped<ICommandHandler, TrashRecord>();
         services.AddScoped<ICommandHandler, RestoreRecord>();
         services.AddScoped<ICommandHandler, SetRecordSensitivity>();
+        services.AddScoped<PurgeQueries>();
+        services.AddScoped<ICommandHandler, PurgeRecords>();
+        services.AddScoped<IJobHandler, PurgeFilesJob>();
         services.AddScoped<Inbox>();
         services.AddScoped<RecordQueries>();
         services.AddScoped<KnowledgeQueries>();

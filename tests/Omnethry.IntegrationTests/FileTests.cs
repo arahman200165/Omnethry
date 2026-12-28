@@ -667,9 +667,14 @@ public sealed class FileTests(PostgresFixture postgres)
         var orphan = SyntheticFile.Png(seed: 3);
         var staged = await StagedAsync(store, orphan);
         await store.PublishAsync(staged, Cancel);
+        var files = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(store.BlobFile(orphan.Digest))))!;
+        var unfinished = Path.Combine(
+            Directory.CreateDirectory(Path.Combine(files, "previews", "00")).FullName, "synthetic.tmp");
+        await File.WriteAllBytesAsync(unfinished, orphan.Content, Cancel);
 
         await SweepAsync(host);
         Assert.True(store.HasBlob(orphan.Digest, orphan.Content.Length));
+        Assert.True(File.Exists(unfinished));
 
         hold.On = true;
         host.Clock.Advance(Duration.FromHours(25));
@@ -678,6 +683,7 @@ public sealed class FileTests(PostgresFixture postgres)
 
         hold.On = false;
         await SweepAsync(host);
+        Assert.False(File.Exists(unfinished));
         Assert.False(store.HasBlob(orphan.Digest, orphan.Content.Length));
         Assert.True(store.HasBlob(kept.Digest, kept.Content.Length), "A removed file can still be put back.");
         Assert.NotEmpty(store.Parts(upload));

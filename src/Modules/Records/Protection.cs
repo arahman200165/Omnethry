@@ -63,6 +63,34 @@ internal sealed class Protection(
         }
     }
 
+    /// <summary>
+    /// Before records are deleted: what took its protection from them keeps it as its own, so that
+    /// deleting one thing never uncovers another.
+    /// </summary>
+    public async Task HandDownAsync(
+        IReadOnlyList<StoredRecord> going, Guid ownerId, CancellationToken cancellationToken)
+    {
+        var leaving = going.Select(r => r.Id).ToHashSet();
+        foreach (var source in going.Where(r => r.Sensitivity > Sensitivity.Ordinary))
+        {
+            var dependents = (await DependentsAsync([source.Id], cancellationToken))
+                .Where(id => !leaving.Contains(id)).Distinct().ToArray();
+            var lower = await database.Records
+                .Where(r => r.OwnerId == ownerId && dependents.Contains(r.Id)).Select(r => r.Id)
+                .ToListAsync(cancellationToken);
+            foreach (var id in lower.Order())
+            {
+                var record = await records.LockAnyAsync(id, ownerId, cancellationToken);
+                if (record.OwnSensitivity < source.Sensitivity)
+                {
+                    record.OwnSensitivity = source.Sensitivity;
+                    await records.AcceptAsync(
+                        record, RecordEvents.SensitivityChanged, ["sensitivity"], cancellationToken);
+                }
+            }
+        }
+    }
+
     private static async Task<HashSet<Guid>> ReachAsync(
         IReadOnlyList<Guid> start,
         Func<IReadOnlyList<Guid>, CancellationToken, Task<IReadOnlyList<Guid>>> next,
@@ -139,6 +167,10 @@ internal sealed class Protection(
         }
     }
 
+    /// <summary>A label that stands for a name can be longer than the name was.</summary>
+    private static string Fitted(string title) =>
+        title.Length <= StoredRecord.TitleLength ? title : title[..StoredRecord.TitleLength].TrimEnd();
+
     private async Task RelabelHolderAsync(Guid holderId, Guid ownerId, CancellationToken cancellationToken)
     {
         var record = await records.LockAnyAsync(holderId, ownerId, cancellationToken);
@@ -176,7 +208,8 @@ internal sealed class Protection(
         var title = record.Kind == RecordsModule.CaptureKind && capture is not null
             ? CreateCapture.Title(capture.SourceTitle, capture.Text)
             : await Masked(holderId, LinkText.Title, taken);
-        if (title != record.Title && title.Length <= StoredRecord.TitleLength)
+        title = Fitted(title);
+        if (title != record.Title)
         {
             record.Title = title;
             changed = true;
@@ -186,12 +219,12 @@ internal sealed class Protection(
             .ToListAsync(cancellationToken))
         {
             var body = await Masked(revision.Id, LinkText.Body, revision.Body);
-            var named = await Masked(
-                revision.Id, LinkText.Title, LinkMasking.Retitled(revision.Title, revision.Body, body));
-            if (body != revision.Body || (named != revision.Title && named.Length <= StoredRecord.TitleLength))
+            var named = Fitted(await Masked(
+                revision.Id, LinkText.Title, LinkMasking.Retitled(revision.Title, revision.Body, body)));
+            if (body != revision.Body || named != revision.Title)
             {
                 revision.Body = body;
-                revision.Title = named.Length <= StoredRecord.TitleLength ? named : revision.Title;
+                revision.Title = named;
                 changed = true;
             }
         }

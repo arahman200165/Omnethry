@@ -34,6 +34,21 @@ internal static class RecordEndpoints
                     knowledge.RevisionAsync(id, revisionId, Owner(http), cancel))
             .WithName("getNoteRevision").WithTags("Records").RequireAuthorization();
 
+        // It changes nothing. The records asked about are in the body, as there can be a hundred.
+        api.MapPost("/records/purge-preview",
+                (PurgePreviewRequest request, HttpContext http, PurgeQueries purge, CancellationToken cancel) =>
+                    purge.PreviewAsync(request, Owner(http), cancel))
+            .WithName("previewPurge").WithTags("Records").RequireAuthorization();
+
+        api.MapPost("/records/purge-check",
+                (PurgeCheckRequest request, HttpContext http, PurgeQueries purge, CancellationToken cancel) =>
+                    purge.CheckAsync(request, Owner(http), cancel))
+            .WithName("checkPurged").WithTags("Records").RequireAuthorization();
+        api.MapGet("/records/trash-review",
+                (HttpContext http, PurgeQueries purge, CancellationToken cancel) =>
+                    purge.ReviewAsync(Owner(http), cancel))
+            .WithName("getTrashReview").WithTags("Records").RequireAuthorization();
+
         // A query in the body, so that what the owner types never appears in a URL.
         api.MapPost("/records/lookup",
                 (LookupRequest request, HttpContext http, KnowledgeQueries knowledge, CancellationToken cancel) =>

@@ -604,6 +604,40 @@ namespace Omnethry.Modules.Records.Migrations
                     b.ToTable("tag_membership", "records");
                 });
 
+            modelBuilder.Entity("Omnethry.Modules.Records.StoredTombstone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Instant>("PurgedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purged_at");
+
+                    b.Property<bool>("Restricted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("restricted");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tombstone");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_tombstone_owner_id")
+                        .HasFilter("restricted");
+
+                    b.ToTable("tombstone", "records");
+                });
+
             modelBuilder.Entity("Omnethry.Modules.Records.StoredUpload", b =>
                 {
                     b.Property<Guid>("Id")

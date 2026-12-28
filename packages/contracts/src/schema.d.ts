@@ -660,6 +660,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/records/purge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewPurge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/purge-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkPurged"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/trash-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTrashReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/records/lookup": {
         parameters: {
             query?: never;
@@ -1570,6 +1618,36 @@ export interface components {
             /** Format: date-time */
             until: string;
         };
+        PurgeCheck: {
+            purged: string[];
+            restricted: string[];
+            /** Format: date-time */
+            latest: null | string;
+        };
+        PurgeCheckRequest: {
+            ids: string[];
+        };
+        PurgePreview: {
+            items: components["schemas"]["PurgePreviewItem"][];
+            unavailable: string[];
+        };
+        PurgePreviewEffect: {
+            code: string;
+            /** Format: int32 */
+            count: number;
+        };
+        PurgePreviewItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            /** Format: int64 */
+            revision: number;
+            effects: components["schemas"]["PurgePreviewEffect"][];
+        };
+        PurgePreviewRequest: {
+            ids: string[];
+        };
         QuarantinedFile: {
             file: components["schemas"]["AttachmentInfo"];
             /** Format: uuid */
@@ -1977,6 +2055,10 @@ export interface components {
             due: components["schemas"]["DueReminder"][];
             /** Format: date-time */
             nextChangeAt: string;
+        };
+        TrashReview: {
+            /** Format: int32 */
+            due: number;
         };
         UnlockRequest: {
             password: string;
@@ -2931,6 +3013,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteRevisionDetail"];
+                };
+            };
+        };
+    };
+    previewPurge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurgePreview"];
+                };
+            };
+        };
+    };
+    checkPurged: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurgeCheck"];
+                };
+            };
+        };
+    };
+    getTrashReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashReview"];
                 };
             };
         };

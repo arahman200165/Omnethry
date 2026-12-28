@@ -1087,6 +1087,86 @@
         }
       }
     },
+    "/api/v1/records/purge-preview": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "previewPurge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurgePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgePreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/purge-check": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "checkPurged",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurgeCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeCheck"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/trash-review": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "getTrashReview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashReview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/records/lookup": {
       "post": {
         "tags": [
@@ -3616,6 +3696,137 @@
           }
         }
       },
+      "PurgeCheck": {
+        "required": [
+          "purged",
+          "restricted",
+          "latest"
+        ],
+        "type": "object",
+        "properties": {
+          "purged": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "restricted": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "latest": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PurgeCheckRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PurgePreview": {
+        "required": [
+          "items",
+          "unavailable"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurgePreviewItem"
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PurgePreviewEffect": {
+        "required": [
+          "code",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PurgePreviewItem": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "revision",
+          "effects"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurgePreviewEffect"
+            }
+          }
+        }
+      },
+      "PurgePreviewRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "QuarantinedFile": {
         "required": [
           "file",
@@ -5136,6 +5347,18 @@
           "nextChangeAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "TrashReview": {
+        "required": [
+          "due"
+        ],
+        "type": "object",
+        "properties": {
+          "due": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

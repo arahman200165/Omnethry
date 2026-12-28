@@ -117,9 +117,11 @@ public sealed class ProtectedTests(PostgresFixture postgres)
             editorId = Editor,
             projectId = project,
             due = "2026-12-28",
-            description = $"{Secret} description",
-            checklist = new[] { new { id = Guid.CreateVersion7(), title = $"{Secret} step" } },
+            body = $"{Secret} description",
         });
+        await BodyAsync(await browser.CommandAsync(
+            "task.add_item", new { itemId = Guid.CreateVersion7(), text = $"{Secret} step" }, task,
+            await RevisionAsync(browser, task)));
         var note = await NoteAsync(browser, $"{Secret} note", $"{Secret} body", [$"{Secret}-tag"]);
         var open = await NoteAsync(browser, "Open note", $"See [{Secret} note](omn:{note}).");
         var trashed = await NoteAsync(browser, $"{Secret} binned");

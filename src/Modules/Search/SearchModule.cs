@@ -29,6 +29,7 @@ public static class SearchModule
         services.AddScoped(provider => new ViewQueries(
             provider.GetRequiredService<SearchDbContext>(), provider.GetRequiredService<SearchQueries>()));
         services.AddScoped<IndexRebuild>();
+        services.AddScoped<IRecordPurge, SearchPurge>();
         services.AddScoped<ICommandHandler, RebuildSearch>();
         services.AddScoped<ICommandHandler>(provider => new CreateView(
             provider.GetRequiredService<SearchDbContext>(), provider.GetRequiredService<SearchQueries>(),

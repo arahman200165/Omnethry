@@ -93,7 +93,9 @@ public sealed class HistoryQueries(
         HashSet<Guid> closed = access.Revealed
             ? []
             : [.. await database.Records.Where(r => r.OwnerId == ownerId && r.Sensitivity == Sensitivity.Restricted)
-                .Select(r => r.Id).ToListAsync(cancellationToken)];
+                .Select(r => r.Id)
+                .Union(database.Tombstones.Where(t => t.OwnerId == ownerId && t.Restricted).Select(t => t.Id))
+                .ToListAsync(cancellationToken)];
         if (query.RecordId is { } record
             && (closed.Contains(record)
                 || !await database.Records.AnyAsync(r => r.Id == record && r.OwnerId == ownerId, cancellationToken)))
