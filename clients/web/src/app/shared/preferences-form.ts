@@ -17,7 +17,7 @@ const themeLabels = {
   imports: [FormMessage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <form class="form" novalidate (submit)="submit($event)" (change)="edit($event)">
+    <form class="form grid" novalidate (submit)="submit($event)" (change)="edit($event)">
       @for (choice of choices(); track choice.name) {
         <div class="field">
           <label [for]="'preference-' + choice.name">{{ choice.label | t }}</label>

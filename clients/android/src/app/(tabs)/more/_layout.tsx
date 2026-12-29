@@ -1,4 +1,7 @@
+import { spacing } from '@omnethry/design';
 import { Stack } from 'expo-router';
+import { View } from 'react-native';
+import { AddButton } from '../../../capture/composer-context';
 import { HostIndicator } from '../../../host-status';
 import { t } from '../../../i18n';
 import { useHeader } from '../../../use-header';
@@ -9,7 +12,17 @@ export const unstable_settings = { anchor: 'index' };
 export default function MoreLayout() {
   const header = useHeader();
   return (
-    <Stack screenOptions={{ ...header, headerRight: () => <HostIndicator /> }}>
+    <Stack
+      screenOptions={{
+        ...header,
+        headerRight: () => (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
+            <HostIndicator />
+            <AddButton />
+          </View>
+        ),
+      }}
+    >
       <Stack.Screen name="index" options={{ title: t('nav.more') }} />
       <Stack.Screen name="tags" options={{ title: t('tags.manage') }} />
       <Stack.Screen name="lenses" options={{ title: t('lens.settings') }} />

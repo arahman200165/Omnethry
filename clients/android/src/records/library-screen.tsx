@@ -47,7 +47,7 @@ export function LibraryScreen() {
   const [followed, setFollowed] = useState<string | undefined>();
   if (asked !== followed) {
     setFollowed(asked);
-    if (asked === 'trashed') setView('trashed');
+    if (asked === 'trashed' || asked === 'tasks' || asked === 'search') setView(asked);
   }
   // Kept here, so that a look at another list does not lose it.
   const [searching, setSearching] = useState(fresh);

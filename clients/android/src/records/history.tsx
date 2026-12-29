@@ -2,7 +2,8 @@ import { hiddenRecordKey, historyActionKey, receivedLater, type HistoryEntry } f
 import { fontSize, isMessageKey, spacing, touchTarget, type MessageKey } from '@omnethry/design';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { useDevice, useFollow } from '../device/context';
 import { describe } from '../errors';
 import { useFormat } from '../format';

@@ -1,7 +1,8 @@
 import type { MessageKey } from '@omnethry/design';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../text';
 import { useDevice } from '../device/context';
 import { size } from '../files/size';
 import { uploadStatus, uploadStopped } from '../files/status';

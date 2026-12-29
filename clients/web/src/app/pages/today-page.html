@@ -1,115 +1,217 @@
-<div class="toolbar">
-  <div class="actions" role="group" [attr.aria-label]="'today.chooseDay' | t">
-    <button type="button" class="button" [attr.aria-label]="'today.previous' | t" (click)="move(-1)">‹</button>
-    <input
-      #day
-      type="date"
-      [attr.aria-label]="'today.date' | t"
-      [value]="view()?.date ?? date() ?? ''"
-      (change)="show(day.value)"
-    />
-    <button type="button" class="button" [attr.aria-label]="'today.next' | t" (click)="move(1)">›</button>
-    @if (date()) {
-    <button type="button" class="button" (click)="date.set(null)">{{ 'nav.today' | t }}</button>
-    }
-  </div>
-</div>
-
-<p class="notice">{{ 'today.noBackup' | t }}</p>
-
 @if (!date() && trashDue() > 0) {
 <div class="notice">
   <p>{{ 'trash.due' | t: { count: trashDue() } }}</p>
   <div class="actions">
-    <a class="button" routerLink="/library/trash">{{ 'trash.review' | t }}</a>
-    <button type="button" class="button" (click)="reviewLater()">{{ 'trash.notNow' | t }}</button>
+    <a class="button small" routerLink="/library/trash">{{ 'trash.review' | t }}</a>
+    <button type="button" class="button small" (click)="reviewLater()">{{ 'trash.notNow' | t }}</button>
   </div>
 </div>
 } @if (failure(); as failure) {
-<app-form-message [message]="failure" />
-@if (view()) {
-<p class="hint">{{ 'list.stale' | t: { when: updatedAt() } }}</p>
-}
-<button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
-} @if (view(); as view) {
-<h2 class="day">{{ dates.day(view.date) }}</h2>
-
-@if (view.due.length) {
-<section aria-labelledby="due-heading">
-  <h3 id="due-heading">{{ 'today.due' | t }}</h3>
+<div class="notice">
+  <app-form-message [message]="failure" />
+  @if (view()) {
+  <p class="hint">{{ 'list.stale' | t: { when: updatedAt() } }}</p>
+  }
+  <button type="button" class="button small" (click)="load()">{{ 'common.retry' | t }}</button>
+</div>
+} @if (view(); as view) { @if (view.due.length) {
+<section class="panel due" aria-labelledby="due-heading">
+  <div class="panel-title">
+    <h2 id="due-heading">{{ 'today.due' | t }}</h2>
+  </div>
   <app-due-list [reminders]="view.due" (changed)="load()" />
 </section>
-} @if (!past()) {
-<section aria-labelledby="capacity-heading">
-  <h3 id="capacity-heading">{{ 'today.time' | t }}</h3>
-  <p [class.over]="overloaded(view)">{{ capacityText(view) }}</p>
-  @if (overloaded(view)) {
-  <p class="hint">{{ 'today.overloaded' | t }}</p>
-  } @if (+view.capacity.overdueMinutes || +view.capacity.overdueUnestimated) {
-  <p class="hint">{{ overdueText(view) }}</p>
-  } @if (!view.capacity.configured) {
-  <a class="button" routerLink="/more/preferences">{{ 'today.setHours' | t }}</a>
-  }
-</section>
 }
 
-<section aria-labelledby="commitments-heading">
-  <h3 id="commitments-heading">{{ 'today.commitments' | t }}</h3>
-  <ul>
-    @for (task of slots(); track $index) { @if (task) {
-    <li (contextmenu)="menu(task, $event)" [class.current]="selection.id() === task.id">
-      <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ task, pinned: true }" />
-    </li>
-    } @else if (!past()) {
-    <li class="free">{{ 'today.slotFree' | t }}</li>
-    } }
-  </ul>
-  @if (past() && !view.commitments.length) {
-  <p class="hint">{{ 'today.noCommitments' | t }}</p>
-  }
-</section>
+<div class="board" [class.other]="!isToday()" [class.past]="past()">
+  <section class="panel day" aria-labelledby="timeline-heading">
+    <div class="panel-title">
+      <h2 id="timeline-heading">{{ 'today.yourDay' | t }}</h2>
+      <div class="dates" role="group" [attr.aria-label]="'today.chooseDay' | t">
+        <button type="button" class="button quiet small icon" (click)="move(-1)">
+          <app-icon name="left" />
+          <span class="visually-hidden">{{ 'today.previous' | t }}</span>
+        </button>
+        <input #day type="date" [attr.aria-label]="'today.date' | t" [value]="view.date" (change)="show(day.value)" />
+        <button type="button" class="button quiet small icon" (click)="move(1)">
+          <app-icon name="right" />
+          <span class="visually-hidden">{{ 'today.next' | t }}</span>
+        </button>
+        @if (date()) {
+        <button type="button" class="button small" (click)="date.set(null)">{{ 'nav.today' | t }}</button>
+        }
+      </div>
+    </div>
+    <app-today-timeline [view]="view" [hours]="hours()" />
+  </section>
 
-@if (view.offerAgain.length) {
-<section aria-labelledby="again-heading">
-  <h3 id="again-heading">{{ 'today.offerAgain' | t }}</h3>
-  <ul>
-    @for (task of view.offerAgain; track task.id) {
-    <li (contextmenu)="menu(task, $event)">
-      <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ task, pinned: false }" />
-    </li>
-    }
-  </ul>
-</section>
-} @if (view.timeline.length) {
-<section aria-labelledby="timeline-heading">
-  <h3 id="timeline-heading">{{ 'today.timeline' | t }}</h3>
-  <ul>
-    @for (item of view.timeline; track item.recordId + item.kind + item.at) {
-    <li>
-      <span class="when">{{ timeOf(item) }}</span>
-      <a [routerLink]="[]" [queryParams]="{ item: item.recordId }" queryParamsHandling="merge">
-        <strong dir="auto">{{ item.title }}</strong>
-        <span class="hint">{{ $any('today.timeline.' + item.kind) | t }}</span>
-      </a>
-    </li>
-    }
-  </ul>
-</section>
-}
-
-<ng-template #section let-section="section" let-label="label" let-id="id">
-  @if (+section.total) {
-  <section [attr.aria-labelledby]="id">
-    <h3 [id]="id">{{ $any(label) | t }} <span class="badge">{{ +section.total }}</span></h3>
+  <section class="commitments" [attr.aria-label]="'today.commitments' | t">
     <ul>
+      @for (task of slots(); track $index) { @if (task) {
+      <li
+        class="commitment"
+        [attr.data-hue]="cardHue(task)"
+        [class.current]="selection.id() === task.id"
+        [class.finished]="done(task)"
+        (contextmenu)="menu(task, $event)"
+      >
+        @if (!past()) {
+        <button
+          type="button"
+          class="tick"
+          [attr.data-state]="task.status"
+          [attr.aria-pressed]="done(task)"
+          [attr.aria-label]="(done(task) ? 'task.reopenNamed' : 'task.completeNamed') | t: { title: task.title }"
+          (click)="toggle(task)"
+        ></button>
+        }
+        <a class="what" [routerLink]="[]" [queryParams]="{ item: task.id }" queryParamsHandling="merge">
+          <strong dir="auto">{{ task.title }}</strong>
+          @if (subtitle(task); as subtitle) {
+          <span dir="auto">{{ subtitle }}</span>
+          }
+        </a>
+        @if (task.estimateMinutes) {
+        <span class="estimate">{{ shortHours(+task.estimateMinutes) }}</span>
+        } @if (!past()) {
+        <button
+          type="button"
+          class="button quiet icon small unpin"
+          [title]="'menu.unpin' | t"
+          [attr.aria-label]="'today.unpinNamed' | t: { title: task.title }"
+          (click)="unpin(task)"
+        >
+          <app-icon name="close" />
+        </button>
+        }
+        <app-menu-button [recordId]="task.id" [title]="task.title" />
+      </li>
+      } @else if (!past()) {
+      <li class="free">{{ 'today.slotFree' | t }}</li>
+      } }
+    </ul>
+    @if (past() && !view.commitments.length) {
+    <p class="panel hint">{{ 'today.noCommitments' | t }}</p>
+    }
+  </section>
+
+  @if (!past()) {
+  <section class="panel planned" aria-labelledby="capacity-heading">
+    <div class="panel-title">
+      <h2 id="capacity-heading">{{ 'today.plannedTitle' | t }}</h2>
+      <span class="aside" [class.over]="overloaded(view)">{{ capacityText(view) }}</span>
+    </div>
+    @if (bar(); as bar) {
+    <div
+      class="capacity"
+      role="img"
+      [class.over]="overloaded(view)"
+      [attr.aria-label]="'today.capacityBar' | t: { planned: bar.planned, available: bar.available }"
+    >
+      @for (part of bar.parts; track $index) {
+      <i [attr.data-hue]="part.hue" [style.flex-grow]="part.minutes"></i>
+      } @if (bar.free) {
+      <i class="free" [style.flex-grow]="bar.free"></i>
+      }
+    </div>
+    } @if (overloaded(view)) {
+    <p class="hint">{{ 'today.overloaded' | t }}</p>
+    } @if (+view.capacity.overdueMinutes || +view.capacity.overdueUnestimated) {
+    <p class="hint">{{ overdueText(view) }}</p>
+    } @if (!view.capacity.configured) {
+    <p><a class="button small" routerLink="/more/preferences">{{ 'today.setHours' | t }}</a></p>
+    }
+
+    <ng-container
+      [ngTemplateOutlet]="section"
+      [ngTemplateOutletContext]="{ section: view.pastDue, label: 'today.pastDue', id: 'past-due-heading', kind: 'late' }"
+    />
+    <ng-container
+      [ngTemplateOutlet]="section"
+      [ngTemplateOutletContext]="{ section: view.remaining, label: 'today.remaining', id: 'remaining-heading' }"
+    />
+    <ng-container
+      [ngTemplateOutlet]="section"
+      [ngTemplateOutletContext]="{
+        section: view.plannedEarlier,
+        label: 'today.plannedEarlier',
+        id: 'earlier-heading',
+        kind: 'earlier',
+      }"
+    />
+
+    @if (empty()) {
+    <div class="empty">
+      <p>{{ 'today.empty' | t }}</p>
+      <div class="actions">
+        <button type="button" class="button primary" (click)="capture.open.set(true)">{{ 'capture.open' | t }}</button>
+        @if (view.capacity.configured) {
+        <a class="button" routerLink="/library/tasks">{{ 'library.tasks' | t }}</a>
+        }
+      </div>
+    </div>
+    }
+  </section>
+  }
+
+  <div class="rest">
+    @if (isToday()) {
+    <section class="panel" aria-labelledby="week-heading">
+      <app-week-panel [view]="view" (chosen)="show($event)" />
+    </section>
+    } @if (isToday()) {
+    <section class="panel" aria-labelledby="coming-heading">
+      <app-coming-up [today]="view.today" />
+    </section>
+    <section class="panel wide" aria-labelledby="inbox-heading">
+      <app-inbox-tiles [count]="+view.inboxCount" />
+    </section>
+    } @if (view.offerAgain.length) {
+    <section class="panel wide" aria-labelledby="again-heading">
+      <div class="panel-title">
+        <h2 id="again-heading">{{ 'today.offerAgain' | t }}</h2>
+      </div>
+      <ul class="rows">
+        @for (task of view.offerAgain; track task.id) {
+        <li [attr.data-hue]="rowHue(task)" (contextmenu)="menu(task, $event)">
+          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ task }" />
+        </li>
+        }
+      </ul>
+    </section>
+    }
+    <ng-container
+      [ngTemplateOutlet]="section"
+      [ngTemplateOutletContext]="{
+        section: view.completed,
+        label: 'today.completed',
+        id: 'completed-heading',
+        panel: true,
+      }"
+    />
+  </div>
+</div>
+} @else if (!failure()) {
+<p role="status">{{ 'common.loading' | t }}</p>
+}
+
+<ng-template #section let-section="section" let-label="label" let-id="id" let-kind="kind" let-panel="panel">
+  @if (+section.total) {
+  <section [class.panel]="panel" [attr.aria-labelledby]="id">
+    <h3 [id]="id">{{ $any(label) | t }} <span class="badge">{{ +section.total }}</span></h3>
+    <ul class="rows">
       @for (task of section.items; track task.id) {
-      <li (contextmenu)="menu(task, $event)" [class.current]="selection.id() === task.id">
-        <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ task, pinned: false }" />
+      <li
+        [attr.data-hue]="rowHue(task)"
+        [class.current]="selection.id() === task.id"
+        (contextmenu)="menu(task, $event)"
+      >
+        <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ task, kind }" />
       </li>
       }
     </ul>
     @if (+section.total > section.items.length) {
-    <a class="button" routerLink="/library/tasks">
+    <a class="button small" routerLink="/library/tasks">
       {{ 'today.more' | t: { count: +section.total - section.items.length } }}
     </a>
     }
@@ -117,76 +219,42 @@
   }
 </ng-template>
 
-<ng-container
-  [ngTemplateOutlet]="section"
-  [ngTemplateOutletContext]="{ section: view.pastDue, label: 'today.pastDue', id: 'past-due-heading' }"
-/>
-<ng-container
-  [ngTemplateOutlet]="section"
-  [ngTemplateOutletContext]="{ section: view.remaining, label: 'today.remaining', id: 'remaining-heading' }"
-/>
-<ng-container
-  [ngTemplateOutlet]="section"
-  [ngTemplateOutletContext]="{ section: view.plannedEarlier, label: 'today.plannedEarlier', id: 'earlier-heading' }"
-/>
-<ng-container
-  [ngTemplateOutlet]="section"
-  [ngTemplateOutletContext]="{ section: view.completed, label: 'today.completed', id: 'completed-heading' }"
-/>
-
-@if (empty() && !past()) {
-<div class="panel empty">
-  <p>{{ 'today.empty' | t }}</p>
-  <div class="actions">
-    <button type="button" class="button primary" (click)="capture.open.set(true)">{{ 'capture.open' | t }}</button>
-    @if (view.capacity.configured) {
-    <a class="button" routerLink="/library/tasks">{{ 'library.tasks' | t }}</a>
-    } @else {
-    <a class="button" routerLink="/more/preferences">{{ 'today.setHours' | t }}</a>
-    }
-  </div>
-</div>
-}
-
-<a class="button inbox" routerLink="/inbox">{{ 'today.inbox' | t: { count: +view.inboxCount } }}</a>
-} @else if (!failure()) {
-<p role="status">{{ 'common.loading' | t }}</p>
-}
-
-<ng-template #row let-task="task" let-pinned="pinned">
+<ng-template #row let-task="task" let-kind="kind">
   @if (task.kind === 'task' && !past()) {
   <button
     type="button"
-    class="button tick"
+    class="tick"
+    [attr.data-state]="task.status"
     [attr.aria-pressed]="done(task)"
     [attr.aria-label]="(done(task) ? 'task.reopenNamed' : 'task.completeNamed') | t: { title: task.title }"
     (click)="toggle(task)"
-  >
-    {{ done(task) ? '✓' : '' }}
-  </button>
+  ></button>
   }
-  <a [routerLink]="[]" [queryParams]="{ item: task.id }" queryParamsHandling="merge">
-    <strong dir="auto" [class.done]="done(task)">{{ task.title }}</strong>
-    <app-task-facts [facts]="$any(task)" [showStatus]="task.status === 'waiting' || task.status === 'doing'" />
+  <a class="row-link" [routerLink]="[]" [queryParams]="{ item: task.id }" queryParamsHandling="merge">
+    <span class="row-title" dir="auto" [class.done-title]="done(task)">{{ task.title }}</span>
+    @if (facts(task); as facts) {
+    <span class="row-meta" dir="auto">{{ facts }}</span>
+    }
   </a>
-  @if (task.kind === 'task' && !past()) { @if (pinned) {
+  @if (kind === 'late' && task.due) {
+  <span class="pill late">{{ dueLabel(task) }}</span>
+  } @else if (kind === 'earlier' && task.planned) {
+  <span class="pill">{{ 'task.plannedOn' | t: { date: dates.short(task.planned) } }}</span>
+  } @else if (task.kind === 'task' && !done(task)) { @if (task.estimateMinutes) {
+  <span class="size" aria-hidden="true"><i [style.inline-size.px]="size(+task.estimateMinutes)"></i></span>
+  <span class="minutes">{{ shortHours(+task.estimateMinutes) }}</span>
+  } @else {
+  <span class="size" aria-hidden="true"><i class="unknown"></i></span>
+  <span class="minutes">{{ 'estimate.none' | t }}</span>
+  } } @if (task.kind === 'task' && !past() && !done(task)) {
   <button
     type="button"
-    class="button"
-    [attr.aria-label]="'today.unpinNamed' | t: { title: task.title }"
-    (click)="unpin(task)"
-  >
-    {{ 'menu.unpin' | t }}
-  </button>
-  } @else if (!done(task)) {
-  <button
-    type="button"
-    class="button"
+    class="button quiet small pin"
     [attr.aria-label]="'today.pinNamed' | t: { title: task.title }"
     (click)="pin(task)"
   >
     {{ 'today.pin' | t }}
   </button>
-  } }
+  }
   <app-menu-button [recordId]="task.id" [title]="task.title" />
 </ng-template>

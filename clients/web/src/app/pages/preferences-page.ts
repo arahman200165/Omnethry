@@ -10,6 +10,7 @@ import { WorkingHoursSettings } from '../shared/working-hours';
 
 @Component({
   selector: 'app-preferences-page',
+  host: { class: 'page narrow' },
   imports: [FormMessage, PreferencesForm, TranslatePipe, WorkingHoursSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

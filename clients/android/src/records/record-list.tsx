@@ -293,5 +293,5 @@ export function RecordList({
 
 const own = StyleSheet.create({
   content: { padding: spacing.l, gap: spacing.s },
-  header: { gap: spacing.s },
+  header: { gap: spacing.s, alignItems: 'flex-start' },
 });

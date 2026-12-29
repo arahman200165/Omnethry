@@ -12,6 +12,7 @@ import { FormMessage } from '../shared/form-message';
 /** How old the search index is, and building it again. Search keeps working while it is built. */
 @Component({
   selector: 'app-system-page',
+  host: { class: 'page narrow' },
   imports: [FormMessage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -38,16 +39,7 @@ import { FormMessage } from '../shared/form-message';
     </section>
   `,
   styles: `
-    h2,
-    p {
-      margin: 0;
-    }
-
-    h2 {
-      font-size: var(--font-title);
-    }
-
-    button {
+    .stack > .button {
       justify-self: start;
     }
   `,

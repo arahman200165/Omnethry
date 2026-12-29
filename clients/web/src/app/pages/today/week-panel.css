@@ -1,0 +1,63 @@
+:host {
+  display: block;
+}
+
+ul {
+  display: flex;
+  gap: var(--space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+button {
+  display: grid;
+  gap: var(--space-xs);
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+  text-align: center;
+}
+
+.bar {
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  block-size: 13.5rem;
+  border-radius: var(--radius-control);
+  background: var(--color-track);
+}
+
+.value {
+  color: var(--color-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+i {
+  flex: none;
+  min-block-size: 4px;
+  background: var(--fill, var(--color-border-strong));
+}
+
+.name {
+  padding-block: 2px;
+  border-radius: var(--radius-pill);
+}
+
+[aria-current='date'] .name {
+  background: var(--color-text);
+  color: var(--color-canvas);
+  font-weight: 700;
+}

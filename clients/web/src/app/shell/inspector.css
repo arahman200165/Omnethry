@@ -3,8 +3,20 @@
   overflow: auto;
   block-size: 100%;
   padding: var(--space-l);
-  border-inline-start: 1px solid var(--color-border);
   background: var(--color-surface);
+
+  --button-bg: var(--color-surface-raised);
+  --field-bg: var(--color-canvas);
+}
+
+/* Beside the work area it is a panel like the others; as a drawer it fills the edge. */
+:host-context(aside) {
+  position: sticky;
+  inset-block-start: var(--space-l);
+  block-size: calc(100dvh - 2 * var(--space-l));
+  margin-block: var(--space-l);
+  margin-inline-end: var(--space-l);
+  border-radius: var(--radius-panel);
 }
 
 header {
@@ -15,7 +27,6 @@ header {
 }
 
 h2 {
-  margin: 0;
   font-size: var(--font-title);
 }
 

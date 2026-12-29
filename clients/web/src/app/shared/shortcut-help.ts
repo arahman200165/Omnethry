@@ -33,24 +33,24 @@ import { Modal } from './modal';
   styles: `
     dl {
       display: grid;
-      gap: var(--space-xs);
-      overflow: auto;
-      max-block-size: 24rem;
       margin: 0;
     }
 
     dl div {
       display: flex;
+      align-items: center;
       justify-content: space-between;
       gap: var(--space-m);
+      min-block-size: 2.25rem;
+      border-block-start: 1px solid var(--color-border);
+    }
+
+    dl div:first-child {
+      border-block-start: 0;
     }
 
     dd {
       margin: 0;
-    }
-
-    a.button {
-      text-decoration: none;
     }
   `,
 })

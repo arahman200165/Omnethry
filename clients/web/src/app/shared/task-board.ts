@@ -104,16 +104,19 @@ import { TaskFacts } from './task-facts';
       display: grid;
       grid-template-columns: repeat(4, minmax(13rem, 1fr));
       gap: var(--space-m);
-      align-items: start;
-      overflow-x: auto;
+      align-items: stretch;
+      overflow: auto;
       padding-block-end: var(--space-s);
     }
 
     section {
-      display: grid;
-      align-content: start;
+      display: flex;
+      flex-direction: column;
       gap: var(--space-s);
       min-inline-size: 0;
+      padding: var(--space-m);
+      border-radius: var(--radius-panel);
+      background: var(--color-surface);
     }
 
     h2,
@@ -122,34 +125,32 @@ import { TaskFacts } from './task-facts';
     }
 
     h2 {
-      font-size: var(--font-small);
+      font-size: var(--font-title);
     }
 
     ul {
       display: grid;
       align-content: start;
+      flex: 1;
       gap: var(--space-s);
       min-block-size: 6rem;
       margin: 0;
-      padding: var(--space-s);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-panel);
+      padding: 0;
       list-style: none;
     }
 
     li {
       display: grid;
       gap: var(--space-xs);
-      padding: var(--space-s);
-      border: 1px solid var(--color-border-strong);
+      padding: var(--space-m);
       border-radius: var(--radius-control);
-      background: var(--color-surface);
+      background: var(--color-surface-raised);
       cursor: grab;
       overflow-wrap: anywhere;
     }
 
     li.current {
-      background: var(--color-surface-raised);
+      outline: 2px solid var(--color-text);
     }
 
     a {
@@ -158,12 +159,13 @@ import { TaskFacts } from './task-facts';
     }
 
     select {
-      min-block-size: var(--touch-target);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-control);
-      background: var(--color-surface);
-      color: var(--color-text);
-      font: inherit;
+      --field-bg: var(--color-canvas);
+
+      font-size: var(--font-small);
+    }
+
+    app-menu-button {
+      justify-self: end;
     }
 
     .placeholder {

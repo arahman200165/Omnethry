@@ -6,14 +6,16 @@ import { Session } from '../core/session';
 import { Field } from '../shared/field';
 import { FormMessage } from '../shared/form-message';
 import { SignOutWarning } from '../shared/sign-out-warning';
+import { Logo } from '../shared/logo';
 
 /** Stands in place of the whole shell, so nothing behind it is on the page to reveal. */
 @Component({
   selector: 'app-lock-page',
-  imports: [Field, FormMessage, SignOutWarning, TranslatePipe],
+  imports: [Logo, Field, FormMessage, SignOutWarning, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="card">
+      <app-logo />
       <h1>{{ 'lock.title' | t }}</h1>
       <p>{{ 'lock.intro' | t: { name: name() } }}</p>
       <form class="form" novalidate (submit)="unlock($event)">

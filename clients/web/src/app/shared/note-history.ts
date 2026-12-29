@@ -16,7 +16,7 @@ import { FormMessage } from './form-message';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h3>{{ 'history.title' | t }}</h3>
-    <button type="button" class="button" [attr.aria-expanded]="open()" (click)="toggle()">
+    <button type="button" class="button small" [attr.aria-expanded]="open()" (click)="toggle()">
       {{ (open() ? 'history.close' : 'history.show') | t }}
     </button>
     @if (open()) {
@@ -42,7 +42,7 @@ import { FormMessage } from './form-message';
               </span>
               <button
                 type="button"
-                class="button"
+                class="button small"
                 [attr.aria-expanded]="shown()?.id === item.id"
                 [attr.aria-label]="'history.compareWith' | t: { when: when(item.at) }"
                 (click)="compare(item)"
@@ -64,7 +64,7 @@ import { FormMessage } from './form-message';
                     [rightLabel]="'history.current' | t"
                   />
                   @if (!readOnly()) {
-                    <button type="button" class="button" [disabled]="!restorable()" (click)="restore(item.id)">
+                    <button type="button" class="button small" [disabled]="!restorable()" (click)="restore(item.id)">
                       {{ 'history.restore' | t }}
                     </button>
                     @if (!restorable()) {
@@ -77,7 +77,7 @@ import { FormMessage } from './form-message';
           }
         </ul>
         @if (cursor()) {
-          <button type="button" class="button" (click)="more()">{{ 'list.loadMore' | t }}</button>
+          <button type="button" class="button small" (click)="more()">{{ 'list.loadMore' | t }}</button>
         }
       } @else if (!failure()) {
         <p role="status">{{ 'common.loading' | t }}</p>

@@ -8,15 +8,16 @@ import { FormMessage } from '../shared/form-message';
 /** Which keys run which action, and changing them. */
 @Component({
   selector: 'app-shortcuts-page',
+  host: { class: 'page narrow' },
   imports: [FormMessage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p class="hint">{{ 'shortcuts.explain' | t }}</p>
     <app-form-message [message]="failure()" />
-    <ul class="panel">
+    <ul class="panel list rows">
       @for (id of actions; track id) {
         <li>
-          <span class="name">{{ label(id) }}</span>
+          <span class="row-title">{{ label(id) }}</span>
           @if (recording() === id) {
             <input
               class="recorder"
@@ -36,7 +37,7 @@ import { FormMessage } from '../shared/form-message';
           <span class="actions">
             <button
               type="button"
-              class="button"
+              class="button small"
               [attr.aria-label]="'shortcuts.changeFor' | t: { action: label(id) }"
               (click)="start(id, $event)"
             >
@@ -45,7 +46,7 @@ import { FormMessage } from '../shared/form-message';
             @if (keys(id)) {
               <button
                 type="button"
-                class="button"
+                class="button small"
                 [attr.aria-label]="'shortcuts.removeFor' | t: { action: label(id) }"
                 (click)="set(id, '')"
               >
@@ -59,39 +60,13 @@ import { FormMessage } from '../shared/form-message';
     <button type="button" class="button" (click)="restore()">{{ 'shortcuts.restore' | t }}</button>
   `,
   styles: `
-    :host {
-      display: grid;
-      gap: var(--space-l);
-      justify-items: start;
-    }
-
-    p {
-      margin: 0;
-    }
-
-    ul {
-      display: grid;
-      gap: var(--space-s);
-      inline-size: 100%;
-      margin: 0;
-      list-style: none;
-    }
-
     li {
-      display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-m);
-      min-block-size: var(--touch-target);
-    }
-
-    .name {
-      flex: 1 1 14rem;
+      padding-block: var(--space-xs);
     }
 
     .recorder {
-      min-block-size: var(--touch-target);
-      padding-inline: var(--space-m);
+      inline-size: 12rem;
     }
   `,
 })

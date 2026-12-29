@@ -31,6 +31,7 @@ const problems: Partial<Record<string, MessageKey>> = {
 
 @Component({
   selector: 'app-devices-page',
+  host: { class: 'page narrow' },
   imports: [Field, FormMessage, Modal, QrCode, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -181,7 +182,7 @@ const problems: Partial<Record<string, MessageKey>> = {
                 <span class="actions">
                   <button
                     type="button"
-                    class="button"
+                    class="button small"
                     [attr.aria-label]="'devices.renameOne' | t: { device: device.label }"
                     (click)="renaming.set(device.id)"
                   >
@@ -189,7 +190,7 @@ const problems: Partial<Record<string, MessageKey>> = {
                   </button>
                   <button
                     type="button"
-                    class="button"
+                    class="button small"
                     [attr.aria-label]="'devices.unpairOne' | t: { device: device.label }"
                     [disabled]="listing.busy()"
                     (click)="unpairing.set(device)"

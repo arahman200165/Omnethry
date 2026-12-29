@@ -10,15 +10,17 @@ import {
   type TaskState,
 } from '@omnethry/contracts/planning';
 import type { SearchGroup, SearchItem, SearchRequest } from '@omnethry/contracts/search';
-import { fontSize, radius, spacing, touchTarget, type MessageKey } from '@omnethry/design';
+import { type MessageKey, fontSize, hueOf, radius, spacing, touchTarget } from '@omnethry/design';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { useOwner } from '../format';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
-import { Body, Button, Checkbox, Panel, Select, styles } from '../ui';
+import { Body, Button, Checkbox, Panel, Select, styles, IconButton, Tick } from '../ui';
 import { DateField } from './date-field';
+import { today } from './dates';
 import { NewTask } from './new-task';
 import { usePlanningChanges } from './planning-changes';
 import { factsLine, priorityKey, projectName, statusKey } from './planning-text';
@@ -162,6 +164,8 @@ export function TaskList({
         projectTitle: choice.group === 'project' ? null : item.plan?.projectTitle,
       },
       owner?.region,
+      owner?.timeZone,
+      today(owner?.timeZone),
     );
 
   const options = (action: BulkPlanningAction) =>
@@ -258,25 +262,31 @@ export function TaskList({
           <View style={own.header}>
             {header}
             <Button label={t('task.new')} primary onPress={() => setCreating(true)} />
-            <Select
-              label={t('project.field')}
-              value={choice.project}
-              options={[
-                { value: '', label: t('task.anyProject') },
-                { value: 'none', label: t('task.noProject') },
-                ...(projects ?? []).map((project) => ({ value: project.id, label: projectName(project) })),
-              ]}
-              onChange={(project) => show({ project })}
-            />
-            <Select
-              label={t('task.groupBy')}
-              value={choice.group}
-              options={(['status', 'priority', 'project', 'none'] as const).map((value) => ({
-                value,
-                label: t(`search.group.${value}`),
-              }))}
-              onChange={(group) => show({ group: group as SearchGroup })}
-            />
+            <View style={own.filters}>
+              <View style={own.filter}>
+                <Select
+                  label={t('project.field')}
+                  value={choice.project}
+                  options={[
+                    { value: '', label: t('task.anyProject') },
+                    { value: 'none', label: t('task.noProject') },
+                    ...(projects ?? []).map((project) => ({ value: project.id, label: projectName(project) })),
+                  ]}
+                  onChange={(project) => show({ project })}
+                />
+              </View>
+              <View style={own.filter}>
+                <Select
+                  label={t('task.groupBy')}
+                  value={choice.group}
+                  options={(['status', 'priority', 'project', 'none'] as const).map((value) => ({
+                    value,
+                    label: t(`search.group.${value}`),
+                  }))}
+                  onChange={(group) => show({ group: group as SearchGroup })}
+                />
+              </View>
+            </View>
             <View>
               <Checkbox
                 label={t('task.showFinished')}
@@ -319,9 +329,18 @@ export function TaskList({
               <View
                 style={[
                   own.row,
-                  { backgroundColor: colors.surface, borderColor: selected ? colors.focus : colors.border },
+                  { backgroundColor: colors.surface, borderColor: selected ? colors.focus : colors.surface },
                 ]}
               >
+                {!chosen && (
+                  <Tick
+                    label={t(finished(status) ? 'task.reopenNamed' : 'task.completeNamed', { title: item.title.text })}
+                    done={finished(status)}
+                    hue={item.plan?.projectId ? hueOf(item.plan.projectId) : null}
+                    disabled={changes.busy}
+                    onPress={() => finish(item)}
+                  />
+                )}
                 <Pressable
                   accessibilityRole={chosen ? 'checkbox' : 'button'}
                   accessibilityState={chosen ? { checked: selected } : undefined}
@@ -338,19 +357,10 @@ export function TaskList({
                   {line ? <Text style={[own.meta, { color: colors.textMuted }]}>{line}</Text> : null}
                 </Pressable>
                 {!chosen && (
-                  <Button
-                    label={t(finished(status) ? 'task.reopen' : 'task.complete')}
-                    accessibilityLabel={t(finished(status) ? 'task.reopenNamed' : 'task.completeNamed', {
-                      title: item.title.text,
-                    })}
-                    disabled={changes.busy}
-                    onPress={() => finish(item)}
-                  />
-                )}
-                {!chosen && (
-                  <Button
-                    label="⋯"
-                    accessibilityLabel={t('menu.open', { title: item.title.text })}
+                  <IconButton
+                    icon="dots"
+                    quiet
+                    label={t('menu.open', { title: item.title.text })}
                     onPress={() => menu.open(item.id)}
                   />
                 )}
@@ -376,15 +386,18 @@ export function TaskList({
 
 const own = StyleSheet.create({
   content: { padding: spacing.l, gap: spacing.s },
-  header: { gap: spacing.s },
+  header: { gap: spacing.s, alignItems: 'flex-start' },
+  filters: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.s },
+  filter: { flex: 1 },
   heading: { fontSize: fontSize.small, paddingVertical: spacing.xs },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.s,
-    padding: spacing.m,
-    borderWidth: 1,
-    borderRadius: radius.panel,
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.xs,
+    borderWidth: 2,
+    borderRadius: radius.card,
   },
   words: { flex: 1, minHeight: touchTarget, justifyContent: 'center', gap: spacing.xs },
   title: { fontSize: fontSize.body },

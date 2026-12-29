@@ -8,7 +8,7 @@ import { defaultLock, vault, type LockSettings } from './device/vault';
 import { forgetViewed, sealViewed, unsealViewed } from './files/viewed';
 import { t } from './i18n';
 import { useTheme } from './theme';
-import { Body, Button, Panel, styles } from './ui';
+import { Body, Button, Panel, styles, Wordmark } from './ui';
 
 interface Lock {
   /** Whether the content is hidden just now. */
@@ -151,6 +151,7 @@ function Cover({ locked, onUnlock }: { locked: boolean; onUnlock: () => void }) 
       <View style={[styles.fill, styles.content, { justifyContent: 'center', backgroundColor: colors.canvas }]}>
         {locked && (
           <Panel title={t('lock.title')}>
+            <Wordmark />
             <Body>{t('phone.lock.intro')}</Body>
             <Button label={t('lock.unlock')} primary onPress={onUnlock} />
           </Panel>

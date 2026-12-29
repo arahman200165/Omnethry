@@ -1,75 +1,102 @@
 <a class="skip" href="#content" (click)="skipToContent($event, content)">{{ 'nav.skipToContent' | t }}</a>
 
-<nav [attr.aria-label]="'nav.label' | t">
-  <ul>
-    @for (item of items; track item.path) {
-    <li>
-      <a
-        [routerLink]="item.path"
-        [queryParams]="{ item: null }"
-        queryParamsHandling="merge"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        [attr.data-accent]="item.icon"
-      >
-        <app-icon [name]="item.icon" />
-        <span>{{ item.label | t }}</span>
-        @if (item.path === '/today' && due.items().length; as waiting) {
-        <span class="count">
-          <span aria-hidden="true">{{ waiting }}</span>
-          <span class="visually-hidden">{{ 'today.dueCount' | t: { count: waiting } }}</span>
-        </span>
-        }
-      </a>
-    </li>
-    }
-  </ul>
-</nav>
+<header class="rail">
+  @if (!compact()) {
+  <div class="brand"><app-logo /></div>
+  }
+  <app-sidebar />
+  @if (!compact()) {
+  <div class="foot">
+    <app-host-indicator />
+    <p class="hint">{{ 'today.noBackup' | t }}</p>
+  </div>
+  }
+</header>
 
 <div class="frame">
   <main #content id="content" tabindex="-1">
     <header>
-      <h1>{{ page().titleKey | t }}</h1>
-      <app-host-indicator />
-      <div class="lens">
-        <label for="lens">{{ 'lens.label' | t }}</label>
-        <select id="lens" #lens (change)="look(lens.value)">
-          <option value="" [selected]="!lenses.selected()">{{ 'lens.all' | t }}</option>
-          <option value="work" [selected]="lenses.selected() === 'work'">{{ 'lens.work' | t }}</option>
-          <option value="personal" [selected]="lenses.selected() === 'personal'">{{ 'lens.personal' | t }}</option>
-        </select>
+      <div class="title">
+        @if (compact()) {
+        <app-logo [markOnly]="true" [height]="1.875" />
+        } @if (heading(); as heading) {
+        <h1>{{ heading.lead }} <span>{{ heading.rest }}</span></h1>
+        } @else {
+        <h1>{{ page().titleKey | t }}</h1>
+        }
       </div>
+      <app-quick-capture />
       <button
         type="button"
-        class="button primary"
+        class="button find"
         aria-haspopup="dialog"
-        [attr.aria-keyshortcuts]="keys('capture.open')"
-        (click)="capture.open.set(true)"
+        [attr.aria-keyshortcuts]="keys('palette.open')"
+        (click)="panel.set('palette')"
       >
-        <app-icon name="add" />
-        <span>{{ 'capture.open' | t }}</span>
+        <app-icon name="search" />
+        <span>{{ 'palette.find' | t }}</span>
+        @if (shownKeys('palette.open'); as label) {
+        <kbd aria-hidden="true">{{ label }}</kbd>
+        }
       </button>
       <button
         type="button"
-        class="button"
+        class="button primary plan"
         aria-haspopup="dialog"
         [attr.aria-keyshortcuts]="keys('add.open')"
         (click)="adding.set(true)"
       >
         {{ 'add.open' | t }}
       </button>
-      @if (open()) {
-      <button type="button" class="button" (click)="session.closeProtected()">{{ 'protected.hide' | t }}</button>
-      } @else {
-      <button type="button" class="button" aria-haspopup="dialog" (click)="showRestricted()">
-        {{ 'protected.show' | t }}
-      </button>
-      }
-      <button type="button" class="button" (click)="session.lock()">{{ 'lock.now' | t }}</button>
-      @if (showOpener()) {
-      <button type="button" class="button" aria-haspopup="dialog" (click)="openDrawer()">
-        {{ 'inspector.open' | t }}
-      </button>
+      <div class="tools">
+        <label for="lens" class="visually-hidden">{{ 'lens.label' | t }}</label>
+        <select id="lens" #lens (change)="look(lens.value)">
+          <option value="" [selected]="!lenses.selected()">{{ 'lens.all' | t }}</option>
+          <option value="work" [selected]="lenses.selected() === 'work'">{{ 'lens.work' | t }}</option>
+          <option value="personal" [selected]="lenses.selected() === 'personal'">{{ 'lens.personal' | t }}</option>
+        </select>
+        @if (open()) {
+        <button
+          type="button"
+          class="button icon"
+          [attr.aria-pressed]="true"
+          [title]="'protected.hide' | t"
+          (click)="session.closeProtected()"
+        >
+          <app-icon name="eye" />
+          <span class="visually-hidden">{{ 'protected.hide' | t }}</span>
+        </button>
+        } @else {
+        <button
+          type="button"
+          class="button icon"
+          aria-haspopup="dialog"
+          [title]="'protected.show' | t"
+          (click)="showRestricted()"
+        >
+          <app-icon name="eyeOff" />
+          <span class="visually-hidden">{{ 'protected.show' | t }}</span>
+        </button>
+        }
+        <button type="button" class="button icon" [title]="'lock.now' | t" (click)="session.lock()">
+          <app-icon name="lock" />
+          <span class="visually-hidden">{{ 'lock.now' | t }}</span>
+        </button>
+        @if (showOpener()) {
+        <button
+          type="button"
+          class="button icon"
+          aria-haspopup="dialog"
+          [title]="'inspector.open' | t"
+          (click)="openDrawer()"
+        >
+          <app-icon name="panel" />
+          <span class="visually-hidden">{{ 'inspector.open' | t }}</span>
+        </button>
+        }
+      </div>
+      @if (compact()) {
+      <app-host-indicator />
       }
     </header>
     @if (uploads.active(); as count) {
@@ -83,6 +110,8 @@
     </div>
     }
     <app-undo-bar />
+    } @if (compact()) {
+    <p class="hint">{{ 'today.noBackup' | t }}</p>
     }
   </main>
 

@@ -24,7 +24,7 @@
   </div>
 </div>
 
-<div class="toolbar">
+<div class="toolbar fields">
   <div class="field">
     <label for="tasks-project">{{ 'project.field' | t }}</label>
     <div class="control">
@@ -65,9 +65,9 @@
 <app-form-message [message]="failure" />
 <button type="button" class="button" (click)="list.reload()">{{ 'common.retry' | t }}</button>
 } @if (list.items(); as items) { @if (items.length === 0) {
-<p>{{ (view.project() || view.finished() ? 'task.emptyFiltered' : 'task.empty') | t }}</p>
+<p class="panel hint">{{ (view.project() || view.finished() ? 'task.emptyFiltered' : 'task.empty') | t }}</p>
 } @else {
-<div class="bulk">
+<div class="toolbar bulk">
   <label class="check">
     <input #all type="checkbox" [checked]="allChecked()" (change)="toggleAll(all.checked)" />
     {{ 'list.selectAll' | t }}
@@ -95,11 +95,15 @@
 </div>
 
 @for (section of groups(); track section.name) { @if (section.name !== null) {
-<h2 dir="auto">{{ section.name }}</h2>
+<h2 class="group-title" dir="auto">{{ section.name }}</h2>
 }
-<ul class="tasks">
+<ul class="panel list rows tasks">
   @for (item of section.items; track item.id) {
-  <li [class.current]="selection.id() === item.id" (contextmenu)="recordMenu.open(item.id, $event)">
+  <li
+    [attr.data-hue]="hue(item)"
+    [class.current]="selection.id() === item.id"
+    (contextmenu)="recordMenu.open(item.id, $event)"
+  >
     <label class="check">
       <input
         #box
@@ -109,25 +113,25 @@
         (change)="toggle(item.id, box.checked); box.checked = checked().has(item.id)"
       />
     </label>
+    <button
+      type="button"
+      class="tick"
+      [attr.aria-pressed]="done(item)"
+      [attr.aria-label]="(done(item) ? 'task.reopenNamed' : 'task.completeNamed') | t: { title: item.title.text }"
+      (click)="finish(item)"
+    ></button>
     <a
+      class="row-link"
       [routerLink]="[]"
       [queryParams]="{ item: item.id }"
       queryParamsHandling="merge"
       [attr.aria-current]="selection.id() === item.id ? 'true' : null"
     >
-      <strong dir="auto" [class.done]="done(item)">{{ item.title.text }}</strong>
+      <span class="row-title" dir="auto" [class.done-title]="done(item)">{{ item.title.text }}</span>
       @if (item.plan; as plan) {
       <app-task-facts [facts]="$any(plan)" [showStatus]="view.group() !== 'status'" />
       }
     </a>
-    <button
-      type="button"
-      class="button"
-      [attr.aria-label]="(done(item) ? 'task.reopenNamed' : 'task.completeNamed') | t: { title: item.title.text }"
-      (click)="finish(item)"
-    >
-      {{ (done(item) ? 'task.reopen' : 'task.complete') | t }}
-    </button>
     <app-menu-button [recordId]="item.id" [title]="item.title.text" />
   </li>
   }

@@ -1,7 +1,8 @@
 :host {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-m);
+  gap: var(--space-s);
 }
 
 p {
@@ -9,11 +10,12 @@ p {
   align-items: center;
   gap: var(--space-s);
   margin: 0;
-  color: var(--color-text-muted);
   font-size: var(--font-small);
+  font-weight: 600;
 }
 
 .dot {
+  flex: none;
   inline-size: 0.625rem;
   block-size: 0.625rem;
   border-radius: 50%;

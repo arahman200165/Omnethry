@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { hueOf } from '@omnethry/design';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finished, priorities, ProjectSummary, taskFilter, TaskState, taskStates } from '@omnethry/contracts/planning';
@@ -45,6 +46,7 @@ const previewKeys = {
 /** The owner's tasks, as a list or as a board. */
 @Component({
   selector: 'app-tasks-page',
+  host: { class: 'page' },
   imports: [
     FormMessage,
     LibraryTabs,
@@ -142,6 +144,10 @@ export class TasksPage {
 
   protected toggleAll(on: boolean): void {
     this.checked.set(new Set(on ? (this.list.items() ?? []).slice(0, bulkLimit).map((item) => item.id) : []));
+  }
+
+  protected hue(item: SearchItem): string | null {
+    return item.plan?.projectId ? hueOf(item.plan.projectId) : null;
   }
 
   protected done(item: SearchItem): boolean {

@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { isMessageKey, MessageKey } from '@omnethry/design';
+import { hueOf, isMessageKey, MessageKey } from '@omnethry/design';
 import {
   columnNames,
   Criteria,
@@ -32,13 +32,14 @@ import { translate, TranslatePipe } from '../core/i18n';
 import { Preferences } from '../core/preferences';
 import { PasswordPrompt } from '../core/password-prompt';
 import { RecentSearches } from '../core/recent-searches';
-import { kindKey, Records, TagInfo } from '../core/records';
+import { kindKey, recordIcon, Records, TagInfo } from '../core/records';
 import { Planning, priorityKey, projectStatusKey, statusKey } from '../core/planning';
 import { ProjectState, ProjectSummary, TaskState } from '@omnethry/contracts/planning';
 import { Search } from '../core/search';
 import { SearchState } from '../core/search-state';
 import { RecordMenu } from '../core/record-menu';
 import { MenuButton } from '../shared/menu-button';
+import { Icon } from '../shell/icon';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
 import { Excerpt } from '../shared/excerpt';
@@ -56,7 +57,9 @@ interface Group {
 /** Finding records, and keeping a search as a view to come back to. */
 @Component({
   selector: 'app-search-page',
+  host: { class: 'page' },
   imports: [
+    Icon,
     MenuButton,
     Excerpt,
     FilterBuilder,
@@ -193,6 +196,10 @@ export class SearchView {
   protected shows(name: ViewColumn): boolean {
     return this.state.criteria().columns.includes(name);
   }
+
+  protected readonly hueOf = hueOf;
+
+  protected readonly icon = recordIcon;
 
   protected pinned(id: string): boolean {
     return this.state.criteria().pinned.includes(id);

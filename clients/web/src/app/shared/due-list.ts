@@ -22,35 +22,35 @@ import { MenuButton } from './menu-button';
           </a>
           <div class="actions">
             @if (reminder.status && reminder.status !== 'done' && reminder.status !== 'cancelled') {
-              <button type="button" class="button primary" [disabled]="busy()" (click)="complete(reminder)">
+              <button type="button" class="button primary small" [disabled]="busy()" (click)="complete(reminder)">
                 {{ 'task.complete' | t }}
               </button>
             }
             <button
               type="button"
-              class="button"
+              class="button small"
               [disabled]="busy()"
               [attr.aria-expanded]="snoozing() === reminder.reminderId"
               (click)="snoozing.set(snoozing() === reminder.reminderId ? null : reminder.reminderId)"
             >
               {{ 'reminder.snooze' | t }}
             </button>
-            <button type="button" class="button" [disabled]="busy()" (click)="dismiss(reminder)">
+            <button type="button" class="button small" [disabled]="busy()" (click)="dismiss(reminder)">
               {{ 'reminder.dismiss' | t }}
             </button>
             <app-menu-button [recordId]="reminder.recordId" [title]="reminder.title" />
           </div>
           @if (snoozing() === reminder.reminderId) {
             <form class="snooze" novalidate (submit)="snoozeTo($event, reminder)">
-              <button type="button" class="button" [disabled]="busy()" (click)="snooze(reminder, 'hour')">
+              <button type="button" class="button small" [disabled]="busy()" (click)="snooze(reminder, 'hour')">
                 {{ 'reminder.snooze.hour' | t }}
               </button>
-              <button type="button" class="button" [disabled]="busy()" (click)="snooze(reminder, 'tomorrow')">
+              <button type="button" class="button small" [disabled]="busy()" (click)="snooze(reminder, 'tomorrow')">
                 {{ 'reminder.snooze.tomorrow' | t }}
               </button>
               <input name="date" type="date" [value]="dates.today()" [attr.aria-label]="'reminder.date' | t" />
               <input name="time" type="time" [attr.aria-label]="'due.time' | t" />
-              <button type="submit" class="button" [disabled]="busy()">{{ 'reminder.snooze.until' | t }}</button>
+              <button type="submit" class="button small" [disabled]="busy()">{{ 'reminder.snooze.until' | t }}</button>
             </form>
           }
         </li>
@@ -59,8 +59,6 @@ import { MenuButton } from './menu-button';
   `,
   styles: `
     ul {
-      display: grid;
-      gap: var(--space-s);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -72,13 +70,20 @@ import { MenuButton } from './menu-button';
       align-items: center;
       justify-content: space-between;
       gap: var(--space-s);
-      padding: var(--space-s) var(--space-m);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-control);
+      padding-block: var(--space-xs);
+      border-block-start: 1px solid var(--color-border);
+    }
+
+    li:first-child {
+      border-block-start: 0;
     }
 
     a {
-      display: grid;
+      display: flex;
+      flex: 1 1 14rem;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-m);
       color: inherit;
       text-decoration: none;
       overflow-wrap: anywhere;
@@ -87,18 +92,8 @@ import { MenuButton } from './menu-button';
     .snooze {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-s);
       flex-basis: 100%;
-    }
-
-    .snooze input {
-      min-block-size: var(--touch-target);
-      padding-inline: var(--space-s);
-      border: 1px solid var(--color-border-strong);
-      border-radius: var(--radius-control);
-      background: var(--color-surface);
-      color: var(--color-text);
-      font: inherit;
+      gap: var(--space-s);
     }
   `,
 })

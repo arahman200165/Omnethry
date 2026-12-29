@@ -75,7 +75,7 @@ test('counts the hours set for each day as available time', async ({ page }) => 
   await look(page, 'today-hours');
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Today' }).click();
-  await expect(section(page, 'Time')).toContainText('available');
+  await expect(section(page, 'Planned')).toContainText('available');
   await expect(today(page).getByRole('link', { name: 'Set working hours' })).toHaveCount(0);
   expect(problems).toEqual([]);
 });
@@ -155,7 +155,7 @@ test('shows a due reminder without asking for notifications, and lets it be snoo
   await queue.getByRole('button', { name: 'For an hour' }).click();
   await expect(section(page, 'Reminders')).toHaveCount(0);
   await expect(nav).not.toContainText('reminder waiting');
-  await expect(section(page, 'Timeline')).toBeVisible();
+  await expect(section(page, 'Your day')).toBeVisible();
   expect(problems).toEqual([]);
 });
 

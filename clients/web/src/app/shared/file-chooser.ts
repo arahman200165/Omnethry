@@ -39,13 +39,13 @@ let sequence = 0;
       align-items: center;
       gap: var(--space-m);
       padding: var(--space-m);
-      border: 1px dashed var(--color-border);
+      border: 1.5px dashed var(--color-border-strong);
       border-radius: var(--radius-control);
     }
 
     .over {
-      border-color: var(--color-border-strong);
       border-style: solid;
+      background: var(--color-surface-raised);
     }
 
     /* The box itself is out of sight, so its button shows where the keys are. */
@@ -55,8 +55,10 @@ let sequence = 0;
     }
 
     p {
-      flex: 1 1 14rem;
+      flex: 1 1 12rem;
       margin: 0;
+      color: var(--color-text-muted);
+      font-size: var(--font-small);
     }
   `,
 })

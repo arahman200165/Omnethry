@@ -10,6 +10,7 @@ import { FormMessage } from '../shared/form-message';
 import { browserDefaults } from '../shared/preference-choices';
 import { PreferencesForm } from '../shared/preferences-form';
 import { RecoveryCodes } from '../shared/recovery-codes';
+import { Logo } from '../shared/logo';
 
 type Step = 'account' | 'codes' | 'preferences';
 
@@ -22,10 +23,11 @@ const titles = {
 /** First run. The host remembers the step, so closing the browser loses nothing. */
 @Component({
   selector: 'app-setup-page',
-  imports: [Field, FormMessage, PreferencesForm, RecoveryCodes, TranslatePipe],
+  imports: [Logo, Field, FormMessage, PreferencesForm, RecoveryCodes, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="card">
+      <app-logo />
       <p class="hint">{{ 'setup.title' | t }} · {{ 'setup.step' | t: { step: number() } }}</p>
       <h1 tabindex="-1">{{ titles[step()] | t }}</h1>
 

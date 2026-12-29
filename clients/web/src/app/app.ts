@@ -16,6 +16,7 @@ import { SetupPage } from './setup/setup-page';
 import { PasswordDialog } from './shared/password-dialog';
 import { PlanningPromptsDialog } from './shared/planning-prompts-dialog';
 import { Shell } from './shell/shell';
+import { Logo } from './shared/logo';
 
 const gateTitles: Partial<Record<View, MessageKey>> = {
   setup: 'setup.title',
@@ -29,7 +30,7 @@ const gateTitles: Partial<Record<View, MessageKey>> = {
  */
 @Component({
   selector: 'app-root',
-  imports: [LockPage, PasswordDialog, PlanningPromptsDialog, SetupPage, Shell, SignInPage, TranslatePipe],
+  imports: [Logo, LockPage, PasswordDialog, PlanningPromptsDialog, SetupPage, Shell, SignInPage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (session.view()) {
@@ -60,6 +61,7 @@ const gateTitles: Partial<Record<View, MessageKey>> = {
       }
       @case ('unreachable') {
         <main class="card">
+          <app-logo />
           <h1>{{ 'app.name' | t }}</h1>
           <p role="alert">{{ 'session.unreachable' | t }}</p>
           <button type="button" class="button primary" (click)="session.refresh()">{{ 'common.retry' | t }}</button>

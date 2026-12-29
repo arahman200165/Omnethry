@@ -62,7 +62,7 @@ let sequence = 0;
               } @else if (group.removable && !readOnly()) {
                 <button
                   type="button"
-                  class="button"
+                  class="button small"
                   [disabled]="busy()"
                   [attr.aria-label]="'links.removeOne' | t: { title: link.title ?? '' }"
                   (click)="remove(link)"
@@ -80,7 +80,7 @@ let sequence = 0;
     @if (hidden() > 0) {
       <p class="hint">
         {{ 'links.hiddenByLens' | t: { count: hidden() } }}
-        <button type="button" class="button" (click)="showAll.set(true)">{{ 'links.showAll' | t }}</button>
+        <button type="button" class="button small" (click)="showAll.set(true)">{{ 'links.showAll' | t }}</button>
       </p>
     }
     @if (!readOnly()) {
@@ -92,7 +92,7 @@ let sequence = 0;
               <option [value]="predicate">{{ name(predicate) }}</option>
             }
           </select>
-          <button type="button" class="button" [disabled]="busy()" (click)="choose(type.value)">
+          <button type="button" class="button small" [disabled]="busy()" (click)="choose(type.value)">
             {{ 'links.add' | t }}
           </button>
         </div>

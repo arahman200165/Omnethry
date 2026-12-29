@@ -1,8 +1,19 @@
-import { fontSize, radius, spacing, themePreferences, touchTarget, type MessageKey } from '@omnethry/design';
+import {
+  fills,
+  fontSize,
+  hues,
+  ink,
+  radius,
+  spacing,
+  themePreferences,
+  touchTarget,
+  type MessageKey,
+} from '@omnethry/design';
 import { Link, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useDevice } from './device/context';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './text';
 import { defaultFileSettings, fileSettings, type FileSettings } from './files/settings';
 import { t } from './i18n';
 import { useLock } from './lock';
@@ -42,7 +53,7 @@ export function MoreScreen() {
     setFiles(next);
     void fileSettings.save(next);
   };
-  const panel = [styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }];
+  const panel = [styles.panel, { backgroundColor: colors.surface }];
 
   const radio = (key: string, label: string, checked: boolean, onPress: () => void) => (
     <Pressable
@@ -64,11 +75,14 @@ export function MoreScreen() {
       style={{ backgroundColor: colors.canvas }}
       contentContainerStyle={[styles.content, { paddingBottom: touchTarget * 2 }]}
     >
-      <View style={panel}>
-        {links.map(({ href, label }) => (
+      <View style={styles.tiles}>
+        {links.map(({ href, label }, index) => (
           <Link key={label} href={href} asChild>
-            <Pressable style={styles.row}>
-              <Text style={[styles.text, { color: colors.accentText }]}>{t(label)}</Text>
+            {/* One style object: a list of them does not reach through the link. */}
+            <Pressable
+              style={StyleSheet.flatten([styles.tile, { backgroundColor: fills[hues[index % hues.length]!] }])}
+            >
+              <Text style={[styles.tileText, { color: ink }]}>{t(label)}</Text>
             </Pressable>
           </Link>
         ))}
@@ -139,8 +153,18 @@ export function MoreScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.l, gap: spacing.l },
-  panel: { paddingHorizontal: spacing.l, paddingVertical: spacing.s, borderWidth: 1, borderRadius: radius.panel },
+  content: { padding: spacing.m, gap: spacing.m },
+  panel: { paddingHorizontal: spacing.l, paddingVertical: spacing.s, borderRadius: radius.panel },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    minHeight: touchTarget + spacing.l,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.m,
+    borderRadius: radius.card,
+  },
+  tileText: { fontSize: fontSize.body, fontWeight: '700' },
   heading: { fontSize: fontSize.small, paddingTop: spacing.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, minHeight: touchTarget },
   text: { fontSize: fontSize.body },

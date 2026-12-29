@@ -58,27 +58,29 @@ import { FormMessage } from './form-message';
           </div>
           <div class="actions" role="group" [attr.aria-label]="file.name">
             @if (file.state === 'ready') {
-              <a class="button" [href]="address(file) + '/content'" target="_blank" rel="noopener">{{
+              <a class="button small" [href]="address(file) + '/content'" target="_blank" rel="noopener">{{
                 'file.open' | t
               }}</a>
-              <a class="button" [href]="address(file) + '/content?download=true'">{{ 'file.download' | t }}</a>
+              <a class="button small" [href]="address(file) + '/content?download=true'">{{ 'file.download' | t }}</a>
             } @else if (file.state === 'quarantined') {
-              <a class="button" [href]="address(file) + '/content?download=true'">{{ 'file.download' | t }}</a>
+              <a class="button small" [href]="address(file) + '/content?download=true'">{{ 'file.download' | t }}</a>
               @if (!readOnly()) {
-                <button type="button" class="button" [disabled]="busy()" (click)="confirming.set(file.id)">
+                <button type="button" class="button small" [disabled]="busy()" (click)="confirming.set(file.id)">
                   {{ 'file.discard' | t }}
                 </button>
               }
             } @else if (upload(file)?.state === 'failed') {
-              <button type="button" class="button" (click)="uploads.retry(file.id)">{{ 'file.retry' | t }}</button>
+              <button type="button" class="button small" (click)="uploads.retry(file.id)">
+                {{ 'file.retry' | t }}
+              </button>
             } @else if (file.state === 'pending' && !upload(file) && !readOnly()) {
-              <label class="button">
+              <label class="button small">
                 {{ 'file.choose' | t }}
                 <input #again class="visually-hidden" type="file" (change)="resume(file, again)" />
               </label>
             }
             @if (!readOnly()) {
-              <button type="button" class="button" [disabled]="busy()" (click)="remove(file)">
+              <button type="button" class="button small" [disabled]="busy()" (click)="remove(file)">
                 {{ 'file.remove' | t }}
               </button>
             }
@@ -86,10 +88,12 @@ import { FormMessage } from './form-message';
           @if (confirming() === file.id) {
             <div class="confirm" role="alert">
               <p>{{ 'file.discardConfirm' | t: { name: file.name } }}</p>
-              <button type="button" class="button primary" [disabled]="busy()" (click)="discard(file)">
+              <button type="button" class="button small primary" [disabled]="busy()" (click)="discard(file)">
                 {{ 'file.discard' | t }}
               </button>
-              <button type="button" class="button" (click)="confirming.set(null)">{{ 'common.cancel' | t }}</button>
+              <button type="button" class="button small" (click)="confirming.set(null)">
+                {{ 'common.cancel' | t }}
+              </button>
             </div>
           }
         </li>
@@ -107,7 +111,7 @@ import { FormMessage } from './form-message';
                 <p class="hint">{{ size(file.bytes) }}</p>
               </div>
               @if (!readOnly()) {
-                <button type="button" class="button" [disabled]="busy()" (click)="restore(file)">
+                <button type="button" class="button small" [disabled]="busy()" (click)="restore(file)">
                   {{ 'file.restore' | t }}
                 </button>
               }
@@ -136,6 +140,10 @@ import { FormMessage } from './form-message';
       margin: 0;
     }
 
+    h3 {
+      font-size: var(--font-body);
+    }
+
     ul {
       display: grid;
       gap: var(--space-s);
@@ -153,16 +161,17 @@ import { FormMessage } from './form-message';
     }
 
     img {
-      inline-size: 4rem;
-      block-size: 4rem;
+      inline-size: 3.5rem;
+      block-size: 3.5rem;
+
       /* The whole of it, so that a page of a document is not cropped to its blank middle. */
       object-fit: contain;
       border-radius: var(--radius-control);
-      border: 1px solid var(--color-border);
+      background: var(--color-canvas);
     }
 
     .what {
-      flex: 1 1 10rem;
+      flex: 1 1 8rem;
       overflow-wrap: anywhere;
     }
 
@@ -172,18 +181,8 @@ import { FormMessage } from './form-message';
       gap: var(--space-xs);
     }
 
-    a.button {
-      text-decoration: none;
-    }
-
     progress {
       inline-size: 100%;
-    }
-
-    summary {
-      min-block-size: var(--touch-target);
-      align-content: center;
-      cursor: pointer;
     }
   `,
 })

@@ -60,11 +60,11 @@ import { PlanningChanges } from '../core/planning-changes';
         </div>
       </div>
       @if (!readOnly()) {
-        <button type="submit" class="button" [disabled]="busy()">{{ 'capture.save' | t }}</button>
+        <button type="submit" class="button small" [disabled]="busy()">{{ 'capture.save' | t }}</button>
       }
     </form>
     @if (link()) {
-      <a class="button" [routerLink]="['/library/projects', recordId()]" [queryParams]="{ item: null }">
+      <a class="button small" [routerLink]="['/library/projects', recordId()]" [queryParams]="{ item: null }">
         {{ 'project.open' | t }}
       </a>
     }

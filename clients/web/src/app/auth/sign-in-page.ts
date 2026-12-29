@@ -4,14 +4,16 @@ import { TranslatePipe } from '../core/i18n';
 import { Session } from '../core/session';
 import { Field } from '../shared/field';
 import { FormMessage } from '../shared/form-message';
+import { Logo } from '../shared/logo';
 
 /** Signing in, or resetting the password with a code. */
 @Component({
   selector: 'app-sign-in-page',
-  imports: [Field, FormMessage, TranslatePipe],
+  imports: [Logo, Field, FormMessage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="card">
+      <app-logo />
       @if (recovering()) {
         <h1>{{ 'recover.title' | t }}</h1>
         <p>{{ (restored() ? 'recover.restored' : 'recover.intro') | t }}</p>

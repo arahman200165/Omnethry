@@ -45,7 +45,7 @@ import { RecordTags } from './record-tags';
     @if (record(); as record) {
       @if (failure(); as failure) {
         <app-form-message [message]="failure" />
-        <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
+        <button type="button" class="button small" (click)="load()">{{ 'common.retry' | t }}</button>
       }
       <p class="tags">
         <span class="badge">{{ kind(record.kind) | t }}</span>
@@ -83,7 +83,7 @@ import { RecordTags } from './record-tags';
                 [value]="edit()?.value ?? record.title"
                 (input)="type(title.value)"
               />
-              <button type="submit" class="button" [disabled]="busy()">{{ 'record.rename' | t }}</button>
+              <button type="submit" class="button small" [disabled]="busy()">{{ 'record.rename' | t }}</button>
             </div>
           </div>
         </form>
@@ -92,11 +92,11 @@ import { RecordTags } from './record-tags';
       }
 
       @if (record.note) {
-        <a class="button" [routerLink]="['/notes', record.id]">
+        <a class="button small" [routerLink]="['/notes', record.id]">
           {{ (record.kind === 'note' ? 'note.open' : 'task.descriptionEdit') | t }}
         </a>
         @if (record.note.body) {
-          <app-markdown class="preview" [body]="record.note.body" [links]="record.links.outgoing" />
+          <app-markdown class="written" [body]="record.note.body" [links]="record.links.outgoing" />
         }
       }
 
@@ -119,74 +119,83 @@ import { RecordTags } from './record-tags';
         </p>
         @if (capture.text) {
           <h3 class="original-heading">{{ 'record.original' | t }}</h3>
-          <p class="original" dir="auto">{{ capture.text }}</p>
+          <p class="written original" dir="auto">{{ capture.text }}</p>
         }
         @if (address(); as address) {
-          <a class="button" [href]="address" target="_blank" rel="noopener noreferrer">{{ 'records.openLink' | t }}</a>
+          <a class="button small" [href]="address" target="_blank" rel="noopener noreferrer">{{
+            'records.openLink' | t
+          }}</a>
         }
       }
 
       <div class="actions" role="group" [attr.aria-label]="'record.actions' | t">
-        <button type="button" class="button" aria-haspopup="dialog" (click)="recordMenu.open(record.id)">
+        <button type="button" class="button small" aria-haspopup="dialog" (click)="recordMenu.open(record.id)">
           {{ 'menu.all' | t }}
         </button>
         @if (record.trashedAt) {
-          <button type="button" class="button primary" [disabled]="busy()" (click)="restore()">
+          <button type="button" class="button small primary" [disabled]="busy()" (click)="restore()">
             {{ 'triage.restore' | t }}
           </button>
-          <button type="button" class="button destructive" aria-haspopup="dialog" (click)="purging.ask([record.id])">
+          <button
+            type="button"
+            class="button small destructive"
+            aria-haspopup="dialog"
+            (click)="purging.ask([record.id])"
+          >
             {{ 'purge.action' | t }}
           </button>
         } @else {
           @if (inInbox()) {
-            <button type="button" class="button primary" [disabled]="busy()" (click)="file()">
+            <button type="button" class="button small primary" [disabled]="busy()" (click)="file()">
               {{ 'triage.file' | t }}
             </button>
             <button
               type="button"
-              class="button"
+              class="button small"
               [attr.aria-expanded]="deferring()"
               (click)="deferring.set(!deferring())"
             >
               {{ 'triage.defer' | t }}
             </button>
           } @else if (record.inbox && !record.archivedAt) {
-            <button type="button" class="button" [disabled]="busy()" (click)="reopen()">
+            <button type="button" class="button small" [disabled]="busy()" (click)="reopen()">
               {{ 'triage.reopen' | t }}
             </button>
           }
           @if (record.inbox?.state === 'deferred' && !record.archivedAt) {
-            <button type="button" class="button" [disabled]="busy()" (click)="defer(null)">
+            <button type="button" class="button small" [disabled]="busy()" (click)="defer(null)">
               {{ 'triage.undefer' | t }}
             </button>
           }
           @if (record.kind === 'capture' || record.kind === 'note') {
-            <button type="button" class="button" aria-haspopup="dialog" (click)="linking.set(true)">
+            <button type="button" class="button small" aria-haspopup="dialog" (click)="linking.set(true)">
               {{ 'task.linked' | t }}
             </button>
           }
           @if (record.capture && record.kind === 'capture') {
-            <button type="button" class="button" [disabled]="busy()" (click)="convert('task')">
+            <button type="button" class="button small" [disabled]="busy()" (click)="convert('task')">
               {{ 'triage.toTask' | t }}
             </button>
-            <button type="button" class="button" [disabled]="busy()" (click)="convert('note')">
+            <button type="button" class="button small" [disabled]="busy()" (click)="convert('note')">
               {{ 'triage.toNote' | t }}
             </button>
           } @else if (record.capture) {
-            <button type="button" class="button" [disabled]="busy()" (click)="convert('capture')">
+            <button type="button" class="button small" [disabled]="busy()" (click)="convert('capture')">
               {{ 'triage.toCapture' | t }}
             </button>
           }
           @if (record.archivedAt) {
-            <button type="button" class="button" [disabled]="busy()" (click)="unarchive()">
+            <button type="button" class="button small" [disabled]="busy()" (click)="unarchive()">
               {{ 'triage.unarchive' | t }}
             </button>
           } @else {
-            <button type="button" class="button" [disabled]="busy()" (click)="archive()">
+            <button type="button" class="button small" [disabled]="busy()" (click)="archive()">
               {{ 'triage.archive' | t }}
             </button>
           }
-          <button type="button" class="button" [disabled]="busy()" (click)="trash()">{{ 'triage.trash' | t }}</button>
+          <button type="button" class="button small" [disabled]="busy()" (click)="trash()">
+            {{ 'triage.trash' | t }}
+          </button>
         }
       </div>
       @if (deferring() && inInbox()) {
@@ -213,7 +222,7 @@ import { RecordTags } from './record-tags';
       <app-record-history [recordId]="record.id" [revision]="record.revision" />
     } @else if (failure(); as failure) {
       <app-form-message [message]="failure" />
-      <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
+      <button type="button" class="button small" (click)="load()">{{ 'common.retry' | t }}</button>
     } @else {
       <p role="status">{{ 'common.loading' | t }}</p>
     }
@@ -221,6 +230,7 @@ import { RecordTags } from './record-tags';
   styles: `
     :host {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--space-m);
       overflow-wrap: anywhere;
     }
@@ -230,9 +240,14 @@ import { RecordTags } from './record-tags';
       margin: 0;
     }
 
+    h3 {
+      font-size: var(--font-title);
+    }
+
     .original-heading {
-      font-size: var(--font-small);
       color: var(--color-text-muted);
+      font-family: var(--family-body);
+      font-size: var(--font-small);
     }
 
     .tags {
@@ -243,22 +258,18 @@ import { RecordTags } from './record-tags';
 
     .original {
       white-space: pre-wrap;
-      padding: var(--space-m);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-control);
     }
 
     a.button {
       justify-self: start;
-      text-decoration: none;
     }
 
-    .preview {
-      overflow: auto;
-      max-block-size: 20rem;
-      padding: var(--space-m);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-control);
+    app-record-files,
+    app-record-tags,
+    app-record-links,
+    app-record-history {
+      padding-block-start: var(--space-m);
+      border-block-start: 1px solid var(--color-border);
     }
   `,
 })

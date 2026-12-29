@@ -1,6 +1,6 @@
 :host {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 12.5rem minmax(0, 1fr);
   min-block-size: 100dvh;
 }
 
@@ -8,7 +8,7 @@
   position: absolute;
   inset-block-start: -10rem;
   inset-inline-start: var(--space-s);
-  z-index: 1;
+  z-index: 2;
   padding: var(--space-m);
   border-radius: var(--radius-control);
   background: var(--color-accent);
@@ -19,72 +19,35 @@
   inset-block-start: var(--space-s);
 }
 
-nav {
-  border-inline-end: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-ul {
-  display: flex;
+/* Stays put while the page scrolls, and scrolls by itself if it is taller than the window. */
+.rail {
   position: sticky;
   inset-block-start: 0;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin: 0;
-  padding: var(--space-s);
-  list-style: none;
-}
-
-nav a {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  min-inline-size: 5rem;
-  min-block-size: 3.5rem;
-  padding: var(--space-s);
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  color: var(--color-text-muted);
-  font-size: var(--font-small);
-  text-decoration: none;
+  align-self: start;
+  gap: var(--space-l);
+  overflow: auto;
+  block-size: 100dvh;
+  padding: var(--space-xl) var(--space-m) var(--space-l);
+  background: var(--color-rail);
 }
 
-nav a:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.count {
+.brand {
   padding-inline: var(--space-s);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  font-size: var(--font-small);
-  color: var(--color-text);
 }
 
-nav a.active {
-  border-color: var(--color-border-strong);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  font-weight: 600;
+app-sidebar {
+  flex: 1 0 auto;
 }
 
-[data-accent='today'] app-icon {
-  color: var(--color-today);
+.foot {
+  display: grid;
+  gap: var(--space-xs);
 }
 
-[data-accent='inbox'] app-icon {
-  color: var(--color-inbox);
-}
-
-[data-accent='library'] app-icon {
-  color: var(--color-library);
-}
-
-[data-accent='more'] app-icon {
-  color: var(--color-more);
+.rail .foot {
+  padding-inline: var(--space-s);
 }
 
 .frame {
@@ -93,45 +56,83 @@ nav a.active {
 }
 
 main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: var(--space-m);
   min-inline-size: 0;
-  padding: var(--space-l) var(--space-xl);
+  padding: var(--space-l) var(--space-xl) var(--space-xl);
+  container-type: inline-size;
 }
 
-header {
+main > header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-m);
-  margin-block-end: var(--space-l);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
 }
 
 h1 {
-  margin: 0;
-  margin-inline-end: auto;
-  font-size: var(--font-heading);
+  margin-inline-end: var(--space-s);
+  font-size: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+h1 span {
+  color: var(--color-text-muted);
+}
+
+app-quick-capture {
+  flex: 1 1 12rem;
+}
+
+.find kbd {
+  border: 0;
+  background: transparent;
+  font-size: var(--font-small);
+  font-weight: 400;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
 }
 
 aside {
-  flex: 0 0 22rem;
+  flex: 0 0 23rem;
 }
 
-.lens {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  font-size: var(--font-small);
+/* One row for as long as it can be: the heading shrinks, then Find gives up its words. */
+@container (width < 58rem) {
+  h1 {
+    font-size: var(--font-heading);
+  }
 }
 
-.lens select {
-  min-block-size: var(--touch-target);
-  padding-inline: var(--space-s);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
+@container (width < 64rem) {
+  .find kbd {
+    display: none;
+  }
+
+  .find span {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+  }
+
+  .find {
+    padding: 0;
+  }
 }
 
 @media (width < 768px) {
@@ -140,29 +141,54 @@ aside {
     grid-template-rows: 1fr auto;
   }
 
-  nav {
-    position: sticky;
+  .rail {
     order: 1;
-    inset-block-end: 0;
+    z-index: 1;
+    inset-block: auto 0;
+    overflow: visible;
+    block-size: auto;
+    padding: var(--space-xs);
     border-block-start: 1px solid var(--color-border);
-    border-inline-end: 0;
-  }
-
-  ul {
-    position: static;
-    flex-direction: row;
-    justify-content: space-around;
-  }
-
-  li {
-    flex: 1;
-  }
-
-  nav a {
-    min-inline-size: 0;
   }
 
   main {
-    padding: var(--space-l);
+    padding: var(--space-m) var(--space-l) var(--space-l);
+  }
+
+  h1 {
+    font-size: var(--font-heading);
+  }
+
+  header {
+    gap: var(--space-s);
+  }
+
+  /* The day or the view, and Find. */
+  .title {
+    flex: 1 1 calc(100% - 4rem);
+  }
+
+  .find {
+    order: 1;
+  }
+
+  /* Then the line to type into and what can be added, then how the host is and the rest. */
+  app-quick-capture {
+    order: 2;
+    flex: 1 1 12rem;
+  }
+
+  .plan {
+    order: 3;
+  }
+
+  app-host-indicator {
+    order: 4;
+    flex: 1 1 auto;
+  }
+
+  .tools {
+    order: 5;
+    margin-inline-start: auto;
   }
 }

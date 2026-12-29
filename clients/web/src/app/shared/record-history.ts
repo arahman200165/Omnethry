@@ -27,15 +27,6 @@ import { HistoryList } from './history-list';
       }
     </details>
   `,
-  styles: `
-    summary {
-      min-block-size: var(--touch-target);
-      display: flex;
-      align-items: center;
-      cursor: pointer;
-      font-weight: 600;
-    }
-  `,
 })
 export class RecordHistory {
   readonly recordId = input.required<string>();

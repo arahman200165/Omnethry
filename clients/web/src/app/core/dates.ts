@@ -69,6 +69,23 @@ export class Dates {
     }).format(new Date(`${date}T00:00:00Z`));
   }
 
+  /** A civil date in a few characters, such as "24 Dec", with the year when it is not this one. */
+  short(date: string): string {
+    const year = date.slice(0, 4) === this.today().slice(0, 4) ? undefined : 'numeric';
+    return this.civil(date, { day: 'numeric', month: 'short', year });
+  }
+
+  /** The day of the week, in full or abbreviated. */
+  weekday(date: string, length: 'long' | 'short' = 'long'): string {
+    return this.civil(date, { weekday: length });
+  }
+
+  private civil(date: string, options: Intl.DateTimeFormatOptions): string {
+    return new Intl.DateTimeFormat(this.preferences.view()?.values.region, { ...options, timeZone: 'UTC' }).format(
+      new Date(`${date}T00:00:00Z`),
+    );
+  }
+
   /** How long ago, roughly. */
   age(instant: string, now = Date.now()): string {
     const seconds = Math.round((new Date(instant).getTime() - now) / 1000);

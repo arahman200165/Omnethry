@@ -7,4 +7,6 @@ export interface PageData {
   noticeKey?: MessageKey;
   /** Whether the view can select something to show beside the work area. */
   inspector?: boolean;
+  /** The pane appears only once something is selected, and leaves the whole width until then. */
+  paneOnDemand?: boolean;
 }

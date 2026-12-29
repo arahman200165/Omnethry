@@ -194,7 +194,10 @@ test('gathers work into a project, keeps its order and ends it deliberately', as
 
   await page.goto('/library/projects');
   await look(page, 'projects');
-  await page.getByRole('link', { name: /Synthetic window/ }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Synthetic window/ })
+    .click();
   await projectStatus(page).selectOption('completed');
   const ending = page.getByRole('dialog', { name: 'What should happen to its open tasks?' });
   await expectNoViolations(page, 'ending a project');
@@ -210,8 +213,11 @@ test('gathers work into a project, keeps its order and ends it deliberately', as
   await expect(members(page)).toHaveCount(0);
 
   await page.goto('/library/projects');
-  await expect(page.getByRole('link', { name: /Synthetic window/ })).toHaveCount(0);
-  await page.getByRole('link', { name: /Synthetic later/ }).click();
+  await expect(page.getByRole('main').getByRole('link', { name: /Synthetic window/ })).toHaveCount(0);
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Synthetic later/ })
+    .click();
   await expect(members(page)).toHaveCount(2);
 
   // Putting a project away asks the same.

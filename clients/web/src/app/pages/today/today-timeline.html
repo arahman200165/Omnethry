@@ -1,0 +1,37 @@
+@if (next(); as next) {
+<p class="next">{{ 'today.nextAt' | t: { title: next.item.title, time: next.time } }}</p>
+}
+<div class="day" [class.crowded]="crowded()">
+  @if (marks().length) {
+  <ol class="labels" [style.--lanes]="laneCount()">
+    @for (mark of marks(); track mark.item.recordId + mark.item.kind + mark.item.at) {
+    <li [style.--at.%]="mark.at" [style.--lane]="mark.lane" [attr.data-hue]="mark.hue">
+      <a [routerLink]="[]" [queryParams]="{ item: mark.item.recordId }" queryParamsHandling="merge">
+        <i class="dot" aria-hidden="true"></i>
+        <strong dir="auto">{{ mark.item.title }}</strong>
+        <span>{{ $any('today.timeline.' + mark.item.kind) | t }} {{ mark.time }}</span>
+      </a>
+    </li>
+    }
+  </ol>
+  } @else {
+  <p class="quiet">{{ 'today.nothingTimed' | t }}</p>
+  }
+  <div class="scale" aria-hidden="true">
+    <div class="track">
+      @for (mark of marks(); track mark.item.recordId + mark.item.kind + mark.item.at) {
+      <i class="mark" [attr.data-hue]="mark.hue" [style.--at.%]="mark.at"></i>
+      }
+    </div>
+    @for (tick of ticks(); track tick.at) {
+    <span class="tick-label" [style.--at.%]="tick.at">{{ tick.label }}</span>
+    } @if (now(); as now) {
+    <span class="now" [style.--at.%]="position(now.minute)">
+      <b>{{ now.label }}</b>
+    </span>
+    }
+  </div>
+  @if (now(); as now) {
+  <p class="visually-hidden">{{ 'today.now' | t: { time: now.label } }}</p>
+  }
+</div>

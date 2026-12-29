@@ -2,7 +2,8 @@ import { ended, projectStates, type ProjectInfo, type ProjectMember } from '@omn
 import { fontSize, spacing, touchTarget } from '@omnethry/design';
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { useDevice, useFollow } from '../device/context';
 import { describe } from '../errors';
 import { useOwner } from '../format';

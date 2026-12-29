@@ -1,155 +1,51 @@
-:host {
-  display: grid;
-  gap: var(--space-m);
-  max-inline-size: 48rem;
-}
-
-p {
-  margin: 0;
-}
-
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 h2 {
-  margin: 0;
   font-size: var(--font-small);
-}
-
-.lens {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-s);
-}
-
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-s);
-}
-
-.tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--touch-target);
-  padding-inline: var(--space-m);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.tabs a.active {
-  border-color: var(--color-border-strong);
-  background: var(--color-surface-raised);
-  font-weight: 600;
-}
-
-.bulk {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-m);
-}
-
-.check input {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-
-.records li {
-  display: flex;
-  gap: var(--space-s);
-  border-block-end: 1px solid var(--color-border);
-}
-
-.records li.current {
-  background: var(--color-surface-raised);
-}
-
-.records app-menu-button {
-  align-self: center;
-}
-
-.records .check {
-  justify-content: center;
-  min-inline-size: var(--touch-target);
-}
-
-.records a {
-  display: grid;
-  flex: 1;
-  gap: var(--space-xs);
-  min-inline-size: 0;
-  padding: var(--space-s);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.records strong,
-.excerpt {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.excerpt,
-.meta {
-  color: var(--color-text-muted);
-  font-size: var(--font-small);
-}
-
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-s);
-}
-
-.badge {
-  padding-inline: var(--space-s);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-}
-
-.previewed {
-  overflow: auto;
-  max-block-size: 12rem;
-
-  /* Each title reads in its own direction, so both sides leave room for a marker. */
-  padding-inline: var(--space-l);
-  list-style: disc;
-}
-
-:host > .button {
-  justify-self: start;
 }
 
 .notice ul {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-s);
+  margin: var(--space-s) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* A record with a picture keeps its words in one column and the picture beside them. */
-.records a:has(.thumbnail) {
-  grid-template-columns: minmax(0, 1fr) auto;
+.bulk {
+  min-block-size: var(--touch-target);
+  padding-inline: var(--space-l);
 }
 
-.records a:has(.thumbnail) > :not(.thumbnail) {
-  grid-column: 1;
+.records .check {
+  justify-content: center;
 }
 
-.thumbnail {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-  align-self: center;
-  inline-size: 3rem;
-  block-size: 3rem;
-  object-fit: contain;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+.row-link {
+  flex-wrap: nowrap;
+}
+
+.row-title {
+  display: grid;
+  flex: 1;
+}
+
+.row-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-meta {
+  justify-content: end;
+}
+
+@media (width < 768px) {
+  .row-link {
+    flex-wrap: wrap;
+  }
+
+  .row-meta {
+    flex-basis: 100%;
+    justify-content: start;
+  }
 }

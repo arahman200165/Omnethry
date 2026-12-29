@@ -5,7 +5,8 @@
 <app-form-message [message]="failure" />
 <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
 } @if (record(); as record) {
-<div class="heading">
+<div class="toolbar heading" [attr.data-hue]="hueOf(record.id)">
+  <i class="dot" aria-hidden="true"></i>
   <h2 dir="auto">{{ record.title }}</h2>
   @if (record.trashedAt) {
   <span class="badge">{{ 'record.trashedState' | t }}</span>
@@ -25,6 +26,7 @@
 
 @if (project(); as project) {
 <app-project-panel
+  class="panel"
   [recordId]="record.id"
   [revision]="+record.revision"
   [project]="project"
@@ -34,15 +36,15 @@
 />
 }
 
-<section aria-labelledby="description-title">
+<section class="panel" aria-labelledby="description-title">
   <h3 id="description-title">{{ 'task.description' | t }}</h3>
   @if (record.note?.body) {
-  <app-markdown class="preview" [body]="record.note!.body" [links]="record.links.outgoing" />
+  <app-markdown class="written" [body]="record.note!.body" [links]="record.links.outgoing" />
   }
   <a class="button" [routerLink]="['/notes', record.id]">{{ 'task.descriptionEdit' | t }}</a>
 </section>
 
-<section aria-labelledby="items-title">
+<section class="panel" aria-labelledby="items-title">
   <h3 id="items-title">{{ 'project.items' | t }}</h3>
   @if (!record.trashedAt && !record.archivedAt && project()?.status !== 'completed' && project()?.status !==
   'cancelled') {
@@ -57,22 +59,26 @@
   } @if (members(); as members) { @if (members.length === 0) {
   <p>{{ 'project.itemsEmpty' | t }}</p>
   } @else {
-  <ul class="members" cdkDropList (cdkDropListDropped)="dropped($event)">
+  <ul class="rows members" cdkDropList (cdkDropListDropped)="dropped($event)">
     @for (member of members; track member.id; let index = $index; let last = $last) {
     <li cdkDrag [class.current]="selection.id() === member.id" (contextmenu)="recordMenu.open(member.id, $event)">
       <span class="handle" cdkDragHandle aria-hidden="true" [title]="'project.drag' | t: { title: member.title }">
         ⠿
       </span>
       <a
+        class="row-link"
         [routerLink]="[]"
         [queryParams]="{ item: member.id }"
         queryParamsHandling="merge"
         [attr.aria-current]="selection.id() === member.id ? 'true' : null"
       >
-        <strong dir="auto" [class.done]="member.status === 'done' || member.status === 'cancelled'"
-          >{{ member.title }}</strong
+        <span
+          class="row-title"
+          dir="auto"
+          [class.done-title]="member.status === 'done' || member.status === 'cancelled'"
+          >{{ member.title }}</span
         >
-        <span class="meta">
+        <span class="row-meta">
           @if (member.kind !== 'task') {
           <span class="badge">{{ kind(member.kind) | t }}</span>
           } @if (member.archived) {
@@ -83,30 +89,30 @@
       </a>
       <button
         type="button"
-        class="button"
+        class="button quiet icon small"
         [disabled]="busy() || index === 0"
         [attr.aria-label]="'project.moveUp' | t: { title: member.title }"
         (click)="move(index, index - 1)"
       >
-        ↑
+        <app-icon name="up" />
       </button>
       <button
         type="button"
-        class="button"
+        class="button quiet icon small"
         [disabled]="busy() || last"
         [attr.aria-label]="'project.moveDown' | t: { title: member.title }"
         (click)="move(index, index + 2)"
       >
-        ↓
+        <app-icon name="down" />
       </button>
       <button
         type="button"
-        class="button"
+        class="button quiet icon small"
         [disabled]="busy()"
         [attr.aria-label]="'project.removeNamed' | t: { title: member.title }"
         (click)="remove(member)"
       >
-        ×
+        <app-icon name="close" />
       </button>
       <app-menu-button [recordId]="member.id" [title]="member.title" />
     </li>

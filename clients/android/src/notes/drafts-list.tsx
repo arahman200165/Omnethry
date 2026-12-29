@@ -2,7 +2,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../text';
 import { useDevice } from '../device/context';
 import { t } from '../i18n';
 import { useTheme } from '../theme';

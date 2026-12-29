@@ -2,7 +2,8 @@
 import { parseMarkdown, type Block, type Inline } from '@omnethry/contracts/markdown';
 import { fontSize, radius, spacing } from '@omnethry/design';
 import { useMemo, type ReactNode } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { t } from '../i18n';
 import type { LinkInfo } from '../records/api';
 import { linkTitle } from '../records/links-panel';

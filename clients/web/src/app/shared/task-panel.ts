@@ -10,6 +10,7 @@ import {
 } from '@omnethry/contracts/planning';
 import { RecordPlanning, taskFields } from '@omnethry/contracts/today';
 import { Dates } from '../core/dates';
+import { Icon } from '../shell/icon';
 import { TranslatePipe } from '../core/i18n';
 import { estimateText, statusKey } from '../core/planning';
 import { PlanningChanges, TaskFields } from '../core/planning-changes';
@@ -21,7 +22,7 @@ import { NewTaskDialog } from './new-task-dialog';
 /** A task's state, what it is planned by and its checklist. */
 @Component({
   selector: 'app-task-panel',
-  imports: [DueFields, NewTaskDialog, TranslatePipe],
+  imports: [Icon, DueFields, NewTaskDialog, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="task-heading">
@@ -38,27 +39,27 @@ import { NewTaskDialog } from './new-task-dialog';
       @if (!readOnly()) {
         <div class="actions" role="group" [attr.aria-label]="'task.status' | t">
           @if (done()) {
-            <button type="button" class="button" [disabled]="busy()" (click)="to('open')">
+            <button type="button" class="button small" [disabled]="busy()" (click)="to('open')">
               {{ 'task.reopen' | t }}
             </button>
           } @else {
-            <button type="button" class="button primary" [disabled]="busy()" (click)="to('done')">
+            <button type="button" class="button small primary" [disabled]="busy()" (click)="to('done')">
               {{ 'task.complete' | t }}
             </button>
             @if (task().status !== 'doing') {
-              <button type="button" class="button" [disabled]="busy()" (click)="to('doing')">
+              <button type="button" class="button small" [disabled]="busy()" (click)="to('doing')">
                 {{ 'task.start' | t }}
               </button>
             }
             @if (task().status !== 'open') {
-              <button type="button" class="button" [disabled]="busy()" (click)="to('open')">
+              <button type="button" class="button small" [disabled]="busy()" (click)="to('open')">
                 {{ 'task.stop' | t }}
               </button>
             }
-            <button type="button" class="button" [disabled]="busy()" (click)="to('waiting')">
+            <button type="button" class="button small" [disabled]="busy()" (click)="to('waiting')">
               {{ (task().status === 'waiting' ? 'task.waitingChange' : 'task.wait') | t }}
             </button>
-            <button type="button" class="button" [disabled]="busy()" (click)="to('cancelled')">
+            <button type="button" class="button small" [disabled]="busy()" (click)="to('cancelled')">
               {{ 'task.cancel' | t }}
             </button>
           }
@@ -124,7 +125,7 @@ import { NewTaskDialog } from './new-task-dialog';
               @for (minutes of presets; track minutes) {
                 <button
                   type="button"
-                  class="button preset"
+                  class="button small preset"
                   [attr.aria-pressed]="task().estimateMinutes === minutes"
                   [disabled]="busy()"
                   (click)="set({ estimateMinutes: task().estimateMinutes === minutes ? null : minutes })"
@@ -167,30 +168,30 @@ import { NewTaskDialog } from './new-task-dialog';
               @if (!readOnly()) {
                 <button
                   type="button"
-                  class="button"
+                  class="button small quiet icon"
                   [disabled]="busy() || index === 0"
                   [attr.aria-label]="'task.itemUp' | t: { text: item.text }"
                   (click)="move(index, index - 1)"
                 >
-                  ↑
+                  <app-icon name="up" />
                 </button>
                 <button
                   type="button"
-                  class="button"
+                  class="button small quiet icon"
                   [disabled]="busy() || last"
                   [attr.aria-label]="'task.itemDown' | t: { text: item.text }"
                   (click)="move(index, index + 2)"
                 >
-                  ↓
+                  <app-icon name="down" />
                 </button>
                 <button
                   type="button"
-                  class="button"
+                  class="button small quiet icon"
                   [disabled]="busy()"
                   [attr.aria-label]="'task.itemRemove' | t: { text: item.text }"
                   (click)="remove(item)"
                 >
-                  ×
+                  <app-icon name="close" />
                 </button>
               }
             </li>
@@ -207,12 +208,12 @@ import { NewTaskDialog } from './new-task-dialog';
             [attr.aria-label]="'task.itemAdd' | t"
             [placeholder]="'task.itemAdd' | t"
           />
-          <button type="submit" class="button" [disabled]="busy()">{{ 'task.itemAddShort' | t }}</button>
+          <button type="submit" class="button small" [disabled]="busy()">{{ 'task.itemAddShort' | t }}</button>
         </form>
       }
 
       @if (!readOnly()) {
-        <button type="button" class="button start" aria-haspopup="dialog" (click)="linking.set(true)">
+        <button type="button" class="button small start" aria-haspopup="dialog" (click)="linking.set(true)">
           {{ 'task.linked' | t }}
         </button>
       }
@@ -226,11 +227,12 @@ import { NewTaskDialog } from './new-task-dialog';
     section,
     .fields {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--space-m);
     }
 
     .fields {
-      grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
       align-items: start;
     }
 
@@ -240,8 +242,7 @@ import { NewTaskDialog } from './new-task-dialog';
     }
 
     h3 {
-      font-size: var(--font-small);
-      color: var(--color-text-muted);
+      font-size: var(--font-body);
     }
 
     .status {
@@ -253,15 +254,6 @@ import { NewTaskDialog } from './new-task-dialog';
 
     .estimate {
       grid-column: 1 / -1;
-    }
-
-    .preset {
-      font-size: var(--font-small);
-    }
-
-    [aria-pressed='true'] {
-      background: var(--color-surface-hover);
-      font-weight: 600;
     }
 
     ul {
@@ -279,22 +271,10 @@ import { NewTaskDialog } from './new-task-dialog';
       gap: var(--space-xs);
     }
 
-    li .check input {
-      inline-size: 1.25rem;
-      block-size: 1.25rem;
-    }
-
     .text,
     .add input {
       flex: 1;
       min-inline-size: 0;
-      min-block-size: var(--touch-target);
-      padding-inline: var(--space-s);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-control);
-      background: var(--color-surface);
-      color: var(--color-text);
-      font: inherit;
     }
 
     .text.done {

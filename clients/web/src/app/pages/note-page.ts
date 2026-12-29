@@ -66,6 +66,7 @@ interface Spot {
 /** One note, written and read. It saves as the owner types and never drops what they typed. */
 @Component({
   selector: 'app-note-page',
+  host: { class: 'page' },
   imports: [
     CompareView,
     FormMessage,

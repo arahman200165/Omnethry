@@ -78,7 +78,6 @@ interface Day {
   `,
   styles: `
     h2 {
-      margin: 0;
       font-size: var(--font-title);
     }
 
@@ -100,14 +99,8 @@ interface Day {
       min-inline-size: 9rem;
     }
 
-    input[type='time'] {
-      min-block-size: var(--touch-target);
-      padding-inline: var(--space-s);
-      border: 1px solid var(--color-border-strong);
-      border-radius: var(--radius-control);
-      background: var(--color-surface);
-      color: var(--color-text);
-      font: inherit;
+    .field {
+      max-inline-size: 16rem;
     }
   `,
 })

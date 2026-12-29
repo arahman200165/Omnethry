@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { todayHeading } from '../owner.ts';
 
 const views = [
   '/today',
@@ -30,7 +31,7 @@ test('walks the skeleton from browser to database', async ({ page }) => {
   await expect(hostStatus(page)).toHaveText('Host ready');
   for (const name of ['Inbox', 'Library', 'More', 'Today']) {
     await nav(page).getByRole('link', { name }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name === 'Today' ? todayHeading : name);
   }
   expect(problems).toEqual([]);
 });

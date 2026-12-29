@@ -24,7 +24,7 @@ import { ReminderForm } from './reminder-form';
               @if (!readOnly()) {
                 <button
                   type="button"
-                  class="button"
+                  class="button small"
                   [disabled]="busy()"
                   [attr.aria-label]="'reminder.removeNamed' | t: { when: describe(reminder) }"
                   (click)="remove(reminder.id)"
@@ -40,7 +40,7 @@ import { ReminderForm } from './reminder-form';
         @if (adding()) {
           <app-reminder-form [dated]="dated()" [busy]="busy()" (added)="add($event)" />
         }
-        <button type="button" class="button" [attr.aria-expanded]="adding()" (click)="adding.set(!adding())">
+        <button type="button" class="button small" [attr.aria-expanded]="adding()" (click)="adding.set(!adding())">
           {{ 'menu.remind' | t }}
         </button>
       }

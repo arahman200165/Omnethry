@@ -18,6 +18,7 @@ import { HistoryList } from '../shared/history-list';
 /** Everything that happened to any record, with filters by day, kind, action and device. */
 @Component({
   selector: 'app-activity-page',
+  host: { class: 'page narrow' },
   imports: [FormMessage, HistoryList, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -76,9 +77,9 @@ import { HistoryList } from '../shared/history-list';
     }
     @if (entries(); as entries) {
       @if (entries.length === 0) {
-        <p>{{ 'activity.empty' | t }}</p>
+        <p class="panel hint">{{ 'activity.empty' | t }}</p>
       } @else {
-        <app-history-list [entries]="entries" />
+        <app-history-list class="panel list" [entries]="entries" />
         @if (cursor()) {
           <button type="button" class="button" [disabled]="busy()" (click)="more()">{{ 'list.loadMore' | t }}</button>
         }
@@ -88,14 +89,9 @@ import { HistoryList } from '../shared/history-list';
     }
   `,
   styles: `
-    :host {
-      display: grid;
-      gap: var(--space-l);
-    }
-
     .filters {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
       gap: var(--space-m);
     }
   `,

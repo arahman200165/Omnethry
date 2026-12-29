@@ -2,6 +2,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/d
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { hueOf } from '@omnethry/design';
 import { ProjectInfo, ProjectMember } from '@omnethry/contracts/planning';
 import { map } from 'rxjs';
 import { ApiError, describe, Message } from '../core/api';
@@ -12,6 +13,7 @@ import { PlanningChanges } from '../core/planning-changes';
 import { kindKey, LookupItem, RecordDetail, Records } from '../core/records';
 import { RecordMenu } from '../core/record-menu';
 import { MenuButton } from '../shared/menu-button';
+import { Icon } from '../shell/icon';
 import { Selection } from '../core/selection';
 import { Triage } from '../core/triage';
 import { FormMessage } from '../shared/form-message';
@@ -25,7 +27,9 @@ import { TaskFacts } from '../shared/task-facts';
 /** One project: what it is for, and what is in it, in the owner's order. */
 @Component({
   selector: 'app-project-page',
+  host: { class: 'page' },
   imports: [
+    Icon,
     MenuButton,
     CdkDrag,
     CdkDragHandle,
@@ -49,6 +53,7 @@ export class ProjectPage {
   private readonly planning = inject(Planning);
   private readonly changes = inject(PlanningChanges);
   private readonly triage = inject(Triage);
+  protected readonly hueOf = hueOf;
   protected readonly selection = inject(Selection);
   protected readonly recordMenu = inject(RecordMenu);
   protected readonly kind = kindKey;

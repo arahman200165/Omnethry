@@ -1,23 +1,50 @@
-:host {
+.tiles {
   display: grid;
-  gap: var(--space-l);
-  max-inline-size: 32rem;
-}
-
-ul {
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  gap: var(--space-s);
   margin: 0;
-  padding-block: var(--space-s);
+  padding: 0;
   list-style: none;
 }
 
-a,
-label {
+a {
   display: flex;
   align-items: center;
   gap: var(--space-m);
-  min-block-size: var(--touch-target);
+  min-block-size: 4rem;
+  padding: var(--space-m);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--family-heading);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a:hover {
+  background: var(--color-surface-raised);
 }
 
 fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-xl);
   margin: 0;
+}
+
+legend {
+  float: inline-start;
+  inline-size: 100%;
+  padding: 0;
+  font-family: var(--family-heading);
+  font-size: var(--font-title);
+  font-weight: 600;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-block-size: var(--touch-target);
 }

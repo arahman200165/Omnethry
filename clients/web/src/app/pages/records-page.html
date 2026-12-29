@@ -35,7 +35,7 @@
   </ul>
 </section>
 } @if (!inbox && lenses.selected()) {
-<p class="lens">
+<p class="toolbar">
   {{ 'lens.showing' | t: { lens: lensName() } }}
   <button type="button" class="button" (click)="lenses.select(null)">{{ 'lens.clear' | t }}</button>
 </p>
@@ -46,11 +46,11 @@
   <button type="button" class="button" (click)="list.reload()">{{ 'common.retry' | t }}</button>
 </div>
 } @if (items.length === 0) {
-<p>{{ emptyText() }}</p>
+<p class="panel hint">{{ emptyText() }}</p>
 } @else { @if (trash && due() > 0) {
 <p class="notice">{{ 'trash.due' | t: { count: due() } }}</p>
 }
-<div class="bulk">
+<div class="toolbar bulk">
   <label class="check">
     <input #all type="checkbox" [checked]="allChecked()" (change)="toggleAll(all.checked)" />
     {{ 'list.selectAll' | t }}
@@ -81,7 +81,7 @@
   }
 </div>
 
-<ul class="records">
+<ul class="panel list rows records">
   @for (item of items; track item.id) {
   <li [class.current]="selection.id() === item.id" (contextmenu)="recordMenu.open(item.id, $event)">
     <label class="check">
@@ -94,19 +94,24 @@
       />
     </label>
     <a
+      class="row-link"
       [routerLink]="[]"
       [queryParams]="{ item: item.id }"
       queryParamsHandling="merge"
       [attr.aria-current]="selection.id() === item.id ? 'true' : null"
     >
       @if (item.thumbnail) {
-      <img class="thumbnail" [src]="'/api/v1/attachments/' + item.thumbnail + '/preview'" alt="" loading="lazy" />
+      <img class="kind thumbnail" [src]="'/api/v1/attachments/' + item.thumbnail + '/preview'" alt="" loading="lazy" />
+      } @else {
+      <span class="kind" [attr.data-hue]="hueOf(item.id)"><app-icon [name]="icon(item)" /></span>
       }
-      <strong dir="auto">{{ item.title }}</strong>
-      @if (excerpt(item); as excerpt) {
-      <span class="excerpt" dir="auto">{{ excerpt }}</span>
-      }
-      <span class="meta">
+      <span class="row-title">
+        <strong dir="auto">{{ item.title }}</strong>
+        @if (excerpt(item); as excerpt) {
+        <span class="excerpt" dir="auto">{{ excerpt }}</span>
+        }
+      </span>
+      <span class="row-meta">
         @if (item.kind !== 'capture') {
         <span class="badge">{{ kind(item.kind) | t }}</span>
         } @if (mark(item.sensitivity); as mark) {

@@ -20,7 +20,7 @@ const tabs: { path: string; label: MessageKey; exact: boolean }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav [attr.aria-label]="'library.views' | t">
-      <ul>
+      <ul class="tabs">
         @for (tab of tabs; track tab.path) {
           <li>
             <a
@@ -42,33 +42,6 @@ const tabs: { path: string; label: MessageKey; exact: boolean }[] = [
         }
       </ul>
     </nav>
-  `,
-  styles: `
-    ul {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-s);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: var(--touch-target);
-      padding-inline: var(--space-m);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-control);
-      color: var(--color-text);
-      text-decoration: none;
-    }
-
-    a.active {
-      border-color: var(--color-border-strong);
-      background: var(--color-surface-raised);
-      font-weight: 600;
-    }
   `,
 })
 export class LibraryTabs {

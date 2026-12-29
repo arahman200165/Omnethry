@@ -9,7 +9,7 @@ import { t } from './i18n';
 import { DraftsList } from './notes/drafts-list';
 import { QueueList } from './queue/queue-list';
 import { useTheme } from './theme';
-import { Body, Button, Code, Field, Panel, Screen, styles } from './ui';
+import { Body, Button, Code, Field, Panel, Screen, styles, Wordmark } from './ui';
 
 const phoneName = () => String((Platform.constants as { Model?: string } | undefined)?.Model ?? '').slice(0, 60);
 
@@ -66,6 +66,7 @@ export function PairScreen() {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.canvas }]}>
       <Screen>
+        <Wordmark />
         {step.name === 'start' && ended?.how === 'revoked' && (
           <Panel>
             <Body>{t('phone.pair.revoked')}</Body>

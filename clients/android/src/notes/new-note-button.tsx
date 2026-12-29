@@ -4,11 +4,11 @@ import { native } from '../device/native';
 import { t } from '../i18n';
 import { tagsForNew, useLens } from '../records/lens';
 import { useChange } from '../records/use-change';
-import { Body, Button } from '../ui';
+import { Body, Button, Choice } from '../ui';
 import { noteSessions } from './sessions';
 
 /** Starts a note. It is created on the computer as soon as something is typed, so it needs one. */
-export function NewNoteButton({ onStarted }: { onStarted?: () => void }) {
+export function NewNoteButton({ onStarted, asChoice }: { onStarted?: () => void; asChoice?: boolean }) {
   const { link, host } = useDevice();
   const router = useRouter();
   const { lens } = useLens();
@@ -26,7 +26,11 @@ export function NewNoteButton({ onStarted }: { onStarted?: () => void }) {
 
   return (
     <>
-      <Button label={t('note.new')} disabled={offline || busy || !link} onPress={start} />
+      {asChoice ? (
+        <Choice label={t('note.new')} hue="amber" disabled={offline || busy || !link} onPress={start} />
+      ) : (
+        <Button label={t('note.new')} disabled={offline || busy || !link} onPress={start} />
+      )}
       {offline && <Body muted>{t('note.needsConnection')}</Body>}
       {error ? <Body error>{error}</Body> : null}
     </>

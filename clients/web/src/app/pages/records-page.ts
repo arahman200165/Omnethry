@@ -2,7 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { breakpoints, MessageKey } from '@omnethry/design';
+import { breakpoints, hueOf, MessageKey } from '@omnethry/design';
 import { NoteDraft } from '@omnethry/contracts/note-sync';
 import { map } from 'rxjs';
 import { Dates } from '../core/dates';
@@ -15,6 +15,7 @@ import {
   bulkLimit,
   kindKey,
   ListName,
+  recordIcon,
   Records,
   RecordSummary,
   sensitivityKey,
@@ -33,6 +34,7 @@ import { DeferChoice } from '../shared/defer-choice';
 import { LibraryTabs } from '../shared/library-tabs';
 import { FormMessage } from '../shared/form-message';
 import { Modal } from '../shared/modal';
+import { Icon } from '../shell/icon';
 
 interface Tab {
   path: string;
@@ -71,7 +73,18 @@ const previewKeys = {
 /** One list of records: the Inbox and what it deferred, or the Library and what left it. */
 @Component({
   selector: 'app-records-page',
-  imports: [DeferChoice, FormMessage, LibraryTabs, MenuButton, Modal, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [
+    DeferChoice,
+    FormMessage,
+    Icon,
+    LibraryTabs,
+    MenuButton,
+    Modal,
+    RouterLink,
+    RouterLinkActive,
+    TranslatePipe,
+  ],
+  host: { class: 'page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './records-page.html',
   styleUrl: './records-page.css',
@@ -95,6 +108,8 @@ export class RecordsPage {
   protected readonly name = inject(ActivatedRoute).snapshot.data['list'] as ListName;
   protected readonly inbox = this.name === 'inbox' || this.name === 'deferred';
   protected readonly tabs = inboxTabs;
+  protected readonly hueOf = hueOf;
+  protected readonly icon = recordIcon;
   private readonly purging = inject(Purging);
   /** In the trash the one thing done to several is deleting them for good. */
   protected readonly trash = this.name === 'trash';

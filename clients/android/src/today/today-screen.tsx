@@ -1,21 +1,22 @@
-import { finished, type TaskState } from '@omnethry/contracts/planning';
 import { commitmentLimit, type TodayTask, type TodayView } from '@omnethry/contracts/today';
-import { spacing, touchTarget } from '@omnethry/design';
+import { fontSize, radius, rowHue, spacing, touchTarget } from '@omnethry/design';
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFormat, useOwner } from '../format';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useFormat } from '../format';
 import { t } from '../i18n';
-import { addDays, day, isDate, timeOf } from '../records/dates';
-import { usePlanningChanges } from '../records/planning-changes';
-import { estimateText, factsLine } from '../records/planning-text';
-import { useRecordMenu } from '../records/record-menu';
+import { addDays, isDate } from '../records/dates';
+import { estimateText } from '../records/planning-text';
 import { UndoBar } from '../records/triage';
+import { Text, type } from '../text';
 import { useTheme } from '../theme';
-import { Body, Button, Field, Panel, Screen, styles } from '../ui';
+import { Body, Button, Field, IconButton, Panel, Screen, styles } from '../ui';
+import { ComingUp } from './coming-up';
+import { DayTrack } from './day-track';
 import { DueList } from './due-list';
 import { RemovedNotice, TrashCard } from './purge-notices';
-import { useTodayChanges } from './today-changes';
+import { CommitmentCard, TaskRow } from './task-cards';
+import { TodayHeader } from './today-header';
 import { useToday } from './use-today';
 
 /** One day: what was committed to, what else is due, and how much room there is. */
@@ -27,12 +28,13 @@ export function TodayScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
+      <TodayHeader date={view?.date} today={view?.today}>
+        {view && <Days view={view} chosen={date !== null} show={setDate} />}
+      </TodayHeader>
       <UndoBar />
       <Screen>
-        <Body muted>{t('today.noBackup')}</Body>
         <RemovedNotice />
         {date === null && <TrashCard read={view?.generatedAt} />}
-        {view && <Days view={view} chosen={date !== null} show={setDate} />}
         {stale && view && (
           <Stale at={view.generatedAt} offline={today.offline} error={today.error} retry={today.reload} />
         )}
@@ -45,6 +47,7 @@ export function TodayScreen() {
           </Panel>
         )}
         {view && <Day view={view} disabled={stale} changed={today.reload} />}
+        <Body muted>{t('today.noBackup')}</Body>
       </Screen>
     </View>
   );
@@ -65,7 +68,6 @@ function Stale({ at, offline, error, retry }: { at: string; offline: boolean; er
 
 /** Moving between days: a step at a time, or to a typed date. */
 function Days({ view, chosen, show }: { view: TodayView; chosen: boolean; show: (date: string | null) => void }) {
-  const owner = useOwner();
   const [typed, setTyped] = useState<string | null>(null);
   const go = (date: string) => {
     setTyped(null);
@@ -73,15 +75,15 @@ function Days({ view, chosen, show }: { view: TodayView; chosen: boolean; show: 
   };
 
   return (
-    <Panel title={day(view.date, owner?.region)}>
-      <View style={styles.actions}>
-        <Button label="‹" accessibilityLabel={t('today.previous')} onPress={() => go(addDays(view.date, -1))} />
-        <Button label="›" accessibilityLabel={t('today.next')} onPress={() => go(addDays(view.date, 1))} />
+    <>
+      <View style={own.steps}>
         {chosen && <Button label={t('nav.today')} onPress={() => go(view.today)} />}
         {typed === null && <Button label={t('today.chooseDay')} onPress={() => setTyped('')} />}
+        <IconButton icon="left" label={t('today.previous')} onPress={() => go(addDays(view.date, -1))} />
+        <IconButton icon="right" label={t('today.next')} onPress={() => go(addDays(view.date, 1))} />
       </View>
       {typed !== null && (
-        <>
+        <View style={own.days}>
           <Field
             label={t('today.date')}
             value={typed}
@@ -91,22 +93,21 @@ function Days({ view, chosen, show }: { view: TodayView; chosen: boolean; show: 
             placeholder={t('phone.task.datePlaceholder')}
           />
           <Button label={t('phone.today.showDay')} disabled={!isDate(typed.trim())} onPress={() => go(typed.trim())} />
-        </>
+        </View>
       )}
-    </Panel>
+    </>
   );
 }
 
 function Day({ view, disabled, changed }: { view: TodayView; disabled: boolean; changed: () => void }) {
   const router = useRouter();
-  const owner = useOwner();
+  const { colors } = useTheme();
   const past = view.date < view.today;
   const slots = Array.from({ length: commitmentLimit }, (_, index) => view.commitments[index] ?? null);
-  const sections = [
+  const planned = [
     { title: t('today.pastDue'), section: view.pastDue },
     { title: t('today.remaining'), section: view.remaining },
     { title: t('today.plannedEarlier'), section: view.plannedEarlier },
-    { title: t('today.completed'), section: view.completed },
   ].filter(({ section }) => Number(section.total) > 0);
   const empty =
     !past &&
@@ -114,24 +115,22 @@ function Day({ view, disabled, changed }: { view: TodayView; disabled: boolean; 
     !view.offerAgain.length &&
     !view.due.length &&
     !view.timeline.length &&
-    !sections.length;
-  const row = (task: TodayTask, pinned: boolean) => (
-    <TaskRow key={task.id} task={task} pinned={pinned} date={view.date} readOnly={disabled || past} changed={changed} />
+    !planned.length &&
+    !Number(view.completed.total);
+  const card = { date: view.date, today: view.today, readOnly: disabled || past, changed };
+  const row = (task: TodayTask) => <TaskRow key={task.id} task={task} {...card} />;
+
+  const section = (title: string, { items, total }: TodayView['remaining']) => (
+    <View key={title}>
+      <Text accessibilityRole="header" style={[own.group, { color: colors.textMuted }]}>
+        {`${title} (${Number(total)})`}
+      </Text>
+      {items.map(row)}
+      {Number(total) > items.length && (
+        <Body muted>{t('phone.today.more', { count: Number(total) - items.length })}</Body>
+      )}
+    </View>
   );
-  const available = view.capacity.availableMinutes;
-  const demand = Number(view.capacity.demandMinutes);
-  const overloaded = available !== null && available !== undefined && demand > Number(available);
-  const time = [
-    available !== null && available !== undefined
-      ? t('today.available', { time: estimateText(Number(available)) })
-      : null,
-    t('today.planned', { time: estimateText(demand) }),
-    Number(view.capacity.unestimated)
-      ? t('phone.today.unestimated', { count: Number(view.capacity.unestimated) })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   return (
     <>
@@ -141,184 +140,125 @@ function Day({ view, disabled, changed }: { view: TodayView; disabled: boolean; 
         </Panel>
       )}
 
-      {!past && (
-        <Panel title={t('today.time')}>
-          <Body>{time}</Body>
-          {overloaded && <Body error>{t('today.overloaded')}</Body>}
-          {Number(view.capacity.overdueMinutes) || Number(view.capacity.overdueUnestimated) ? (
-            <Body muted>
-              {t('today.overdueWork', {
-                time: estimateText(Number(view.capacity.overdueMinutes)),
-                count: Number(view.capacity.overdueUnestimated),
-              })}
-            </Body>
-          ) : null}
-          {!view.capacity.configured && !disabled && (
-            <Button
-              label={t('today.setHours')}
-              onPress={() => router.push('/more/preferences', { withAnchor: true })}
-            />
-          )}
-        </Panel>
-      )}
+      <DayTrack view={view} />
 
-      <Panel title={t('today.commitments')}>
+      <View style={own.cards}>
         {slots.map((task, index) =>
           task ? (
-            row(task, true)
+            <CommitmentCard key={task.id} task={task} {...card} />
           ) : past ? null : (
-            <Body key={index} muted>
-              {t('today.slotFree')}
-            </Body>
+            <View key={index} style={[own.free, { borderColor: colors.borderStrong }]}>
+              <Text style={[own.group, { color: colors.textMuted }]}>{t('today.slotFree')}</Text>
+            </View>
           ),
         )}
         {past && !view.commitments.length && <Body muted>{t('today.noCommitments')}</Body>}
-      </Panel>
+      </View>
 
       {view.offerAgain.length > 0 && (
-        <Panel title={t('today.offerAgain')}>{view.offerAgain.map((task) => row(task, false))}</Panel>
+        <View>
+          <Text accessibilityRole="header" style={[type.heading, own.title, { color: colors.text }]}>
+            {t('today.offerAgain')}
+          </Text>
+          {view.offerAgain.map(row)}
+        </View>
       )}
 
-      {view.timeline.length > 0 && (
-        <Panel title={t('today.timeline')}>
-          {view.timeline.map((item) => (
-            <Line
-              key={`${item.recordId}.${item.kind}.${item.at}`}
-              id={item.recordId}
-              label={`${timeOf(item.at, owner?.timeZone, owner?.region)} · ${item.title}`}
-            >
-              <Body muted>{t(`today.timeline.${item.kind as 'deadline' | 'reminder'}`)}</Body>
-            </Line>
-          ))}
-        </Panel>
+      {(!past || planned.length > 0) && (
+        <View style={own.planned}>
+          {!past && <Capacity view={view} disabled={disabled} />}
+          {planned.map(({ title, section: tasks }) => section(title, tasks))}
+        </View>
       )}
 
-      {sections.map(({ title, section }) => (
-        <Panel key={title} title={`${title} (${Number(section.total)})`}>
-          {section.items.map((task) => row(task, false))}
-          {Number(section.total) > section.items.length && (
-            <Body muted>{t('phone.today.more', { count: Number(section.total) - section.items.length })}</Body>
-          )}
-        </Panel>
-      ))}
+      {Number(view.completed.total) > 0 && section(t('today.completed'), view.completed)}
 
-      {empty && (
-        <Panel>
-          <Body muted>{t('today.empty')}</Body>
-        </Panel>
+      {empty && <Body muted>{t('today.empty')}</Body>}
+
+      {view.date === view.today && !disabled && <ComingUp today={view.today} overdue={Number(view.pastDue.total)} />}
+
+      {!view.capacity.configured && !disabled && !past && (
+        <Button label={t('today.setHours')} onPress={() => router.push('/more/preferences', { withAnchor: true })} />
       )}
-
-      <Button
-        label={t('phone.today.inbox', { count: Number(view.inboxCount) })}
-        onPress={() => router.push('/inbox')}
-      />
     </>
   );
 }
 
-function Line({ id, label, children }: { id: string; label: string; children?: ReactNode }) {
-  const router = useRouter();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push({ pathname: '/record/[id]', params: { id } })}
-      style={own.line}
-    >
-      <Body>{label}</Body>
-      {children}
-    </Pressable>
-  );
-}
-
-function TaskRow({
-  task,
-  pinned,
-  date,
-  readOnly,
-  changed,
-}: {
-  task: TodayTask;
-  pinned: boolean;
-  date: string;
-  readOnly: boolean;
-  changed: () => void;
-}) {
-  const router = useRouter();
+/** How much is planned against the time there is, drawn as one bar of the planned tasks. */
+function Capacity({ view, disabled }: { view: TodayView; disabled: boolean }) {
   const { colors } = useTheme();
-  const owner = useOwner();
-  const planning = usePlanningChanges();
-  const changes = useTodayChanges();
-  const menu = useRecordMenu();
-  const status = task.status as TaskState;
-  const done = finished(status);
-  const facts = factsLine(
-    { ...task, status: status === 'waiting' || status === 'doing' ? status : null, note: task.waitingReason },
-    owner?.region,
-    owner?.timeZone,
+  const { capacity } = view;
+  const available = capacity.availableMinutes;
+  const demand = Number(capacity.demandMinutes);
+  const known = available !== null && available !== undefined;
+  const free = known ? Math.max(0, Number(available) - demand) : 0;
+  const parts = [...view.commitments, ...view.remaining.items].filter(
+    (task) => task.status !== 'done' && task.status !== 'cancelled' && Number(task.estimateMinutes),
   );
-  const busy = planning.busy || changes.busy;
-
-  const pin = async () => {
-    if ((await changes.pin(task.id, date)) === 'full') menu.open(task.id, 'swap', date);
-    changed();
-  };
+  const notes = [
+    Number(capacity.unestimated) ? t('phone.today.unestimated', { count: Number(capacity.unestimated) }) : null,
+    Number(capacity.overdueMinutes) || Number(capacity.overdueUnestimated)
+      ? t('today.overdueWork', {
+          time: estimateText(Number(capacity.overdueMinutes)),
+          count: Number(capacity.overdueUnestimated),
+        })
+      : null,
+  ].filter(Boolean);
 
   return (
-    <View style={styles.field}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={[task.title, facts].filter(Boolean).join('. ')}
-        onPress={() => router.push({ pathname: '/record/[id]', params: { id: task.id } })}
-        onLongPress={readOnly ? undefined : () => menu.open(task.id)}
-        style={own.line}
-      >
-        <Text style={[styles.body, { color: colors.text }, done && own.done]}>{task.title}</Text>
-        {facts ? <Body muted>{facts}</Body> : null}
-      </Pressable>
-      {!readOnly && (
-        <View style={styles.actions}>
-          {task.kind === 'task' && (
-            <Button
-              label={t(done ? 'task.reopen' : 'task.complete')}
-              accessibilityLabel={t(done ? 'task.reopenNamed' : 'task.completeNamed', { title: task.title })}
-              disabled={busy}
-              onPress={() =>
-                void planning
-                  .status(
-                    { id: task.id, revision: Number(task.revision), status, waitingReason: task.waitingReason },
-                    done ? 'open' : 'done',
-                  )
-                  .then(changed)
-              }
-            />
-          )}
-          {pinned ? (
-            <Button
-              label={t('menu.unpin')}
-              accessibilityLabel={t('today.unpinNamed', { title: task.title })}
-              disabled={busy}
-              onPress={() => void changes.unpin(task.id, date).then(changed)}
-            />
-          ) : task.kind === 'task' && !done ? (
-            <Button
-              label={t('today.pin')}
-              accessibilityLabel={t('today.pinNamed', { title: task.title })}
-              disabled={busy}
-              onPress={() => void pin()}
-            />
-          ) : null}
-          <Button
-            label="⋯"
-            accessibilityLabel={t('menu.open', { title: task.title })}
-            onPress={() => menu.open(task.id)}
-          />
+    <View style={own.capacity}>
+      <View style={own.head}>
+        <Text accessibilityRole="header" style={[type.heading, own.title, { color: colors.text }]}>
+          {t('today.plannedTitle')}
+        </Text>
+        <Text style={[own.group, { color: colors.textMuted }]}>
+          {known
+            ? t('today.capacityBar', { planned: estimateText(demand), available: estimateText(Number(available)) })
+            : t('today.planned', { time: estimateText(demand) })}
+        </Text>
+      </View>
+      {(parts.length > 0 || free > 0) && (
+        // The words above and below say the same.
+        <View importantForAccessibility="no-hide-descendants" style={own.bar}>
+          {parts.map((task) => {
+            const hue = rowHue(task);
+            return (
+              <View
+                key={task.id}
+                style={[
+                  own.part,
+                  { flexGrow: Number(task.estimateMinutes), backgroundColor: hue ? colors[hue] : colors.borderStrong },
+                ]}
+              />
+            );
+          })}
+          {free > 0 && <View style={[own.part, own.spare, { flexGrow: free, borderColor: colors.borderStrong }]} />}
         </View>
       )}
+      {known && demand > Number(available) && !disabled && <Body error>{t('today.overloaded')}</Body>}
+      {notes.length > 0 && <Text style={[own.group, { color: colors.textMuted }]}>{notes.join(' · ')}</Text>}
     </View>
   );
 }
 
 const own = StyleSheet.create({
-  line: { minHeight: touchTarget, justifyContent: 'center', gap: spacing.xs },
-  done: { textDecorationLine: 'line-through' },
+  days: { width: '100%', gap: spacing.s },
+  steps: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' },
+  cards: { gap: spacing.s },
+  free: {
+    minHeight: touchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.l,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: radius.card,
+  },
+  planned: { gap: spacing.s },
+  capacity: { gap: spacing.s },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between' },
+  title: { fontSize: fontSize.title },
+  group: { fontSize: fontSize.small },
+  bar: { flexDirection: 'row', height: 16, gap: 3 },
+  part: { flexBasis: 0, borderRadius: 4 },
+  spare: { borderWidth: 1, borderStyle: 'dashed' },
 });

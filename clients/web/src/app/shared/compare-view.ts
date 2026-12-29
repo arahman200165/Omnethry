@@ -52,8 +52,8 @@ import { TranslatePipe } from '../core/i18n';
       overflow: auto;
       max-block-size: 24rem;
       padding: var(--space-s);
-      border: 1px solid var(--color-border);
       border-radius: var(--radius-control);
+      background: var(--color-canvas);
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }

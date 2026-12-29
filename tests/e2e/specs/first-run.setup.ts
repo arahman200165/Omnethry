@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import {
   expectNoViolations,
   heading,
+  todayHeading,
   hostCode,
   owner,
   password,
@@ -57,7 +58,7 @@ test('a fresh host is claimed, keeps its place, and finishes setup', async ({ pa
   await expectNoViolations(page, 'preferences step');
   await page.getByRole('button', { name: 'Finish setup' }).click();
 
-  await expect(heading(page)).toHaveText('Today');
+  await expect(heading(page)).toHaveText(todayHeading);
   await expect(page.getByText('No backup yet.')).toBeVisible();
   await page.goto('/more/preferences');
   await expect(page.getByLabel('Time zone')).toHaveValue('Europe/London');

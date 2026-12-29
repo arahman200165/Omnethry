@@ -87,8 +87,10 @@ describe('App', () => {
     const { element, text, settled } = await start({}, '/inbox');
 
     await settled(() => expect(document.title).toBe('Inbox · Omnethry'));
-    expect(text('app-shell > nav a')).toEqual(['Today', 'Inbox', 'Library', 'More']);
-    expect(element.querySelector('app-shell > nav a[aria-current="page"]')?.textContent.trim()).toBe('Inbox');
+    expect(text('app-shell nav[aria-label="Main"] a .label')).toEqual(['Today', 'Inbox', 'Library', 'More']);
+    expect(element.querySelector('app-shell nav[aria-label="Main"] a[aria-current="page"]')?.textContent.trim()).toBe(
+      'Inbox',
+    );
     expect(text('h1')).toEqual(['Inbox']);
   });
 

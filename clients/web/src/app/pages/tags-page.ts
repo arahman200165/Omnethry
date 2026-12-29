@@ -21,6 +21,7 @@ const lensNames: readonly Lens[] = ['work', 'personal'];
 /** Every tag, and which of them each lens shows. */
 @Component({
   selector: 'app-tags-page',
+  host: { class: 'page narrow' },
   imports: [FormMessage, Modal, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -54,7 +55,7 @@ const lensNames: readonly Lens[] = ['work', 'personal'];
                 <span class="actions">
                   <button
                     type="button"
-                    class="button"
+                    class="button small"
                     [attr.aria-label]="'tags.renameOne' | t: { tag: tag.path }"
                     (click)="renaming.set(tag.id)"
                   >
@@ -62,7 +63,7 @@ const lensNames: readonly Lens[] = ['work', 'personal'];
                   </button>
                   <button
                     type="button"
-                    class="button"
+                    class="button small"
                     aria-haspopup="dialog"
                     [attr.aria-label]="'tags.deleteOne' | t: { tag: tag.path }"
                     (click)="pending.set({ action: 'delete', tag })"

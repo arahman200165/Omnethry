@@ -18,6 +18,8 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/gabarito": "^6.0.0",
     "@omnethry/contracts": "*",
     "@omnethry/design": "*",
     "qrcode-generator": "^2.0.4",

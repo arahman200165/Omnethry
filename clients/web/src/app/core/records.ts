@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { components } from '@omnethry/contracts';
-import { MessageKey } from '@omnethry/design';
+import { IconName, MessageKey } from '@omnethry/design';
 import { API_CLIENT } from './api-client';
 import { call } from './api';
 
@@ -97,4 +97,11 @@ export function webAddress(text: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** The picture of what a record is, where it has none of its own. */
+export function recordIcon(item: { kind: string; preview?: string | null; fileCount?: number | string }): IconName {
+  if (Number(item.fileCount)) return 'file';
+  if (item.preview && webAddress(item.preview)) return 'link';
+  return item.kind === 'note' ? 'note' : item.kind === 'task' ? 'check' : item.kind === 'project' ? 'project' : 'line';
 }

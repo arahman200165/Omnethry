@@ -1,7 +1,8 @@
 /** Finds a record to link to by its title, or makes a note with that title. */
 import { fontSize, radius, spacing, touchTarget } from '@omnethry/design';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { useDevice } from '../device/context';
 import { native } from '../device/native';
 import { describe } from '../errors';

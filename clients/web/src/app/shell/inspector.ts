@@ -1,6 +1,7 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslatePipe } from '../core/i18n';
+import { PageTitle } from '../core/page-title';
 import { Selection } from '../core/selection';
 import { RecordDetailView } from '../shared/record-detail';
 import { UndoBar } from '../shared/undo-bar';
@@ -14,7 +15,11 @@ import { UndoBar } from '../shared/undo-bar';
     <header>
       <h2 id="inspector-title">{{ 'inspector.title' | t }}</h2>
       @if (drawer) {
-        <button type="button" class="button" (click)="drawer.close()">{{ 'inspector.close' | t }}</button>
+        <button type="button" class="button small" (click)="drawer.close()">{{ 'inspector.close' | t }}</button>
+      } @else if (page().paneOnDemand) {
+        <button type="button" class="button small" (click)="selection.select(null)">
+          {{ 'inspector.close' | t }}
+        </button>
       }
     </header>
     @if (selection.id(); as id) {
@@ -36,4 +41,5 @@ import { UndoBar } from '../shared/undo-bar';
 export class Inspector {
   protected readonly drawer = inject(DialogRef, { optional: true });
   protected readonly selection = inject(Selection);
+  protected readonly page = inject(PageTitle).page;
 }

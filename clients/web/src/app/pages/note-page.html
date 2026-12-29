@@ -94,21 +94,21 @@
       </div>
     </div>
 
-    <div class="actions" role="group" [attr.aria-label]="'note.toolbar' | t">
-      <button type="button" class="button" [attr.aria-pressed]="!previewing()" (click)="write(false)">
+    <div class="actions toolbar-row" role="group" [attr.aria-label]="'note.toolbar' | t">
+      <button type="button" class="button small" [attr.aria-pressed]="!previewing()" (click)="write(false)">
         {{ 'note.write' | t }}
       </button>
-      <button type="button" class="button" [attr.aria-pressed]="previewing()" (click)="write(true)">
+      <button type="button" class="button small" [attr.aria-pressed]="previewing()" (click)="write(true)">
         {{ 'note.preview' | t }}
       </button>
       @if (!previewing()) {
-      <button type="button" class="button" (click)="prefix('## ')">{{ 'note.format.heading' | t }}</button>
-      <button type="button" class="button" (click)="surround('**')">{{ 'note.format.bold' | t }}</button>
-      <button type="button" class="button" (click)="surround('*')">{{ 'note.format.italic' | t }}</button>
-      <button type="button" class="button" (click)="prefix('- ')">{{ 'note.format.list' | t }}</button>
-      <button type="button" class="button" (click)="prefix('- [ ] ')">{{ 'note.format.task' | t }}</button>
-      <button type="button" class="button" (click)="surround('\`')">{{ 'note.format.code' | t }}</button>
-      <button type="button" class="button" aria-haspopup="dialog" (click)="chooseLink()">
+      <button type="button" class="button small" (click)="prefix('## ')">{{ 'note.format.heading' | t }}</button>
+      <button type="button" class="button small" (click)="surround('**')">{{ 'note.format.bold' | t }}</button>
+      <button type="button" class="button small" (click)="surround('*')">{{ 'note.format.italic' | t }}</button>
+      <button type="button" class="button small" (click)="prefix('- ')">{{ 'note.format.list' | t }}</button>
+      <button type="button" class="button small" (click)="prefix('- [ ] ')">{{ 'note.format.task' | t }}</button>
+      <button type="button" class="button small" (click)="surround('\`')">{{ 'note.format.code' | t }}</button>
+      <button type="button" class="button small" aria-haspopup="dialog" (click)="chooseLink()">
         {{ 'note.format.link' | t }}
       </button>
       }

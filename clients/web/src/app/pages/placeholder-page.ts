@@ -5,6 +5,7 @@ import { PageTitle } from '../core/page-title';
 /** The empty state of a view whose features arrive in later milestones. */
 @Component({
   selector: 'app-placeholder-page',
+  host: { class: 'page narrow' },
   imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

@@ -1,5 +1,6 @@
 import { excerptParts, type SearchExcerpt } from '@omnethry/contracts/search';
-import { Text, type TextProps } from 'react-native';
+import { type TextProps } from 'react-native';
+import { Text } from '../text';
 import { useTheme } from '../theme';
 
 /** Text with the parts that matched marked, by weight and line as well as colour. */

@@ -1,5 +1,6 @@
 import { fontSize, spacing, touchTarget, type MessageKey } from '@omnethry/design';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './text';
 import { useDevice } from './device/context';
 import type { HostLinkState } from './device/link';
 import { t } from './i18n';
@@ -63,7 +64,7 @@ export function HostIndicator() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingEnd: spacing.l },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
   dot: { width: 10, height: 10, borderRadius: 5 },
   label: { fontSize: fontSize.small },
   retry: { minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },

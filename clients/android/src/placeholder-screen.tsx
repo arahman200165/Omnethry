@@ -1,5 +1,6 @@
 import { fontSize, radius, spacing, type MessageKey } from '@omnethry/design';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './text';
 import { t } from './i18n';
 import { useTheme } from './theme';
 
@@ -8,7 +9,7 @@ export function PlaceholderScreen({ message }: { message: MessageKey }) {
   const { colors } = useTheme();
   return (
     <ScrollView style={{ backgroundColor: colors.canvas }} contentContainerStyle={styles.content}>
-      <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={[styles.panel, { backgroundColor: colors.surface }]}>
         <Text style={[styles.text, { color: colors.textMuted }]}>{t(message)}</Text>
       </View>
     </ScrollView>

@@ -27,7 +27,7 @@ function Navigation() {
       ...base.colors,
       primary: colors.accentText,
       background: colors.canvas,
-      card: colors.surface,
+      card: colors.canvas,
       text: colors.text,
       border: colors.border,
     },

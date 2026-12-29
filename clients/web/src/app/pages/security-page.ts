@@ -20,6 +20,7 @@ type SecurityEvent = components['schemas']['SecurityEventView'];
 
 @Component({
   selector: 'app-security-page',
+  host: { class: 'page narrow' },
   imports: [Field, FormMessage, RecoveryCodes, SignOutWarning, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -41,7 +42,7 @@ type SecurityEvent = components['schemas']['SecurityEventView'];
               </span>
               <button
                 type="button"
-                class="button"
+                class="button small"
                 [attr.aria-label]="
                   'security.signOutSession' | t: { client: item.client, when: format(item.lastActiveAt) }
                 "

@@ -21,10 +21,16 @@ import { NewTaskDialog } from './new-task-dialog';
       @case ('choose') {
         <app-modal [heading]="'add.open' | t" (dismissed)="closed.emit()">
           <div class="choices">
-            <button type="button" class="button" data-autofocus (click)="captured()">{{ 'capture.open' | t }}</button>
-            <button type="button" class="button" (click)="step.set('task')">{{ 'task.new' | t }}</button>
-            <button type="button" class="button" (click)="note()">{{ 'note.new' | t }}</button>
-            <button type="button" class="button" (click)="step.set('reminder')">{{ 'add.reminder' | t }}</button>
+            <button type="button" class="button choice" data-hue="cyan" data-autofocus (click)="captured()">
+              {{ 'capture.open' | t }}
+            </button>
+            <button type="button" class="button choice" data-hue="teal" (click)="step.set('task')">
+              {{ 'task.new' | t }}
+            </button>
+            <button type="button" class="button choice" data-hue="amber" (click)="note()">{{ 'note.new' | t }}</button>
+            <button type="button" class="button choice" data-hue="violet" (click)="step.set('reminder')">
+              {{ 'add.reminder' | t }}
+            </button>
           </div>
           <div class="actions">
             <button type="button" class="button" (click)="closed.emit()">{{ 'common.cancel' | t }}</button>
@@ -67,7 +73,22 @@ import { NewTaskDialog } from './new-task-dialog';
   styles: `
     .choices {
       display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-s);
+    }
+
+    .choice {
+      min-block-size: 5rem;
+      border-radius: var(--radius-card);
+      background: var(--fill);
+      color: var(--color-ink);
+      font-family: var(--family-heading);
+      font-size: 1.125rem;
+    }
+
+    .choice:hover {
+      background: var(--fill);
+      filter: brightness(1.08);
     }
 
     p {

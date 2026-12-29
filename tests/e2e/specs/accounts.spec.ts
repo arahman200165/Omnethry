@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   expectNoViolations,
   heading,
+  todayHeading,
   hostCode,
   owner,
   password,
@@ -48,7 +49,7 @@ test('a locked screen stays locked through reload and Back', async ({ page }) =>
 test('fifteen idle minutes lock every tab', async ({ context, page }) => {
   await page.clock.install();
   await signIn(page);
-  await expect(heading(page)).toHaveText('Today');
+  await expect(heading(page)).toHaveText(todayHeading);
   const other = await context.newPage();
   await other.goto('/inbox');
   await expect(heading(other)).toHaveText('Inbox');
@@ -61,10 +62,10 @@ test('fifteen idle minutes lock every tab', async ({ context, page }) => {
 
 test('another session can be ended from the security page', async ({ browser, page }) => {
   await signIn(page);
-  await expect(heading(page)).toHaveText('Today');
+  await expect(heading(page)).toHaveText(todayHeading);
   const elsewhere = await browser.newPage();
   await signIn(elsewhere);
-  await expect(heading(elsewhere)).toHaveText('Today');
+  await expect(heading(elsewhere)).toHaveText(todayHeading);
 
   await page.goto('/more/security');
   const sessions = page.getByRole('region', { name: 'Signed-in sessions' });
@@ -80,7 +81,7 @@ test('another session can be ended from the security page', async ({ browser, pa
 
 test('a change from a stale window is refused and nothing is lost', async ({ context, page }) => {
   await signIn(page);
-  await expect(heading(page)).toHaveText('Today');
+  await expect(heading(page)).toHaveText(todayHeading);
   await page.goto('/more/preferences');
   const stale = await context.newPage();
   await stale.goto('/more/preferences');
@@ -103,14 +104,14 @@ test('a change from a stale window is refused and nothing is lost', async ({ con
 test('open windows follow changes made elsewhere', async ({ browser, context, page }) => {
   const problems = watchConsole(page);
   await signIn(page);
-  await expect(heading(page)).toHaveText('Today');
+  await expect(heading(page)).toHaveText(todayHeading);
   await page.goto('/more/preferences');
   // A second tab of this browser, and a browser with a session of its own.
   const tab = await context.newPage();
   await tab.goto('/more/preferences');
   const elsewhere = await browser.newPage();
   await signIn(elsewhere);
-  await expect(heading(elsewhere)).toHaveText('Today');
+  await expect(heading(elsewhere)).toHaveText(todayHeading);
   await elsewhere.goto('/more/preferences');
 
   await elsewhere.getByLabel('Currency').selectOption('GBP');
@@ -130,7 +131,7 @@ test('open windows follow changes made elsewhere', async ({ browser, context, pa
   await second.goto('/today');
   await expect(heading(second)).toHaveText('Locked');
   await unlock(tab);
-  await expect(heading(second)).toHaveText('Today');
+  await expect(heading(second)).toHaveText(todayHeading);
 
   // Signing out everywhere reaches this browser without waiting for the next poll.
   await elsewhere.goto('/more/security');
@@ -174,7 +175,7 @@ test('a recovery code, then a host reset code, each restore access', async ({ pa
 
   await page.goto('/today');
   await recover(code, next);
-  await expect(heading(page)).toHaveText('Today');
+  await expect(heading(page)).toHaveText(todayHeading);
   await leave();
 
   await signIn(page);
@@ -185,8 +186,8 @@ test('a recovery code, then a host reset code, each restore access', async ({ pa
   await page.getByRole('button', { name: 'Back to sign in' }).click();
 
   await recover(hostCode('reset-code'), latest);
-  await expect(heading(page)).toHaveText('Today');
+  await expect(heading(page)).toHaveText(todayHeading);
   await leave();
   await signIn(page, latest);
-  await expect(heading(page)).toHaveText('Today');
+  await expect(heading(page)).toHaveText(todayHeading);
 });

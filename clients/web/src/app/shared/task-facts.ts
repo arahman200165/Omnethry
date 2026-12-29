@@ -36,12 +36,12 @@ export interface Facts {
       <span>{{ estimate(+task.estimateMinutes) }}</span>
     }
     @if (task.planned) {
-      <span>{{ 'task.plannedOn' | t: { date: dates.day(task.planned) } }}</span>
+      <span>{{ 'task.plannedOn' | t: { date: dates.short(task.planned) } }}</span>
     }
     @if (task.dueTime) {
       <span>{{ dueAt(task.due!, task.dueTime) }}</span>
     } @else if (task.due) {
-      <span>{{ 'task.dueOn' | t: { date: dates.day(task.due) } }}</span>
+      <span>{{ 'task.dueOn' | t: { date: dates.short(task.due) } }}</span>
     }
     @if (task.checklistTotal) {
       <span>{{ 'task.checklistCount' | t: { done: +(task.checklistDone ?? 0), total: +task.checklistTotal } }}</span>
@@ -73,7 +73,7 @@ export class TaskFacts {
 
   /** The time as its own zone has it, naming the zone where that is not the owner's. */
   protected dueAt(date: string, due: DueTimeInfo): string {
-    const values = { date: this.dates.day(date), time: this.dates.clock(due.time), zone: due.zone };
+    const values = { date: this.dates.short(date), time: this.dates.clock(due.time), zone: due.zone };
     return translate(due.zone === this.dates.zone ? 'task.dueAt' : 'task.dueAtZone', values);
   }
 

@@ -13,7 +13,8 @@ import {
 import { fontSize, isMessageKey, radius, spacing, touchTarget, type MessageKey } from '@omnethry/design';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { useDevice, useFollow } from '../device/context';
 import { native } from '../device/native';
 import { describe } from '../errors';
@@ -369,7 +370,7 @@ export function SearchView({
                 {row.heading}
               </Text>
             ) : null}
-            <View style={[own.result, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[own.result, { backgroundColor: colors.surface, borderColor: colors.surface }]}>
               <Pressable
                 accessibilityRole="button"
                 style={own.words}

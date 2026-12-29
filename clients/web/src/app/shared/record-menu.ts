@@ -70,7 +70,7 @@ const labels: Record<MenuAction, MessageKey> = {
                   <li>
                     <button
                       type="button"
-                      class="button"
+                      class="button quiet"
                       [attr.data-autofocus]="first ? '' : null"
                       [disabled]="busy()"
                       (click)="run(action)"
@@ -167,15 +167,20 @@ const labels: Record<MenuAction, MessageKey> = {
   styles: `
     ul {
       display: grid;
-      gap: var(--space-xs);
       margin: 0;
       padding: 0;
       list-style: none;
     }
 
+    li + li {
+      border-block-start: 1px solid var(--color-border);
+    }
+
     li .button {
-      inline-size: 100%;
       justify-content: flex-start;
+      inline-size: 100%;
+      border-radius: var(--radius-control);
+      text-align: start;
     }
 
     p {

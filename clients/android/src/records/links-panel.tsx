@@ -3,7 +3,8 @@ import { isMessageKey, spacing, fontSize, touchTarget, type MessageKey } from '@
 import { ApiError } from '@omnethry/contracts';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { useDevice } from '../device/context';
 import { t } from '../i18n';
 import { useTheme } from '../theme';

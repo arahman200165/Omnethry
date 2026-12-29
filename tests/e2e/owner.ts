@@ -19,6 +19,8 @@ export function hostCode(command: 'setup-code' | 'reset-code'): string {
 }
 
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+/** Today is headed by the day it shows, such as "Tuesday 29 Dec", not by its name. */
+export const todayHeading = /^\p{L}+,? (\d{1,2} \p{L}+|\p{L}+ \d{1,2})$/u;
 export const password = (page: Page) => page.getByLabel('Password', { exact: true });
 
 export async function signIn(page: Page, secret = owner.password): Promise<void> {

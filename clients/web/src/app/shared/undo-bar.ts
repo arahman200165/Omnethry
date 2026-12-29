@@ -36,10 +36,16 @@ import { Undo } from '../core/undo';
       justify-content: space-between;
       gap: var(--space-m);
       margin-block-start: var(--space-l);
-      padding: var(--space-s) var(--space-m);
-      border: 1px solid var(--color-border-strong);
-      border-radius: var(--radius-panel);
-      background: var(--color-surface-raised);
+      padding: var(--space-s) var(--space-s) var(--space-s) var(--space-xl);
+      border-radius: var(--radius-pill);
+      background: var(--color-text);
+      color: var(--color-canvas);
+      font-weight: 600;
+    }
+
+    .button:not(.primary) {
+      background: transparent;
+      color: var(--color-canvas);
     }
 
     @media (width < 768px) {

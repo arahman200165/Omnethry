@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { hueOf } from '@omnethry/design';
 import { ended, ProjectSummary } from '@omnethry/contracts/planning';
 import { ApiError, describe, Message } from '../core/api';
 import { Changes } from '../core/changes';
@@ -16,6 +17,7 @@ import { Modal } from '../shared/modal';
 /** The owner's projects, by title. */
 @Component({
   selector: 'app-projects-page',
+  host: { class: 'page' },
   imports: [FormMessage, LibraryTabs, Modal, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -36,11 +38,11 @@ import { Modal } from '../shared/modal';
     }
     @if (projects(); as all) {
       @if (shown().length === 0) {
-        <p>{{ (all.length ? 'project.emptyShown' : 'project.empty') | t }}</p>
+        <p class="panel hint">{{ (all.length ? 'project.emptyShown' : 'project.empty') | t }}</p>
       } @else {
-        <ul>
+        <ul class="cards">
           @for (project of shown(); track project.id) {
-            <li>
+            <li [attr.data-hue]="hueOf(project.id)">
               <a [routerLink]="['/library/projects', project.id]" [queryParams]="{ item: null }">
                 <strong dir="auto">{{ project.title }}</strong>
                 <span class="meta">
@@ -102,52 +104,51 @@ import { Modal } from '../shared/modal';
     }
   `,
   styles: `
-    :host {
+    .cards {
       display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
       gap: var(--space-m);
-      max-inline-size: 48rem;
-    }
-
-    p {
-      margin: 0;
-    }
-
-    ul {
       margin: 0;
       padding: 0;
       list-style: none;
     }
 
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-m);
-    }
-
-    li {
-      border-block-end: 1px solid var(--color-border);
-    }
-
-    li a {
+    a {
       display: grid;
-      gap: var(--space-xs);
-      padding: var(--space-s);
-      color: var(--color-text);
+      align-content: space-between;
+      gap: var(--space-m);
+      block-size: 100%;
+      min-block-size: 7rem;
+      padding: var(--space-l);
+      border-radius: var(--radius-card);
+      background: var(--fill);
+      color: var(--color-ink);
       text-decoration: none;
       overflow-wrap: anywhere;
+    }
+
+    a:hover {
+      filter: brightness(1.06);
+    }
+
+    strong {
+      font-family: var(--family-heading);
+      font-size: var(--font-title);
+      font-weight: 600;
+      line-height: 1.2;
     }
 
     .meta {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: var(--space-s);
-      color: var(--color-text-muted);
       font-size: var(--font-small);
+      font-weight: 500;
     }
 
-    :host > .button {
-      justify-self: start;
+    .badge {
+      border-color: var(--color-ink);
     }
   `,
 })
@@ -158,6 +159,7 @@ export class ProjectsPage {
   private readonly lenses = inject(Lenses);
   protected readonly dates = inject(Dates);
   protected readonly statusKey = projectStatusKey;
+  protected readonly hueOf = hueOf;
   protected readonly heading = translate('project.new');
 
   protected readonly projects = signal<ProjectSummary[] | undefined>(undefined);

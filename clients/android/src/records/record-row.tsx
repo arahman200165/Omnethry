@@ -1,9 +1,21 @@
-import { fontSize, radius, spacing, touchTarget, type MessageKey } from '@omnethry/design';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  fills,
+  fontSize,
+  hueOf,
+  ink,
+  radius,
+  spacing,
+  touchTarget,
+  type IconName,
+  type MessageKey,
+} from '@omnethry/design';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../text';
 import { Thumbnail } from '../files/record-files';
 import { t } from '../i18n';
+import { Icon } from '../icon';
 import { useTheme } from '../theme';
-import { Button } from '../ui';
+import { IconButton } from '../ui';
 import type { RecordSummary } from './api';
 import { day } from './dates';
 import { useRecordMenu } from './record-menu';
@@ -12,6 +24,18 @@ export const kindLabel = (kind: string): MessageKey =>
   kind === 'capture' || kind === 'note' || kind === 'task' || kind === 'project'
     ? `record.kind.${kind}`
     : 'record.kind.other';
+
+function kindIcon(record: RecordSummary): IconName {
+  if (Number(record.fileCount)) return 'file';
+  if (record.preview && /^https?:\/\/\S+$/.test(record.preview)) return 'link';
+  return record.kind === 'note'
+    ? 'note'
+    : record.kind === 'task'
+      ? 'check'
+      : record.kind === 'project'
+        ? 'project'
+        : 'line';
+}
 
 /** One record in a list. While selecting, it is a checkbox; otherwise a long press starts selecting. */
 export function RecordRow({
@@ -47,7 +71,7 @@ export function RecordRow({
     .join(' · ');
 
   return (
-    <View style={[own.row, { backgroundColor: colors.surface, borderColor: selected ? colors.focus : colors.border }]}>
+    <View style={[own.row, { backgroundColor: colors.surface, borderColor: selected ? colors.focus : colors.surface }]}>
       <Pressable
         accessibilityRole={selecting ? 'checkbox' : 'button'}
         accessibilityState={selecting ? { checked: selected } : undefined}
@@ -61,7 +85,15 @@ export function RecordRow({
             {selected && <View style={[own.tick, { backgroundColor: colors.focus }]} />}
           </View>
         )}
-        {record.thumbnail ? <Thumbnail id={record.thumbnail} /> : null}
+        {record.thumbnail ? (
+          <Thumbnail id={record.thumbnail} />
+        ) : (
+          !selecting && (
+            <View style={[own.kind, { backgroundColor: fills[hueOf(record.id)] }]}>
+              <Icon name={kindIcon(record)} color={ink} size={20} />
+            </View>
+          )
+        )}
         <View style={own.words}>
           <Text numberOfLines={2} style={[own.title, { color: colors.text }]}>
             {record.title}
@@ -78,9 +110,10 @@ export function RecordRow({
         </View>
       </Pressable>
       {!selecting && (
-        <Button
-          label="⋯"
-          accessibilityLabel={t('menu.open', { title: record.title })}
+        <IconButton
+          icon="dots"
+          quiet
+          label={t('menu.open', { title: record.title })}
           onPress={() => menu.open(record.id)}
         />
       )}
@@ -92,15 +125,18 @@ const own = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.m,
+    gap: spacing.xs,
     minHeight: touchTarget,
-    padding: spacing.m,
-    borderWidth: 1,
-    borderRadius: radius.panel,
+    paddingVertical: spacing.s,
+    paddingStart: spacing.m,
+    paddingEnd: spacing.xs,
+    borderWidth: 2,
+    borderRadius: radius.card,
   },
+  kind: { width: 40, height: 40, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.m },
-  words: { flex: 1, gap: spacing.xs },
-  title: { fontSize: fontSize.body },
+  words: { flex: 1, gap: 2 },
+  title: { fontSize: fontSize.body, fontWeight: '600' },
   meta: { fontSize: fontSize.small },
   box: { width: 20, height: 20, borderWidth: 2, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   tick: { width: 10, height: 10, borderRadius: 2 },

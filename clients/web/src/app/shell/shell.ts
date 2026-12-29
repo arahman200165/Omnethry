@@ -13,35 +13,38 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { breakpoints, IconName, MessageKey } from '@omnethry/design';
+import { Router, RouterOutlet } from '@angular/router';
+import { breakpoints } from '@omnethry/design';
 import { map } from 'rxjs';
-import { action, Actions } from '../core/actions';
+import { action, ActionId, Actions } from '../core/actions';
 import { Capture } from '../core/capture';
 import { Changes } from '../core/changes';
-import { DueQueue } from '../core/due-queue';
 import { TranslatePipe } from '../core/i18n';
 import { Lenses } from '../core/lens';
 import { Lens } from '../core/records';
+import { PageHeading } from '../core/page-heading';
 import { PageTitle } from '../core/page-title';
 import { PasswordPrompt } from '../core/password-prompt';
 import { Purging } from '../core/purge';
 import { RecordMenu } from '../core/record-menu';
 import { Selection } from '../core/selection';
 import { Session } from '../core/session';
-import { announced, bindable, pressed, Shortcuts } from '../core/shortcuts';
+import { announced, bindable, pressed, Shortcuts, shown } from '../core/shortcuts';
 import { Undo } from '../core/undo';
 import { AddDialog } from '../shared/add-dialog';
 import { CaptureDialog } from '../shared/capture-dialog';
+import { Logo } from '../shared/logo';
 import { carried, Uploads } from '../core/files';
 import { Palette } from '../shared/palette';
 import { PurgeDialog } from '../shared/purge-dialog';
+import { QuickCapture } from '../shared/quick-capture';
 import { RecordMenuDialog } from '../shared/record-menu';
 import { ShortcutHelp } from '../shared/shortcut-help';
 import { UndoBar } from '../shared/undo-bar';
 import { HostIndicator } from './host-indicator';
 import { Icon } from './icon';
 import { Inspector } from './inspector';
+import { Sidebar } from './sidebar';
 
 /** Navigation and the work area. It exists only while the owner is signed in and unlocked. */
 @Component({
@@ -52,13 +55,14 @@ import { Inspector } from './inspector';
     HostIndicator,
     Icon,
     Inspector,
+    Logo,
     Palette,
     PurgeDialog,
+    QuickCapture,
     RecordMenuDialog,
-    RouterLink,
-    RouterLinkActive,
     RouterOutlet,
     ShortcutHelp,
+    Sidebar,
     TranslatePipe,
     UndoBar,
   ],
@@ -88,7 +92,6 @@ export class Shell {
   protected readonly lenses = inject(Lenses);
   protected readonly recordMenu = inject(RecordMenu);
   protected readonly purging = inject(Purging);
-  protected readonly due = inject(DueQueue);
   protected readonly adding = signal(false);
 
   protected readonly session = inject(Session);
@@ -99,20 +102,22 @@ export class Shell {
   /** Screens are built again when this changes, so that they read again what may now be read. */
   protected readonly showing = computed(() => (this.session.closing() ? 'closing' : this.open() ? 'all' : 'open'));
   protected readonly page = inject(PageTitle).page;
-  protected readonly items: readonly { path: string; label: MessageKey; icon: IconName }[] = [
-    { path: '/today', label: 'nav.today', icon: 'today' },
-    { path: '/inbox', label: 'nav.inbox', icon: 'inbox' },
-    { path: '/library', label: 'nav.library', icon: 'library' },
-    { path: '/more', label: 'nav.more', icon: 'more' },
-  ];
+  /** A view's own heading, in place of its name. */
+  protected readonly heading = inject(PageHeading).heading;
 
+  private readonly observer = inject(BreakpointObserver);
   private readonly wide = toSignal(
-    inject(BreakpointObserver)
-      .observe(`(min-width: ${breakpoints.wide}px)`)
-      .pipe(map((state) => state.matches)),
+    this.observer.observe(`(min-width: ${breakpoints.wide}px)`).pipe(map((state) => state.matches)),
     { initialValue: false },
   );
-  protected readonly showPane = computed(() => this.page().inspector === true && this.wide());
+  /** A single column, with the destinations along the bottom. */
+  protected readonly compact = toSignal(
+    this.observer.observe(`(width < ${breakpoints.medium}px)`).pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+  protected readonly showPane = computed(
+    () => this.page().inspector === true && this.wide() && (!this.page().paneOnDemand || this.selection.id() !== null),
+  );
   protected readonly showOpener = computed(() => this.page().inspector === true && !this.wide());
 
   constructor() {
@@ -206,8 +211,12 @@ export class Shell {
     this.lenses.select((value || null) as Lens | null);
   }
 
-  protected keys(id: 'capture.open' | 'add.open'): string | null {
+  protected keys(id: ActionId): string | null {
     return announced(this.shortcuts.keys(id));
+  }
+
+  protected shownKeys(id: ActionId): string {
+    return shown(this.shortcuts.keys(id));
   }
 
   protected shortcut(event: KeyboardEvent): void {

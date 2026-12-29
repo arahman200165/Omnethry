@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { describe, describeFields, Message } from '../core/api';
+import { Icon } from '../shell/icon';
 import { TranslatePipe } from '../core/i18n';
 import { Records, TagInfo } from '../core/records';
 import { Session } from '../core/session';
@@ -10,7 +11,7 @@ let sequence = 0;
 /** A record's tags. Adding and removing never collide with other changes. */
 @Component({
   selector: 'app-record-tags',
-  imports: [FormMessage, TranslatePipe],
+  imports: [Icon, FormMessage, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h3>{{ 'tags.title' | t }}</h3>
@@ -24,12 +25,12 @@ let sequence = 0;
             @if (!readOnly()) {
               <button
                 type="button"
-                class="button"
+                class="button small quiet icon"
                 [disabled]="busy()"
                 [attr.aria-label]="'tags.remove' | t: { tag }"
                 (click)="remove(tag)"
               >
-                ×
+                <app-icon name="close" />
               </button>
             }
           </li>
@@ -41,7 +42,7 @@ let sequence = 0;
         <label [for]="id">{{ 'tags.name' | t }}</label>
         <div class="control">
           <input #box [id]="id" [attr.list]="id + '-known'" dir="auto" maxlength="254" (focus)="suggest()" />
-          <button type="submit" class="button" [disabled]="busy()">{{ 'tags.add' | t }}</button>
+          <button type="submit" class="button small" [disabled]="busy()">{{ 'tags.add' | t }}</button>
         </div>
         <datalist [id]="id + '-known'">
           @for (tag of known(); track tag.id) {
@@ -64,6 +65,10 @@ let sequence = 0;
       margin: 0;
     }
 
+    h3 {
+      font-size: var(--font-body);
+    }
+
     ul {
       display: flex;
       flex-wrap: wrap;
@@ -77,9 +82,16 @@ let sequence = 0;
       display: flex;
       align-items: center;
       gap: var(--space-xs);
-      padding-inline-start: var(--space-s);
-      border: 1px solid var(--color-border-strong);
-      border-radius: var(--radius-control);
+      min-block-size: 2.25rem;
+      padding-inline-start: var(--space-m);
+      border-radius: var(--radius-pill);
+      background: var(--color-surface-raised);
+      font-size: var(--font-small);
+      font-weight: 600;
+    }
+
+    li:not(:has(button)) {
+      padding-inline-end: var(--space-m);
     }
   `,
 })

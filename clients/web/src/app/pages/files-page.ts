@@ -15,6 +15,7 @@ const gib = 1024 ** 3;
 /** How much room files take, what is removed from pictures, and what has been held back. */
 @Component({
   selector: 'app-files-page',
+  host: { class: 'page narrow' },
   imports: [FormMessage, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -62,7 +63,7 @@ const gib = 1024 ** 3;
         <h2 id="quarantine">{{ 'files.quarantine' | t }}</h2>
         @if (held.length) {
           <p class="hint">{{ 'files.quarantineHint' | t }}</p>
-          <ul>
+          <ul class="rows">
             @for (item of held; track item.file.id) {
               <li>
                 <p dir="auto">{{ item.file.name }}</p>
@@ -103,43 +104,16 @@ const gib = 1024 ** 3;
     }
   `,
   styles: `
-    :host {
-      display: grid;
-      gap: var(--space-m);
-    }
-
-    h2,
-    p {
-      margin: 0;
-    }
-
     meter {
       inline-size: 100%;
+      block-size: 1.25rem;
     }
 
-    ul {
+    .stack > .rows > li {
       display: grid;
-      gap: var(--space-m);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    li {
-      display: grid;
+      justify-content: stretch;
       gap: var(--space-xs);
       overflow-wrap: anywhere;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-s);
-    }
-
-    a.button {
-      text-decoration: none;
     }
   `,
 })

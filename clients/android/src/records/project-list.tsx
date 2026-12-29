@@ -1,8 +1,9 @@
 import { ended, type ProjectSummary } from '@omnethry/contracts/planning';
-import { fontSize, radius, spacing, touchTarget } from '@omnethry/design';
+import { fills, fontSize, hueOf, ink, radius, spacing, touchTarget } from '@omnethry/design';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Text, type } from '../text';
 import { useDevice } from '../device/context';
 import { native } from '../device/native';
 import { useOwner } from '../format';
@@ -69,10 +70,10 @@ export function ProjectList({ header }: { header: ReactNode }) {
             accessibilityRole="button"
             accessibilityLabel={`${item.title}. ${meta(item)}`}
             onPress={() => open(item.id)}
-            style={[own.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            style={[own.row, { backgroundColor: fills[hueOf(item.id)] }]}
           >
-            <Text style={[own.title, { color: colors.text }]}>{item.title}</Text>
-            <Text style={[own.meta, { color: colors.textMuted }]}>{meta(item)}</Text>
+            <Text style={[type.heading, own.title, { color: ink }]}>{item.title}</Text>
+            <Text style={[own.meta, { color: ink }]}>{meta(item)}</Text>
           </Pressable>
         )}
       />
@@ -146,16 +147,16 @@ function NewProject({ onCreated, onClose }: { onCreated: (id: string) => void; o
 }
 
 const own = StyleSheet.create({
-  content: { padding: spacing.l, gap: spacing.s },
-  header: { gap: spacing.s },
+  content: { padding: spacing.m, gap: spacing.s },
+  header: { gap: spacing.s, alignItems: 'flex-start' },
   row: {
     minHeight: touchTarget,
     justifyContent: 'center',
     gap: spacing.xs,
-    padding: spacing.m,
-    borderWidth: 1,
-    borderRadius: radius.panel,
+    paddingVertical: spacing.m,
+    paddingHorizontal: spacing.l,
+    borderRadius: radius.card,
   },
-  title: { fontSize: fontSize.body },
+  title: { fontSize: fontSize.title },
   meta: { fontSize: fontSize.small },
 });

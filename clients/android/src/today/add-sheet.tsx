@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useDevice } from '../device/context';
 import { native } from '../device/native';
 import { t } from '../i18n';
@@ -8,7 +9,7 @@ import { tagsForNew, useLens } from '../records/lens';
 import { NewTask } from '../records/new-task';
 import { UndoBar } from '../records/triage';
 import { useChange } from '../records/use-change';
-import { Body, Button, Field, Sheet } from '../ui';
+import { Body, Button, Choice, Field, Sheet, styles } from '../ui';
 import { useWhen } from './reminder-form';
 import { useTodayChanges } from './today-changes';
 
@@ -28,10 +29,12 @@ export function AddSheet({ onCapture, onClose }: { onCapture: () => void; onClos
   return (
     <Sheet title={t('add.open')} onClose={onClose}>
       {/* Only a capture can be made while the computer is away. */}
-      <Button label={t('capture.open')} primary onPress={onCapture} />
-      <Button label={t('task.new')} disabled={offline} onPress={() => setStep('task')} />
-      <NewNoteButton onStarted={onClose} />
-      <Button label={t('add.reminder')} disabled={offline} onPress={() => setStep('reminder')} />
+      <View style={styles.choices}>
+        <Choice label={t('capture.open')} hue="cyan" onPress={onCapture} />
+        <Choice label={t('task.new')} hue="teal" disabled={offline} onPress={() => setStep('task')} />
+        <NewNoteButton asChoice onStarted={onClose} />
+        <Choice label={t('add.reminder')} hue="violet" disabled={offline} onPress={() => setStep('reminder')} />
+      </View>
       <Button label={t('common.cancel')} onPress={onClose} />
     </Sheet>
   );

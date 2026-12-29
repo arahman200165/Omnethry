@@ -2,15 +2,10 @@
 
 @if (views().length > 0) {
 <nav [attr.aria-label]="'views.title' | t">
-  <ul class="views">
+  <ul class="tabs">
     @for (saved of views(); track saved.id) {
     <li>
-      <a
-        class="button"
-        [routerLink]="['/library/views', saved.id]"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        dir="auto"
+      <a [routerLink]="['/library/views', saved.id]" routerLinkActive="active" ariaCurrentWhenActive="page" dir="auto"
         >{{ saved.name }}</a
       >
     </li>
@@ -18,7 +13,7 @@
   </ul>
 </nav>
 } @if (view(); as view) {
-<div class="view">
+<div class="toolbar view">
   <h2 dir="auto">{{ view.name }}</h2>
   @if (view.problem) {
   <p class="notice">{{ 'views.unreadable' | t }}</p>
@@ -52,7 +47,7 @@
       <button type="submit" class="button primary">{{ 'search.go' | t }}</button>
     </div>
   </div>
-  <div class="options">
+  <div class="toolbar options">
     <label class="check">
       <input
         #literal
@@ -87,7 +82,7 @@
 @if (!state.criteria().query && recent.list()?.length) {
 <section aria-labelledby="recent-title">
   <h2 id="recent-title">{{ 'search.recent' | t }}</h2>
-  <ul class="views">
+  <ul class="toolbar views">
     @for (query of recent.list(); track query) {
     <li><button type="button" class="button" dir="auto" (click)="chooseRecent(query)">{{ query }}</button></li>
     }
@@ -158,22 +153,24 @@
 <p class="visually-hidden" role="status">{{ 'search.count' | t: { count: page.items.length } }}</p>
 
 @for (group of groups(); track group.name) { @if (group.name !== null) {
-<h2>{{ group.name }}</h2>
+<h2 class="group-title">{{ group.name }}</h2>
 }
-<ul class="results">
+<ul class="panel list rows results">
   @for (item of group.items; track item.id) {
   <li [class.current]="selection.id() === item.id" (contextmenu)="recordMenu.open(item.id, $event)">
+    <span class="kind" [attr.data-hue]="hueOf(item.id)"><app-icon [name]="icon(item)" /></span>
     <a
+      class="row-link"
       [routerLink]="[]"
       [queryParams]="{ item: item.id }"
       queryParamsHandling="merge"
       [attr.aria-current]="selection.id() === item.id ? 'true' : null"
     >
-      <strong dir="auto"><app-excerpt [value]="item.title" /></strong>
+      <strong class="row-title" dir="auto"><app-excerpt [value]="item.title" /></strong>
       @if (item.snippet; as snippet) {
-      <span class="snippet" dir="auto"><app-excerpt [value]="snippet" /></span>
+      <span class="excerpt" dir="auto"><app-excerpt [value]="snippet" /></span>
       }
-      <span class="meta">
+      <span class="row-meta">
         @if (shows('kind')) {
         <span class="badge">{{ kind(item.kind) | t }}</span>
         } @if (shows('state') || item.state !== 'active') {
@@ -199,7 +196,7 @@
     </a>
     <button
       type="button"
-      class="button"
+      class="button quiet small"
       [attr.aria-pressed]="pinned(item.id)"
       [attr.aria-label]="(pinned(item.id) ? 'search.unpin' : 'search.pin') | t: { title: item.title.text }"
       (click)="pin(item.id)"
@@ -211,7 +208,7 @@
   }
 </ul>
 } @if (page.items.length === 0 && !page.pinned?.length) {
-<p>{{ 'search.none' | t }}</p>
+<p class="panel hint">{{ 'search.none' | t }}</p>
 } @if (page.nextCursor) {
 <button type="button" class="button" [disabled]="busy()" (click)="more()">{{ 'list.loadMore' | t }}</button>
 } } @else if (!failure()) {

@@ -61,3 +61,16 @@ export const isLaterDate = (text: string, from: string): boolean => isDate(text)
 export function day(date: string, region?: string): string {
   return new Intl.DateTimeFormat(region, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 }
+
+const civil = (date: string, region: string | undefined, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(region, { ...options, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+
+/** A day and month, with the year only where it is another one. */
+export const shortDay = (date: string, today: string, region?: string): string =>
+  civil(date, region, {
+    day: 'numeric',
+    month: 'short',
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+  });
+
+export const weekdayName = (date: string, region?: string): string => civil(date, region, { weekday: 'long' });

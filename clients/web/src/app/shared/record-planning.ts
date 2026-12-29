@@ -34,7 +34,7 @@ import { TaskPanel } from './task-panel';
   template: `
     @if (failure(); as failure) {
       <app-form-message [message]="failure" />
-      <button type="button" class="button" (click)="load()">{{ 'common.retry' | t }}</button>
+      <button type="button" class="button small" (click)="load()">{{ 'common.retry' | t }}</button>
     }
     @if (planning(); as planning) {
       @if (planning.task; as task) {

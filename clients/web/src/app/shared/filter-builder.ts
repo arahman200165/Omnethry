@@ -107,10 +107,6 @@ import { TagInfo } from '../core/records';
       align-items: center;
       gap: var(--space-s);
     }
-
-    .date input {
-      min-block-size: var(--touch-target);
-    }
   `,
 })
 export class FilterBuilder {

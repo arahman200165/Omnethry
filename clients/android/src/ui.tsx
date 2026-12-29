@@ -1,4 +1,4 @@
-import { fontSize, radius, spacing, touchTarget } from '@omnethry/design';
+import { fills, fontSize, ink, radius, spacing, touchTarget, type Hue, type IconName } from '@omnethry/design';
 import { useState, type ReactNode, type Ref } from 'react';
 import {
   FlatList,
@@ -6,15 +6,16 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type TextInputInstance,
   type TextInputProps,
 } from 'react-native';
+import { Text, TextInput, type } from './text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { activity } from './device/activity';
 import { t } from './i18n';
+import { Icon } from './icon';
+import { Logo } from './logo';
 import { useTheme } from './theme';
 
 export function Screen({ children }: { children: ReactNode }) {
@@ -34,9 +35,9 @@ export function Screen({ children }: { children: ReactNode }) {
 export function Panel({ title, children }: { title?: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[styles.panel, { backgroundColor: colors.surface }]}>
       {title && (
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Text accessibilityRole="header" style={[type.heading, styles.title, { color: colors.text }]}>
           {title}
         </Text>
       )}
@@ -96,12 +97,12 @@ export function Button({
         styles.button,
         {
           backgroundColor: primary ? colors.accent : colors.surfaceRaised,
-          borderColor: primary ? colors.accent : destructive ? colors.danger : colors.borderStrong,
+          borderColor: primary ? colors.accent : destructive ? colors.danger : colors.surfaceRaised,
           opacity: disabled ? 0.5 : 1,
         },
       ]}
     >
-      <Text style={[styles.body, { color: primary ? colors.onAccent : destructive ? colors.danger : colors.text }]}>
+      <Text style={[styles.strong, { color: primary ? colors.onAccent : destructive ? colors.danger : colors.text }]}>
         {label}
       </Text>
     </Pressable>
@@ -131,7 +132,11 @@ export function Field({
         style={[
           styles.input,
           input.multiline && styles.multiline,
-          { color: colors.text, borderColor: error ? colors.danger : colors.borderStrong },
+          {
+            color: colors.text,
+            backgroundColor: colors.canvas,
+            borderColor: error ? colors.danger : colors.borderStrong,
+          },
         ]}
       />
       {error ? <Body error>{error}</Body> : null}
@@ -196,7 +201,7 @@ export function Select({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current}`}
         onPress={() => setOpen(true)}
-        style={[styles.input, styles.select, { borderColor: colors.borderStrong }]}
+        style={[styles.input, styles.select, { backgroundColor: colors.canvas, borderColor: colors.borderStrong }]}
       >
         <Text style={[styles.body, { color: colors.text }]}>{current}</Text>
       </Pressable>
@@ -255,18 +260,124 @@ export function Segments<T extends string>({
           accessibilityRole="tab"
           accessibilityState={{ selected: option.value === value }}
           onPress={() => onChange(option.value)}
-          style={[
-            styles.segment,
-            {
-              borderColor: option.value === value ? colors.focus : colors.border,
-              backgroundColor: option.value === value ? colors.surfaceRaised : colors.surface,
-            },
-          ]}
+          style={[styles.segment, { backgroundColor: option.value === value ? colors.text : colors.surface }]}
         >
-          <Text style={[styles.body, { color: colors.text }]}>{option.label}</Text>
+          <Text style={[styles.strong, { color: option.value === value ? colors.canvas : colors.textMuted }]}>
+            {option.label}
+          </Text>
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/** The mark and the name, on the screens before there is anything else. */
+export function Wordmark() {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.brand}>
+      <Logo size={32} />
+      <Text style={[type.heading, styles.title, { color: colors.text }]}>Omnethry</Text>
+    </View>
+  );
+}
+
+/** One of a few things to make, as a block of colour. Two sit side by side. */
+export function Choice({
+  label,
+  hue,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  hue: Hue;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={() => {
+        activity.touch();
+        onPress();
+      }}
+      style={[styles.choice, { backgroundColor: fills[hue] }, disabled && styles.off]}
+    >
+      <Text style={[styles.strong, { color: ink }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A round button that is only a picture, so it always says what it does. */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  quiet,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** No disc behind it, for one that repeats down a list. */
+  quiet?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={() => {
+        activity.touch();
+        onPress();
+      }}
+      style={[styles.round48, !quiet && { backgroundColor: colors.surface }, disabled && styles.off]}
+    >
+      <Icon name={icon} color={quiet ? colors.textMuted : colors.text} />
+    </Pressable>
+  );
+}
+
+/** A ring that completes a task, and fills once it is done. On a fill it is drawn in ink. */
+export function Tick({
+  label,
+  done,
+  hue,
+  onFill,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  done: boolean;
+  /** The colour of the ring on a surface. */
+  hue?: Hue | null;
+  onFill?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const color = onFill ? ink : hue ? colors[hue] : colors.borderStrong;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled, checked: done }}
+      disabled={disabled}
+      onPress={() => {
+        activity.touch();
+        onPress();
+      }}
+      style={[styles.round48, disabled && styles.off]}
+    >
+      <View style={[styles.ring, { borderColor: color }, done && { backgroundColor: color }]}>
+        {done && <Icon name="check" size={16} color={onFill ? fills.teal : colors.surface} />}
+      </View>
+    </Pressable>
   );
 }
 
@@ -286,24 +397,25 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 export const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { padding: spacing.l, gap: spacing.l },
+  content: { padding: spacing.m, gap: spacing.m },
   // Room for the capture button, which floats over the bottom of a tab.
   clear: { paddingBottom: touchTarget * 2 },
   multiline: { minHeight: touchTarget * 3, paddingVertical: spacing.s, textAlignVertical: 'top' },
-  segments: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  segments: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
   segment: {
     flexGrow: 1,
     // Up to three in a row, so that more of them wrap rather than squeeze.
     flexBasis: '30%',
     minHeight: touchTarget,
+    paddingHorizontal: spacing.s,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: radius.control,
+    borderRadius: radius.pill,
   },
-  panel: { padding: spacing.l, gap: spacing.m, borderWidth: 1, borderRadius: radius.panel },
+  panel: { padding: spacing.l, gap: spacing.s, borderRadius: radius.panel },
   title: { fontSize: fontSize.title },
   body: { fontSize: fontSize.body },
+  strong: { fontSize: fontSize.body, fontWeight: '600' },
   code: { fontSize: fontSize.title, fontFamily: 'monospace' },
   label: { fontSize: fontSize.small },
   button: {
@@ -312,8 +424,27 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: radius.control,
+    borderRadius: radius.pill,
   },
+  round48: {
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: touchTarget / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ring: { width: 22, height: 22, borderRadius: 11, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.5 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  choice: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    minHeight: touchTarget + spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.card,
+  },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.s },
   field: { gap: spacing.xs },
   input: {
     minHeight: touchTarget,
