@@ -22,6 +22,16 @@ Tasks:
 
 Done when: a canary test fills every field, purges, then searches all tables and stored files; a second calls every read endpoint while locked; browser and emulator checks, including a phone offline during purge and a fingerprint unlock; upgrade from the M10 schema; search budget on 100,000 records.
 
+## Visual design (between M11 and M12)
+
+Every screen on web and Android was restyled after the owner's mockups, with the new logo and fonts. Behaviour, data and the API did not change, apart from where controls sit. Decision 0031. Not a milestone.
+
+- New dependencies: `@fontsource-variable/figtree` and `gabarito` (OFL-1.1), `@expo-google-fonts/figtree` and `gabarito` (MIT and OFL-1.1), `expo-font` (MIT). The phone needs a new native build.
+- Checked: lint, typecheck, unit tests, browser tests; screenshots on web (dark, light, 390 and 320 px); on an emulator, dark and light, 200% text on Today, Tasks, Add or plan and More, and Today with the host stopped.
+- Not checked: TalkBack, right-to-left on the phone, a physical phone.
+- Changed tests: browser tests now expect Today's heading to be the date, the "Planned" and "Your day" regions, and project links inside the main area; one web unit test uses the new navigation selector.
+- Not built, because the features do not exist: the mockups' routines, areas, weekly review and calendar.
+
 ## M11 delivered
 
 - Ordinary, Private and Restricted records on both clients, carried to project members, files, versions and derived records. Restricted records are closed until the owner asks: a password in the browser, a fingerprint or the password on a paired phone. Decision 0029.
